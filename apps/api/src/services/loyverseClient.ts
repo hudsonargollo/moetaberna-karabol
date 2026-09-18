@@ -67,15 +67,24 @@ export class LoyverseClient {
   }
 
   private async createDiscount(name: string, percentage: number): Promise<LoyverseDiscount> {
-    return this.request<LoyverseDiscount>('/discounts', {
-      method: 'POST',
-      body: JSON.stringify({
-        name,
-        type: 'FIXED_PERCENT',
-        discount_percent: percentage,
-        restricted_access: false,
-      }),
-    });
+    const payloads = [
+      { name, type: 'PERCENTAGE', discount_percent: percentage },
+      { name, percentage: percentage },
+      { name, type: 'FIXED_PERCENT', value: percentage },
+    ];
+
+    let lastError: any = null;
+    for (const body of payloads) {
+      try {
+        return await this.request<LoyverseDiscount>('/discounts', {
+          method: 'POST',
+          body: JSON.stringify(body),
+        });
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError;
   }
 
   /**

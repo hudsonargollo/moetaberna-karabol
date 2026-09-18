@@ -14,7 +14,8 @@
     "test:voting:http": "node apps/api/verify-voting-http.js",
     "test:youtube": "node apps/api/verify-youtube-quota.js",
     "test:playback": "node apps/api/verify-playback-error.js",
-    "test:fairness": "node apps/api/verify-queue-fairness.js"
+    "test:fairness": "node apps/api/verify-queue-fairness.js",
+    "test:loyverse": "node apps/api/verify-loyverse.js"
   },
   "engines": {
     "node": ">=20"
