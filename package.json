@@ -9,7 +9,9 @@
     "dev:api": "npm run dev --workspace=apps/api",
     "dev:venue-panel": "npm run dev --workspace=apps/venue-panel",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
-    "infra:down": "docker compose -f infra/docker-compose.yml down"
+    "infra:down": "docker compose -f infra/docker-compose.yml down",
+    "test:voting": "node apps/api/verify-voting-loop.js",
+    "test:voting:http": "node apps/api/verify-voting-http.js"
   },
   "engines": {
     "node": ">=20"
