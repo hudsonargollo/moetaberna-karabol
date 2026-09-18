@@ -1,6 +1,7 @@
 {
   "name": "karaoke-bolivia-platform",
   "private": true,
+  "type": "module",
   "workspaces": [
     "apps/*",
     "packages/*"
@@ -10,14 +11,15 @@
     "dev:venue-panel": "npm run dev --workspace=apps/venue-panel",
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.yml down",
-    "test:voting": "node apps/api/verify-voting-loop.js",
-    "test:voting:http": "node apps/api/verify-voting-http.js",
-    "test:youtube": "node apps/api/verify-youtube-quota.js",
-    "test:playback": "node apps/api/verify-playback-error.js",
-    "test:fairness": "node apps/api/verify-queue-fairness.js",
-    "test:loyverse": "node apps/api/verify-loyverse.js",
-    "test:integrity": "node apps/api/verify-vote-integrity.js",
-    "test:gamification": "node apps/api/verify-gamification.js"
+    "test": "npm run test:loyverse && npm run test:integrity && npm run test:fairness && npm run test:gamification",
+    "test:voting": "node scripts/verify-voting-loop.js",
+    "test:voting:http": "node scripts/verify-voting-http.js",
+    "test:youtube": "node scripts/verify-youtube-quota.js",
+    "test:playback": "node scripts/verify-playback-error.js",
+    "test:fairness": "node scripts/verify-queue-fairness.js",
+    "test:loyverse": "node scripts/verify-loyverse.js",
+    "test:integrity": "node scripts/verify-vote-integrity.js",
+    "test:gamification": "node scripts/verify-gamification.js"
   },
   "engines": {
     "node": ">=20"

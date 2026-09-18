@@ -13,6 +13,7 @@ cd "$(dirname "$0")/.."
 docker build --no-cache -t karaoke-api:latest -f apps/api/Dockerfile .
 docker build --no-cache -t karaoke-landing:latest apps/landing
 docker build --no-cache -t karaoke-venue-panel:latest -f apps/venue-panel/Dockerfile .
+docker build --no-cache -t karaoke-app:latest -f apps/mobile/Dockerfile .
 
 cd infra
 set -a

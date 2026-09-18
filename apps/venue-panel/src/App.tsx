@@ -4,8 +4,8 @@ import { QueueDashboard } from './pages/QueueDashboard';
 import { RedeemPage } from './pages/RedeemPage';
 import { AdminPage } from './pages/AdminPage';
 import { decodeToken } from './lib/auth';
+import { api, type Venue } from './lib/api';
 
-// TODO: pull venueId from the authenticated staff user once venue selection lands.
 const DEV_VENUE_ID = import.meta.env.VITE_DEV_VENUE_ID ?? '';
 
 type Tab = 'queue' | 'redeem' | 'admin';
@@ -15,12 +15,26 @@ export function App() {
   const claims = useMemo(() => (token ? decodeToken(token) : null), [token]);
   const isSuperAdmin = claims?.role === 'SUPER_ADMIN';
   const [tab, setTab] = useState<Tab>(isSuperAdmin ? 'admin' : 'queue');
+  const [venues, setVenues] = useState<Venue[]>([]);
+  const [selectedVenueId, setSelectedVenueId] = useState<string>('');
 
-  // Login doesn't remount App, so the tab picked at first render (before a
-  // token exists) can go stale the moment a SUPER_ADMIN actually logs in.
   useEffect(() => {
     if (isSuperAdmin) setTab('admin');
   }, [isSuperAdmin]);
+
+  useEffect(() => {
+    if (!token) return;
+    if (claims?.venueId) {
+      setSelectedVenueId(claims.venueId);
+    } else if (DEV_VENUE_ID) {
+      setSelectedVenueId(DEV_VENUE_ID);
+    } else {
+      api.listVenues().then((list) => {
+        setVenues(list);
+        if (list.length > 0) setSelectedVenueId(list[0].id);
+      }).catch(() => {});
+    }
+  }, [token, claims]);
 
   if (!token) return <Login onLoggedIn={setToken} />;
 
@@ -28,6 +42,8 @@ export function App() {
     localStorage.removeItem('token');
     setToken(null);
   }
+
+  const activeVenueId = claims?.venueId || selectedVenueId || DEV_VENUE_ID;
 
   return (
     <div className="app-shell">
@@ -46,6 +62,17 @@ export function App() {
         <button className="tab-btn" onClick={() => setTab('redeem')} disabled={tab === 'redeem'}>
           Redeem
         </button>
+        {venues.length > 1 && !claims?.venueId && (
+          <select
+            value={selectedVenueId}
+            onChange={(e) => setSelectedVenueId(e.target.value)}
+            style={{ marginLeft: 12, background: 'var(--surface-2)', color: 'var(--ink)', border: '1px solid var(--line)', padding: '4px 8px' }}
+          >
+            {venues.map((v) => (
+              <option key={v.id} value={v.id}>{v.name}</option>
+            ))}
+          </select>
+        )}
         <span style={{ flex: 1 }} />
         <button className="tab-btn" onClick={logout}>
           Log out
@@ -54,7 +81,13 @@ export function App() {
       {tab === 'admin' && isSuperAdmin ? (
         <AdminPage />
       ) : tab === 'queue' ? (
-        <QueueDashboard venueId={DEV_VENUE_ID} token={token} />
+        activeVenueId ? (
+          <QueueDashboard venueId={activeVenueId} token={token} />
+        ) : (
+          <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-soft)' }}>
+            Cargando venue o no hay venues creados. Usa la pestaña Venues para crear uno.
+          </div>
+        )
       ) : (
         <RedeemPage />
       )}

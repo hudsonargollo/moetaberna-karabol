@@ -69,6 +69,15 @@ services:
       restart_policy:
         condition: on-failure
 
+  app:
+    image: karaoke-app:latest
+    networks:
+      - traefik-public
+    deploy:
+      replicas: 1
+      restart_policy:
+        condition: on-failure
+
 networks:
   default:
     driver: overlay

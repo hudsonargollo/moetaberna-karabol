@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
-import { prisma } from './dist/config/db.js';
-import { env } from './dist/config/env.js';
-import { setIo } from './dist/sockets/io.js';
+import { prisma } from '../apps/api/dist/config/db.js';
+import { env } from '../apps/api/dist/config/env.js';
+import { setIo } from '../apps/api/dist/sockets/io.js';
 
 setIo({
   to: () => ({
@@ -171,7 +171,7 @@ async function run() {
   await fetch(`${API_URL}/performances/${queueEntryId}/tally`, {
     headers: { Authorization: `Bearer ${performerToken}` },
   });
-  const { finalizeDueVotes } = await import('./dist/services/votingEngine.js');
+  const { finalizeDueVotes } = await import('../apps/api/dist/services/votingEngine.js');
   await finalizeDueVotes(venue.id);
 
   // 9. Performer queries GET /wallet

@@ -7,8 +7,8 @@ import {
   clearQuotaExhausted,
   isQuotaExhausted,
   SEED_CATALOG,
-} from './dist/services/youtubeClient.js';
-import { redis, RedisKeys } from './dist/config/redis.js';
+} from '../apps/api/dist/services/youtubeClient.js';
+import { redis, RedisKeys } from '../apps/api/dist/config/redis.js';
 
 function assert(condition, msg) {
   if (!condition) {

@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
-import { prisma } from './dist/config/db.js';
-import { env } from './dist/config/env.js';
-import { QueueEngine } from './dist/services/queueEngine.js';
+import { prisma } from '../apps/api/dist/config/db.js';
+import { env } from '../apps/api/dist/config/env.js';
+import { QueueEngine } from '../apps/api/dist/services/queueEngine.js';
 
 function assert(condition, msg) {
   if (!condition) {

@@ -1,10 +1,10 @@
-import { prisma } from './dist/config/db.js';
-import { redis } from './dist/config/redis.js';
-import { setIo } from './dist/sockets/io.js';
-import { castVote, finalizeVotes, finalizeDueVotes, getTally } from './dist/services/votingEngine.js';
-import { QueueEngine } from './dist/services/queueEngine.js';
+import { prisma } from '../apps/api/dist/config/db.js';
+import { redis } from '../apps/api/dist/config/redis.js';
+import { setIo } from '../apps/api/dist/sockets/io.js';
+import { castVote, finalizeVotes, finalizeDueVotes, getTally } from '../apps/api/dist/services/votingEngine.js';
+import { QueueEngine } from '../apps/api/dist/services/queueEngine.js';
 import jwt from 'jsonwebtoken';
-import { env } from './dist/config/env.js';
+import { env } from '../apps/api/dist/config/env.js';
 
 function assert(condition, msg) {
   if (!condition) {

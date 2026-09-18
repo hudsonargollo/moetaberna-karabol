@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { LoyverseClient, LoyverseApiError } from './dist/services/loyverseClient.js';
+import { LoyverseClient, LoyverseApiError } from '../apps/api/dist/services/loyverseClient.js';
 
 function assert(condition, msg) {
   if (!condition) {
