@@ -59,6 +59,8 @@ function ytCommand(win: Window | null | undefined, func: string, args: unknown[]
 // single tap unmutes via the IFrame Player API postMessage protocol and
 // stays unmuted across song changes for the rest of this kiosk session.
 export function BoardPage({ venueId }: { venueId: string }) {
+  const queryParams = new URLSearchParams(window.location.search);
+  const boardToken = queryParams.get('token');
   const [data, setData] = useState<BoardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
@@ -66,6 +68,7 @@ export function BoardPage({ venueId }: { venueId: string }) {
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
   const playerRef = useRef<HTMLIFrameElement | null>(null);
+  const nowPlayingRef = useRef<BoardEntry | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -92,17 +95,34 @@ export function BoardPage({ venueId }: { venueId: string }) {
     };
   }, [venueId]);
 
+  const nowPlaying = data?.entries.find((e) => e.status === 'PLAYING') ?? null;
+  nowPlayingRef.current = nowPlaying;
+  const upcoming = data?.entries.filter((e) => e.status === 'PENDING') ?? [];
+
   // The embed reports errors over postMessage once `listening` is sent (the
   // onLoad handler below does that). Videos are verified playable at enqueue
-  // time, so this only fires for the rare one that changed status since —
-  // the board can't skip (it has no login), so it says so loudly and staff do.
+  // time, so this only fires for the rare one that changed status since.
+  // If a board token is present, it automatically auto-skips the broken video.
   useEffect(() => {
     function onMessage(ev: MessageEvent) {
       if (ev.origin !== YT_ORIGIN || typeof ev.data !== 'string') return;
       try {
         const msg = JSON.parse(ev.data) as { event?: string; info?: unknown };
         if (msg.event === 'onError' && typeof msg.info === 'number') {
-          setPlaybackError(YT_FATAL_ERRORS[msg.info] ?? `Error ${msg.info} del reproductor`);
+          const errText = YT_FATAL_ERRORS[msg.info] ?? `Error ${msg.info} del reproductor`;
+          if (boardToken && nowPlayingRef.current) {
+            setPlaybackError(`${errText} — Auto-saltando video...`);
+            fetch(`${API_URL}/queue/${venueId}/report-playback-error`, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${boardToken}`,
+              },
+              body: JSON.stringify({ queueEntryId: nowPlayingRef.current.id, errorCode: msg.info }),
+            }).catch(() => {});
+          } else {
+            setPlaybackError(errText);
+          }
         }
       } catch {
         /* not a player message */
@@ -110,18 +130,7 @@ export function BoardPage({ venueId }: { venueId: string }) {
     }
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, []);
-
-  if (!venueId) {
-    return (
-      <div className="board-error">
-        Falta el venue. Usa la URL <code>/board?venue=&lt;venueId&gt;</code>.
-      </div>
-    );
-  }
-
-  const nowPlaying = data?.entries.find((e) => e.status === 'PLAYING') ?? null;
-  const upcoming = data?.entries.filter((e) => e.status === 'PENDING') ?? [];
+  }, [venueId, boardToken]);
 
   function enableSound() {
     setSoundOn(true);

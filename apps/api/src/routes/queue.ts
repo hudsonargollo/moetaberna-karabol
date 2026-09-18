@@ -1,7 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import jwt from 'jsonwebtoken';
 import { SocketEvent } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
+import { env } from '../config/env.js';
+import { redis, RedisKeys } from '../config/redis.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { QueueEngine } from '../services/queueEngine.js';
 import { YoutubeUnavailableError, checkPlayability } from '../services/youtubeClient.js';
@@ -191,3 +194,56 @@ queueRouter.post(
     return res.json(entry);
   },
 );
+
+// P1 TV Board Playback Failure Auto-Skip — triggered securely by the TV board
+// using a signed board token (or staff login), skipping the broken video,
+// caching it as unplayable, and auto-advancing to the next song.
+const reportErrorSchema = z.object({
+  queueEntryId: z.string(),
+  errorCode: z.number().int(),
+});
+
+queueRouter.post('/:venueId/report-playback-error', async (req, res) => {
+  const { venueId } = req.params;
+  const authHeader = req.headers.authorization;
+  if (!authHeader?.startsWith('Bearer ')) return res.status(401).json({ error: 'Missing board token' });
+  const token = authHeader.slice(7);
+
+  try {
+    const payload = jwt.verify(token, env.jwtSecret) as any;
+    const isBoard = payload.role === 'BOARD' && payload.venueId === venueId;
+    const isStaff = ['VENUE_STAFF', 'VENUE_ADMIN', 'SUPER_ADMIN'].includes(payload.role);
+    if (!isBoard && !isStaff) return res.status(403).json({ error: 'Unauthorized board token' });
+  } catch {
+    return res.status(403).json({ error: 'Invalid board token' });
+  }
+
+  const parsed = reportErrorSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const { queueEntryId, errorCode } = parsed.data;
+
+  const entry = await prisma.queueEntry.findUnique({ where: { id: queueEntryId } });
+  if (!entry || entry.venueId !== venueId) return res.status(404).json({ error: 'Queue entry not found' });
+  if (entry.status !== 'PLAYING') return res.status(400).json({ error: 'Entry is not currently playing' });
+
+  // Mark entry skipped due to playback failure
+  const skipped = await prisma.queueEntry.update({
+    where: { id: queueEntryId },
+    data: { status: 'SKIPPED' },
+  });
+
+  // Cache playability as false so it doesn't get enqueued again
+  await redis.set(
+    RedisKeys.ytPlayable(entry.youtubeVideoId),
+    JSON.stringify({ playable: false, reason: 'not_embeddable' }),
+    'EX',
+    60 * 60 * 24,
+  );
+
+  const engine = new QueueEngine(venueId);
+  await engine.onSongCompleted(entry.tableId);
+  getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId, errorCode });
+
+  const next = await advanceVenue(venueId, engine);
+  return res.json({ skipped, next });
+});

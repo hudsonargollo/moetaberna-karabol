@@ -1,9 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import type { Request } from 'express';
 import { prisma } from '../config/db.js';
+import { env } from '../config/env.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { encryptSecret } from '../utils/crypto.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
@@ -194,4 +196,13 @@ venuesRouter.post('/:id/pos/connect', requireAuth, requireRole('VENUE_ADMIN'), a
 venuesRouter.post('/:id/pos/disconnect', requireAuth, requireRole('VENUE_ADMIN'), async (req, res) => {
   await prisma.venue.update({ where: { id: req.params.id }, data: { posProvider: null, posApiKeyEncrypted: null } });
   return res.json({ connected: false });
+});
+
+// Generate a signed board token for TV / Kiosk display with auto-skip capability
+venuesRouter.get('/:id/board-token', requireAuth, async (req, res) => {
+  if (!canManageVenue(req, req.params.id) && req.auth!.role !== 'VENUE_STAFF') {
+    return res.status(403).json({ error: 'Insufficient role' });
+  }
+  const token = jwt.sign({ venueId: req.params.id, role: 'BOARD' }, env.jwtSecret, { expiresIn: '30d' });
+  return res.json({ token });
 });
