@@ -12,5 +12,8 @@ export const RedisKeys = {
   tableBlock: (venueId: string, tableId: string) => `venue:${venueId}:table:${tableId}:block`,
   ytSearch: (normalizedQuery: string) => `yt:search:${normalizedQuery}`,
   ytPlayable: (videoId: string) => `yt:playable:${videoId}`,
+  ytQuotaExhausted: 'yt:quota_exhausted',
+  ytCatalogSong: (videoId: string) => `yt:catalog:song:${videoId}`,
+  ytCatalogList: 'yt:catalog:all',
   leaderboardMonthly: (venueId: string) => `venue:${venueId}:leaderboard:monthly`,
 };

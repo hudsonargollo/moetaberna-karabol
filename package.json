@@ -11,7 +11,8 @@
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.yml down",
     "test:voting": "node apps/api/verify-voting-loop.js",
-    "test:voting:http": "node apps/api/verify-voting-http.js"
+    "test:voting:http": "node apps/api/verify-voting-http.js",
+    "test:youtube": "node apps/api/verify-youtube-quota.js"
   },
   "engines": {
     "node": ">=20"
