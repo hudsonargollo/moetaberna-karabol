@@ -66,6 +66,15 @@ async function run() {
     data: { email: `voter3-${Date.now()}@test.com`, displayName: 'Voter Carlos' },
   });
 
+  // Record attendance for voters so they are allowed to vote (Vote Integrity P2)
+  await prisma.attendance.createMany({
+    data: [
+      { userId: voter1.id, tableId: table2.id },
+      { userId: voter2.id, tableId: table3.id },
+      { userId: voter3.id, tableId: table3.id },
+    ],
+  });
+
   const engine = new QueueEngine(venue.id);
 
   // -------------------------------------------------------------
@@ -152,8 +161,8 @@ async function run() {
     },
   });
 
-  await castVote(entry2.id, performer.id, 5);
   await castVote(entry2.id, voter2.id, 5);
+  await castVote(entry2.id, voter3.id, 5);
 
   const tSub = await getTally(entry2.id);
   assert(tSub.voteCount === 2 && tSub.rewardEligible === false, 'Tally has 2 votes and rewardEligible is false');
@@ -239,6 +248,7 @@ async function run() {
 
   // Cleanup test data
   const userIds = [performer.id, voter1.id, voter2.id, voter3.id];
+  await prisma.attendance.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.rewardRedemption.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.score.deleteMany({ where: { queueEntry: { venueId: venue.id } } });
   await prisma.performanceVote.deleteMany({ where: { queueEntry: { venueId: venue.id } } });

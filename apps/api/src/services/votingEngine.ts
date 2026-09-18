@@ -52,6 +52,21 @@ export async function castVote(queueEntryId: string, voterId: string, value: num
   if (entry.requestedById === voterId) throw new VoteError('No puedes votar tu propia actuación', 403);
   if (entry.score || !isOpen(entry)) throw new VoteError('La votación para esta actuación ya cerró', 409);
 
+  // 3.2 Vote Integrity: verify voter has active table attendance at this venue tonight
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+
+  const attendance = await prisma.attendance.findFirst({
+    where: {
+      userId: voterId,
+      visitDate: { gte: startOfToday },
+      table: { venueId: entry.venueId },
+    },
+  });
+  if (!attendance) {
+    throw new VoteError('Debes unirte a una mesa en este bar para poder votar', 403);
+  }
+
   // Re-voting overwrites: people change their mind at the last chorus.
   await prisma.performanceVote.upsert({
     where: { queueEntryId_voterId: { queueEntryId, voterId } },

@@ -26,5 +26,18 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
   });
   if (!table) return res.status(404).json({ error: 'Table not found' });
 
+  // 3.2 Vote Integrity: persist table attendance for today's session
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+
+  const existingAttendance = await prisma.attendance.findFirst({
+    where: { userId: req.auth!.userId, tableId: table.id, visitDate: { gte: startOfToday } },
+  });
+  if (!existingAttendance) {
+    await prisma.attendance.create({
+      data: { userId: req.auth!.userId, tableId: table.id },
+    });
+  }
+
   return res.json({ tableId: table.id, venueId: venue.id, label: table.label });
 });

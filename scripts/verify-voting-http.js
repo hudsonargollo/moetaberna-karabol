@@ -57,6 +57,14 @@ async function run() {
     data: { email: `voter3-http-${Date.now()}@test.com`, displayName: 'Carlos Live' },
   });
 
+  await prisma.attendance.createMany({
+    data: [
+      { userId: voter1.id, tableId: table1.id },
+      { userId: voter2.id, tableId: table2.id },
+      { userId: voter3.id, tableId: table2.id },
+    ],
+  });
+
   const staffUser = await prisma.user.create({
     data: { email: `staff-http-${Date.now()}@test.com`, displayName: 'Staff Person', role: 'VENUE_STAFF', venueId: venue.id },
   });
@@ -203,6 +211,7 @@ async function run() {
 
   // Cleanup
   const userIds = [performer.id, voter1.id, voter2.id, voter3.id, staffUser.id];
+  await prisma.attendance.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.rewardRedemption.deleteMany({ where: { userId: { in: userIds } } });
   await prisma.score.deleteMany({ where: { queueEntry: { venueId: venue.id } } });
   await prisma.performanceVote.deleteMany({ where: { queueEntry: { venueId: venue.id } } });
