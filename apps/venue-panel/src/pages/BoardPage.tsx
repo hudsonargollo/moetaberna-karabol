@@ -14,6 +14,7 @@ interface BoardEntry {
   status: 'PENDING' | 'PLAYING' | 'COMPLETED' | 'SKIPPED';
   mode: 'SOLO' | 'DUO' | 'BATTLE';
   position: number;
+  eta?: string;
 }
 
 interface BoardVoting {
@@ -241,7 +242,7 @@ export function BoardPage({ venueId }: { venueId: string }) {
                   </div>
                   <div className="board-row-song">{entry.title}</div>
                 </div>
-                <span className="board-row-eta">{i === 0 ? 'SIGUIENTE' : ''}</span>
+                <span className="board-row-eta">{entry.eta ?? (i === 0 ? 'SIGUIENTE' : '')}</span>
               </div>
             ))
           )}

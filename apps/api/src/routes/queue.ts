@@ -57,6 +57,13 @@ queueRouter.post('/', requireAuth, async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
   const { venueId, tableId, youtubeVideoId, title, mode } = parsed.data;
 
+  // Anti-monopoly song cooldown check: prevent the same videoId from being queued within 30 minutes
+  const cooldownKey = `venue:${venueId}:cooldown:${youtubeVideoId}`;
+  const inCooldown = await redis.get(cooldownKey);
+  if (inCooldown) {
+    return res.status(422).json({ error: 'Esta canción ya fue pedida recientemente en el bar. Elige otra versión o espera un momento.' });
+  }
+
   // The TV board plays the official embed, so a video that refuses embedding
   // (or is region-locked here) would be dead air on stage. Verified now, not
   // just at search time, since search results are cached for hours. If
@@ -79,6 +86,7 @@ queueRouter.post('/', requireAuth, async (req, res) => {
 
   const engine = new QueueEngine(venueId);
   await engine.enqueue(tableId, entry.id);
+  await redis.set(cooldownKey, '1', 'EX', 1800); // 30 minutes cooldown
   getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { added: entry });
 
   // Mobile-driven: nobody needs to be at the venue-panel for the first song
@@ -90,12 +98,27 @@ queueRouter.post('/', requireAuth, async (req, res) => {
   return res.status(201).json(entry);
 });
 
+function attachEtas<T extends { status: string }>(entries: T[]) {
+  let pendingIdx = 0;
+  return entries.map((e) => {
+    if (e.status === 'PLAYING') {
+      return { ...e, eta: 'AHORA' };
+    }
+    if (e.status === 'PENDING') {
+      const i = pendingIdx++;
+      const minutes = Math.round((i + 1) * 4);
+      return { ...e, eta: i === 0 ? 'SIGUIENTE' : `~${minutes} min` };
+    }
+    return { ...e, eta: '' };
+  });
+}
+
 queueRouter.get('/:venueId', requireAuth, async (req, res) => {
   const entries = await prisma.queueEntry.findMany({
     where: { venueId: req.params.venueId, status: { in: ['PENDING', 'PLAYING'] } },
     orderBy: { position: 'asc' },
   });
-  return res.json(entries);
+  return res.json(attachEtas(entries));
 });
 
 // Unauthenticated on purpose — meant for a bar's own TV/tablet display, which
@@ -120,7 +143,7 @@ queueRouter.get('/:venueId/board', async (req, res) => {
     ? { queueEntryId: open.id, title: open.title, tableId: open.tableId, closesAt: open.votingClosesAt, tally: await getTally(open.id) }
     : null;
 
-  return res.json({ venueName: venue.name, entries, voting });
+  return res.json({ venueName: venue.name, entries: attachEtas(entries), voting });
 });
 
 // 3.2 Live Queue Dashboard — venue staff advance to the next song per the

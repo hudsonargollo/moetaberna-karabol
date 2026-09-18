@@ -13,7 +13,8 @@
     "test:voting": "node apps/api/verify-voting-loop.js",
     "test:voting:http": "node apps/api/verify-voting-http.js",
     "test:youtube": "node apps/api/verify-youtube-quota.js",
-    "test:playback": "node apps/api/verify-playback-error.js"
+    "test:playback": "node apps/api/verify-playback-error.js",
+    "test:fairness": "node apps/api/verify-queue-fairness.js"
   },
   "engines": {
     "node": ">=20"
