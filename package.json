@@ -16,7 +16,8 @@
     "test:playback": "node apps/api/verify-playback-error.js",
     "test:fairness": "node apps/api/verify-queue-fairness.js",
     "test:loyverse": "node apps/api/verify-loyverse.js",
-    "test:integrity": "node apps/api/verify-vote-integrity.js"
+    "test:integrity": "node apps/api/verify-vote-integrity.js",
+    "test:gamification": "node apps/api/verify-gamification.js"
   },
   "engines": {
     "node": ">=20"

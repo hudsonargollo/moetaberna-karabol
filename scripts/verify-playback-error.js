@@ -40,6 +40,7 @@ async function run() {
   // 1. Get board token from GET /venues/:id/board-token
   console.log('\n1. Fetching signed board token');
   const tokenRes = await fetch(`${API_URL}/venues/${venue.id}/board-token`, {
+    method: 'POST',
     headers: { Authorization: `Bearer ${staffToken}` },
   });
   assert(tokenRes.status === 200, 'GET /venues/:id/board-token returned 200');

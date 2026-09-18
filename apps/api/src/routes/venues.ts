@@ -10,6 +10,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { encryptSecret } from '../utils/crypto.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
 import { LoyverseClient } from '../services/loyverseClient.js';
+import { getIo, venueRoom } from '../sockets/io.js';
 
 export const venuesRouter = Router();
 
@@ -199,10 +200,23 @@ venuesRouter.post('/:id/pos/disconnect', requireAuth, requireRole('VENUE_ADMIN')
 });
 
 // Generate a signed board token for TV / Kiosk display with auto-skip capability
-venuesRouter.get('/:id/board-token', requireAuth, async (req, res) => {
+venuesRouter.post('/:id/board-token', requireAuth, async (req, res) => {
   if (!canManageVenue(req, req.params.id) && req.auth!.role !== 'VENUE_STAFF') {
     return res.status(403).json({ error: 'Insufficient role' });
   }
   const token = jwt.sign({ venueId: req.params.id, role: 'BOARD' }, env.jwtSecret, { expiresIn: '30d' });
   return res.json({ token });
+});
+
+// P3 Gamification — Staff-triggered crowd reactions on the venue board
+const reactionSchema = z.object({
+  reaction: z.enum(['fire', 'party', 'crown', 'applause', 'heart']),
+});
+
+venuesRouter.post('/:id/react', requireAuth, requireRole('VENUE_STAFF', 'VENUE_ADMIN'), async (req, res) => {
+  const parsed = reactionSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+
+  getIo().to(venueRoom(req.params.id)).emit('venue:reaction', { reaction: parsed.data.reaction, timestamp: Date.now() });
+  return res.json({ ok: true, reaction: parsed.data.reaction });
 });
