@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import stageWide from '../assets/stage-wide.webp';
 import logo from '../assets/logo.webp';
+import capiHero from '../assets/capi-hero.webp';
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
-const POLL_MS = 5000;
+const POLL_MS = 4000;
 const YT_ORIGIN = 'https://www.youtube.com';
 
 interface BoardEntry {
   id: string;
   tableId: string;
   tableLabel?: string;
+  singerName?: string;
   title: string;
   youtubeVideoId: string;
   status: 'PENDING' | 'PLAYING' | 'COMPLETED' | 'SKIPPED';
@@ -23,6 +25,7 @@ interface BoardVoting {
   title: string;
   tableId: string;
   tableLabel?: string;
+  singerName?: string;
   closesAt: string | null;
   tally: { value: number; voteCount: number; averageVote: number | null; distribution: number[] };
 }
@@ -46,21 +49,6 @@ function ytCommand(win: Window | null | undefined, func: string, args: unknown[]
   win?.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN);
 }
 
-// 09 Bar TV / Tablet — an unauthenticated, ambient display for the venue's
-// own screen: shows what's playing and who's next. Reads a public,
-// read-only endpoint (GET /queue/:venueId/board) instead of the staff
-// dashboard's authenticated one, since there's no login session on a TV.
-// Polls rather than opening a socket — a few seconds of staleness doesn't
-// matter for a passive display, and it keeps this page's auth surface at
-// zero.
-//
-// The now-playing track is a real embedded YouTube player (via the
-// official iframe embed — never a downloaded/rehosted copy of the video).
-// Branding (logo, "now singing" strip, eq bars) lives in the chrome around
-// the player, not composited on top of the video itself, per YouTube's
-// embed terms. Starts muted so autoplay isn't blocked by the browser; a
-// single tap unmutes via the IFrame Player API postMessage protocol and
-// stays unmuted across song changes for the rest of this kiosk session.
 export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const queryParams = new URLSearchParams(window.location.search);
   const boardToken = queryParams.get('token');
@@ -72,10 +60,23 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+
+  // Splash screen state (3 seconds on song change)
+  const [splashSong, setSplashSong] = useState<BoardEntry | null>(null);
+  const [showSplash, setShowSplash] = useState<boolean>(false);
+
+  // Video playback timing & state
+  const [currentTime, setCurrentTime] = useState<number>(0);
+  const [duration, setDuration] = useState<number>(0);
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
+  const [userHovered, setUserHovered] = useState<boolean>(false);
+
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
   const playerRef = useRef<HTMLIFrameElement | null>(null);
   const nowPlayingRef = useRef<BoardEntry | null>(null);
+  const lastPlayedSongIdRef = useRef<string | null>(null);
+  const isAdvancingRef = useRef<boolean>(false);
 
   useEffect(() => {
     fetch(`${API_URL}/venues/public`)
@@ -123,16 +124,85 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   nowPlayingRef.current = nowPlaying;
   const upcoming = data?.entries.filter((e) => e.status === 'PENDING') ?? [];
 
-  // The embed reports errors over postMessage once `listening` is sent (the
-  // onLoad handler below does that). Videos are verified playable at enqueue
-  // time, so this only fires for the rare one that changed status since.
-  // If a board token is present, it automatically auto-skips the broken video.
+  // Trigger 3-second splash screen whenever a new song starts playing
+  useEffect(() => {
+    if (nowPlaying && nowPlaying.id !== lastPlayedSongIdRef.current) {
+      lastPlayedSongIdRef.current = nowPlaying.id;
+      setSplashSong(nowPlaying);
+      setShowSplash(true);
+      setCurrentTime(0);
+      setDuration(0);
+      setElapsedSeconds(0);
+      setPlaybackError(null);
+
+      const splashTimer = setTimeout(() => {
+        setShowSplash(false);
+      }, 3000);
+
+      return () => clearTimeout(splashTimer);
+    }
+  }, [nowPlaying?.id]);
+
+  // Track elapsed seconds while playing to drive La Lista show/hide even before YT duration reports
+  useEffect(() => {
+    if (!nowPlaying || showSplash) return;
+    const interval = setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+      const win = playerRef.current?.contentWindow;
+      ytCommand(win, 'getCurrentTime');
+      ytCommand(win, 'getDuration');
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [nowPlaying?.id, showSplash]);
+
+  // Auto-advance helper to seamlessly transition when song ends
+  const triggerAutoAdvance = async () => {
+    if (isAdvancingRef.current || !selectedVenue) return;
+    isAdvancingRef.current = true;
+    try {
+      await fetch(`${API_URL}/queue/${selectedVenue}/board-advance`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      // Trigger an immediate poll
+      const res = await fetch(`${API_URL}/queue/${selectedVenue}/board`);
+      if (res.ok) {
+        const json = (await res.json()) as BoardData;
+        setData(json);
+      }
+    } catch (err) {
+      console.error('Error auto-advancing:', err);
+    } finally {
+      setTimeout(() => {
+        isAdvancingRef.current = false;
+      }, 3500);
+    }
+  };
+
+  // YouTube player event handling (auto-skip unplayable, time sync, auto-advance on ended)
   useEffect(() => {
     function onMessage(ev: MessageEvent) {
       if (ev.origin !== YT_ORIGIN || typeof ev.data !== 'string') return;
       try {
-        const msg = JSON.parse(ev.data) as { event?: string; info?: unknown };
-        if (msg.event === 'onError' && typeof msg.info === 'number') {
+        const msg = JSON.parse(ev.data) as { event?: string; info?: any };
+
+        if (msg.event === 'infoDelivery' && msg.info) {
+          if (typeof msg.info.currentTime === 'number') {
+            setCurrentTime(msg.info.currentTime);
+          }
+          if (typeof msg.info.duration === 'number' && msg.info.duration > 0) {
+            setDuration(msg.info.duration);
+          }
+          if (msg.info.playerState === 0) {
+            // Player state 0 = ENDED
+            triggerAutoAdvance();
+          }
+        } else if (msg.event === 'onStateChange') {
+          if (msg.info === 0) {
+            // State 0 = ENDED
+            triggerAutoAdvance();
+          }
+        } else if (msg.event === 'onError' && typeof msg.info === 'number') {
           const errText = YT_FATAL_ERRORS[msg.info] ?? `Error ${msg.info} del reproductor`;
           if (boardToken && nowPlayingRef.current) {
             setPlaybackError(`${errText} — Auto-saltando video...`);
@@ -166,20 +236,44 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   function onPlayerLoad() {
     setPlaybackError(null);
     const win = playerRef.current?.contentWindow;
-    // Subscribe to player events (needed for onError above).
     win?.postMessage(JSON.stringify({ event: 'listening', id: 'board' }), YT_ORIGIN);
-    // A fresh iframe (new song) always starts muted (see the URL below) —
-    // if the venue already granted sound once this session, re-apply it
-    // without asking again.
     if (soundOnRef.current) {
       ytCommand(win, 'unMute');
       ytCommand(win, 'setVolume', [100]);
     }
   }
 
+  // La Lista visibility rule:
+  // - Always visible if idle (!nowPlaying)
+  // - First 15 seconds of playing
+  // - Last 15 seconds of playing (if duration is known)
+  // - Or when cursor hovers near sidebar
+  const effectiveTime = currentTime > 0 ? currentTime : elapsedSeconds;
+  const isFirst15s = effectiveTime <= 15;
+  const isLast15s = duration > 15 && (duration - effectiveTime) <= 15;
+  const showList = !nowPlaying || isFirst15s || isLast15s || userHovered;
+
   return (
-    <div className="board">
+    <div
+      className="board"
+      onMouseEnter={() => setUserHovered(true)}
+      onMouseLeave={() => setUserHovered(false)}
+    >
       <div className="board-stage">
+        {/* 3-second Hero Splash Screen */}
+        {showSplash && splashSong && (
+          <div className="board-splash">
+            <div className="board-splash-bg-glow" />
+            <img src={capiHero} alt="" className="board-splash-mascot" />
+            <div className="board-splash-tag">⚡ ¡AHORA EN EL ESCENARIO!</div>
+            <div className="board-splash-title">{splashSong.title}</div>
+            <div className="board-splash-performer">
+              🎤 {splashSong.singerName || 'Cantante'} · {splashSong.tableLabel || (splashSong.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${splashSong.tableId}`)}
+            </div>
+            <div className="board-splash-progress" />
+          </div>
+        )}
+
         <div className="board-video-wrap">
           {nowPlaying ? (
             <iframe
@@ -195,11 +289,13 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           ) : (
             <img src={stageWide} alt="" className="board-stage-img" />
           )}
+
           {nowPlaying && !soundOn && !playbackError && (
             <button className="board-sound-btn" onClick={enableSound}>
               🔊 Toca para activar el sonido
             </button>
           )}
+
           {nowPlaying && playbackError && (
             <div className="board-playback-error">
               <strong>Este video no se puede reproducir</strong>
@@ -209,39 +305,38 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           )}
         </div>
 
-        <div className="board-now">
-          <img src={logo} alt="KARABOL" className="board-logo" />
-          {nowPlaying ? (
-            <>
-              <div className="board-now-label">AHORA EN EL ESCENARIO</div>
-              <div className="board-now-title">
-                {nowPlaying.tableLabel || (nowPlaying.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${nowPlaying.tableId}`)} · &quot;{nowPlaying.title}&quot;
-              </div>
-              <div className="board-eq">
-                {[0, 1, 2, 3, 4].map((i) => (
-                  <span key={i} style={{ animationDelay: `${i * 90}ms` }} />
-                ))}
-              </div>
+        {/* Minimal Bottom Info Strip */}
+        {nowPlaying && (
+          <div className="board-bottom-bar">
+            <div className="board-bottom-left">
+              <img src={logo} alt="KARABOL" className="board-bottom-logo" />
+              <span className="board-bottom-tag">
+                {nowPlaying.tableLabel || (nowPlaying.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${nowPlaying.tableId}`)}
+              </span>
+              <span className="board-bottom-title">
+                {nowPlaying.singerName ? `${nowPlaying.singerName} — ` : ''}{nowPlaying.title}
+              </span>
+            </div>
+
+            <div className="board-bottom-right">
               {data?.voting && data.voting.queueEntryId === nowPlaying.id && (
-                <div className="board-votes">
-                  <span className="board-votes-avg">
-                    {data.voting.tally.averageVote != null ? `★ ${data.voting.tally.averageVote.toFixed(1)}` : '★ —'}
-                  </span>
-                  <span className="board-votes-count">
-                    {data.voting.tally.voteCount === 0
-                      ? '¡Vota desde tu celular!'
-                      : `${data.voting.tally.voteCount} ${data.voting.tally.voteCount === 1 ? 'voto' : 'votos'} del público`}
-                  </span>
+                <div className="board-bottom-votes">
+                  <span>{data.voting.tally.averageVote != null ? `★ ${data.voting.tally.averageVote.toFixed(1)}` : '★ —'}</span>
+                  <small style={{ opacity: 0.7, fontSize: '0.75rem' }}>
+                    ({data.voting.tally.voteCount} {data.voting.tally.voteCount === 1 ? 'voto' : 'votos'})
+                  </small>
                 </div>
               )}
-            </>
-          ) : (
-            <div className="board-now-title">El escenario está libre — ¡anímate!</div>
-          )}
-        </div>
+              <div className="board-bottom-eq">
+                <span /><span /><span /><span />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
-      <div className="board-queue">
+      {/* Dynamic Sidebar: "La Lista" (First 15s & Last 15s) */}
+      <aside className={`board-queue-sidebar ${showList ? 'visible' : 'hidden'}`}>
         <div className="board-queue-header">
           <h1>La Lista</h1>
           {availableVenues.length > 1 ? (
@@ -249,12 +344,12 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               value={selectedVenue}
               onChange={(e) => setSelectedVenue(e.target.value)}
               style={{
-                background: 'rgba(0,0,0,0.5)',
+                background: 'rgba(0,0,0,0.6)',
                 color: 'var(--ink, #fff)',
                 border: '1px solid rgba(255,255,255,0.2)',
                 borderRadius: 6,
-                padding: '4px 8px',
-                fontSize: '0.85rem',
+                padding: '2px 6px',
+                fontSize: '0.75rem',
               }}
             >
               {availableVenues.map((v) => (
@@ -264,19 +359,22 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               ))}
             </select>
           ) : (
-            <span>{data?.venueName ?? '…'}</span>
+            <span style={{ fontSize: '0.8rem', color: 'var(--ink-faint)' }}>{data?.venueName ?? '…'}</span>
           )}
         </div>
-        {error && <div className="msg-error">{error}</div>}
+
+        {error && <div className="msg-error" style={{ fontSize: '0.8rem', padding: '6px 8px' }}>{error}</div>}
+
         <div className="board-rows">
           {upcoming.length === 0 ? (
-            <p className="empty-state">Nadie en la cola todavía.</p>
+            <p className="empty-state" style={{ fontSize: '0.8rem', padding: '16px 8px' }}>Nadie en la cola todavía.</p>
           ) : (
             upcoming.map((entry, i) => (
               <div className="board-row" key={entry.id}>
                 <span className="board-row-pos">{i + 1}</span>
                 <div className="board-row-text">
                   <div className="board-row-name">
+                    {entry.singerName ? `${entry.singerName} · ` : ''}
                     {entry.tableLabel || (entry.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${entry.tableId}`)}
                     {entry.mode !== 'SOLO' && (
                       <span className={`board-row-mode ${entry.mode === 'BATTLE' ? 'battle' : 'duo'}`}>
@@ -291,10 +389,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             ))
           )}
         </div>
+
         <div className="board-cta">
-          Escanea el QR de tu mesa para unirte · <span className="board-cta-brand">karabol.app</span>
+          Escanea el QR de tu mesa · <span className="board-cta-brand">karabol.app</span>
         </div>
-      </div>
+      </aside>
     </div>
   );
 }

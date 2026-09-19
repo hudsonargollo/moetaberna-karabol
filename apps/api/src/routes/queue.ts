@@ -98,11 +98,12 @@ queueRouter.post('/', requireAuth, async (req, res) => {
   return res.status(201).json(entry);
 });
 
-function attachEtas<T extends { status: string; tableId?: string; table?: { label: string } | null; tableLabel?: string }>(entries: T[]) {
+function attachEtas<T extends { status: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null } | null; singerName?: string }>(entries: T[]) {
   let pendingIdx = 0;
   return entries.map((e) => {
     const tableLabel = e.tableLabel || e.table?.label || (e.tableId && !e.tableId.startsWith('cm') ? `Mesa ${e.tableId}` : 'Mesa');
-    const base = { ...e, tableLabel };
+    const singerName = e.singerName || e.requestedBy?.displayName || 'Cantante';
+    const base = { ...e, tableLabel, singerName };
     if (e.status === 'PLAYING') {
       return { ...base, eta: 'AHORA' };
     }
@@ -119,7 +120,10 @@ queueRouter.get('/:venueId', requireAuth, async (req, res) => {
   const entries = await prisma.queueEntry.findMany({
     where: { venueId: req.params.venueId, status: { in: ['PENDING', 'PLAYING'] } },
     orderBy: { position: 'asc' },
-    include: { table: { select: { label: true } } },
+    include: {
+      table: { select: { label: true } },
+      requestedBy: { select: { displayName: true } },
+    },
   });
   return res.json(attachEtas(entries));
 });
@@ -152,7 +156,10 @@ queueRouter.get('/:venueId/board', async (req, res) => {
     prisma.queueEntry.findMany({
       where: { venueId, status: { in: ['PENDING', 'PLAYING'] } },
       orderBy: { position: 'asc' },
-      include: { table: { select: { label: true } } },
+      include: {
+        table: { select: { label: true } },
+        requestedBy: { select: { displayName: true } },
+      },
     }),
     findOpenPerformance(venueId),
   ]);
@@ -162,12 +169,38 @@ queueRouter.get('/:venueId/board', async (req, res) => {
         title: open.title,
         tableId: open.tableId,
         tableLabel: (open as any).table?.label || (open.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${open.tableId}`),
+        singerName: (open as any).requestedBy?.displayName || 'Cantante',
         closesAt: open.votingClosesAt,
         tally: await getTally(open.id),
       }
     : null;
 
   return res.json({ venueName: venue.name, entries: attachEtas(entries), voting });
+});
+
+// TV Board auto-advance when a song finishes playback on screen
+queueRouter.post('/:venueId/board-advance', async (req, res) => {
+  const venue = await resolveVenue(req.params.venueId);
+  if (!venue) return res.status(404).json({ error: 'Venue not found' });
+  const venueId = venue.id;
+
+  const currentPlaying = await prisma.queueEntry.findFirst({
+    where: { venueId, status: 'PLAYING' },
+  });
+
+  if (currentPlaying) {
+    const completed = await prisma.queueEntry.update({
+      where: { id: currentPlaying.id },
+      data: { status: 'COMPLETED', completedAt: new Date() },
+    });
+    await new QueueEngine(venueId).onSongCompleted(currentPlaying.tableId);
+    const votingClosesAt = await scheduleVoteClose(currentPlaying.id);
+    getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { completed, votingClosesAt });
+  }
+
+  const engine = new QueueEngine(venueId);
+  const next = await advanceVenue(venueId, engine);
+  return res.json({ completed: currentPlaying?.id, next: next?.id });
 });
 
 // 3.2 Live Queue Dashboard — venue staff advance to the next song per the
