@@ -18,13 +18,25 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
   const { qrToken, pin, venueSlug } = parsed.data;
   if (!qrToken && !pin) return res.status(400).json({ error: 'qrToken or pin is required' });
 
-  const venue = await prisma.venue.findUnique({ where: { slug: venueSlug } });
-  if (!venue) return res.status(404).json({ error: 'Venue not found' });
+  const cleanSlug = venueSlug.trim();
+  const cleanPin = pin?.trim();
+  const cleanQr = qrToken?.trim();
+
+  const venue = await prisma.venue.findFirst({
+    where: {
+      OR: [
+        { slug: { equals: cleanSlug, mode: 'insensitive' } },
+        { name: { equals: cleanSlug, mode: 'insensitive' } },
+        { id: cleanSlug },
+      ],
+    },
+  });
+  if (!venue) return res.status(404).json({ error: `Venue '${venueSlug}' not found` });
 
   const table = await prisma.table.findFirst({
-    where: { venueId: venue.id, ...(qrToken ? { qrToken } : { pin }) },
+    where: { venueId: venue.id, ...(cleanQr ? { qrToken: cleanQr } : { pin: cleanPin }) },
   });
-  if (!table) return res.status(404).json({ error: 'Table not found' });
+  if (!table) return res.status(404).json({ error: `Table PIN '${cleanPin}' not found at ${venue.name}` });
 
   // 3.2 Vote Integrity: persist table attendance for today's session
   const startOfToday = new Date();

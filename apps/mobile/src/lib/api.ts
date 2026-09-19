@@ -80,6 +80,18 @@ export const api = {
       body: JSON.stringify({ code, redirectUri }),
     }),
 
+  login: (identifier: string, password: string) =>
+    request<{ token: string; user: AuthUser }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ identifier, password }),
+    }),
+
+  register: (displayName: string, email: string, password: string) =>
+    request<{ token: string; user: AuthUser }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ displayName, email, password }),
+    }),
+
   joinTable: (venueSlug: string, credentials: { pin: string } | { qrToken: string }) =>
     request<{ tableId: string; venueId: string; label: string }>('/tables/join', {
       method: 'POST',

@@ -99,6 +99,45 @@ export function AuthScreen({ navigation }: Props) {
         disabled={!request || submitting || !GOOGLE_CLIENT_ID}
       />
 
+      <View style={{ width: '100%', marginVertical: spacing.sm, alignItems: 'center' }}>
+        <Pressable
+          onPress={async () => {
+            setSubmitting(true);
+            setError(null);
+            try {
+              const guestEmail = `patron_${Date.now()}@karabol.club`;
+              const guestName = `Cantante ${Math.floor(Math.random() * 900 + 100)}`;
+              const { token, user } = await api.register(guestName, guestEmail, 'Karabol2026!');
+              await authStore.setToken(token);
+              await authStore.setUser(user);
+              navigation.replace('CrewPick');
+            } catch {
+              setError('No se pudo iniciar sesión de invitado');
+            } finally {
+              setSubmitting(false);
+            }
+          }}
+          disabled={submitting}
+          style={({ pressed }) => [
+            {
+              width: '100%',
+              paddingVertical: 12,
+              paddingHorizontal: 16,
+              backgroundColor: 'rgba(255, 255, 255, 0.08)',
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: 'rgba(255, 255, 255, 0.2)',
+              alignItems: 'center',
+              opacity: pressed ? 0.7 : 1,
+            },
+          ]}
+        >
+          <Text style={{ color: colors.lime, fontWeight: '700', fontSize: 14 }}>
+            ⚡ Probar como Invitado / Demo Patron
+          </Text>
+        </Pressable>
+      </View>
+
       <View style={styles.mcRow}>
         <MascotBlock label="CAPI" accent={colors.purple} size={54} source={karabol.capiHead} />
         <Text style={styles.mcText}>

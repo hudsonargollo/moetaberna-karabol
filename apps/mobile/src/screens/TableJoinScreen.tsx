@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
@@ -35,18 +35,39 @@ export function TableJoinScreen({ navigation }: Props) {
   const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [showPinForm, setShowPinForm] = useState(false);
+  const [showPinForm, setShowPinForm] = useState(Platform.OS === 'web');
   const [permission, requestPermission] = useCameraPermissions();
   const scannedRef = useRef(false);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && window.location) {
+      const search = window.location.search || '';
+      const slugMatch = search.match(/[?&]slug=([^&]+)/)?.[1];
+      const pinMatch = search.match(/[?&]pin=([^&]+)/)?.[1];
+      const qrMatch = search.match(/[?&]qr=([^&]+)/)?.[1];
+      if (slugMatch) setVenueSlug(decodeURIComponent(slugMatch));
+      if (pinMatch) setPin(decodeURIComponent(pinMatch));
+      if (slugMatch && qrMatch && !scannedRef.current) {
+        scannedRef.current = true;
+        join(decodeURIComponent(slugMatch), { qrToken: decodeURIComponent(qrMatch) });
+      } else if (slugMatch && pinMatch && !scannedRef.current) {
+        scannedRef.current = true;
+        join(decodeURIComponent(slugMatch), { pin: decodeURIComponent(pinMatch) });
+      }
+    }
+  }, []);
 
   async function join(venueSlugValue: string, credentials: { pin: string } | { qrToken: string }) {
     setError(null);
     setSubmitting(true);
     try {
-      const { venueId, tableId } = await api.joinTable(venueSlugValue, credentials);
+      const cleanSlug = venueSlugValue.trim();
+      const credentialsClean = 'pin' in credentials ? { pin: credentials.pin.trim() } : { qrToken: credentials.qrToken.trim() };
+      const { venueId, tableId } = await api.joinTable(cleanSlug, credentialsClean);
       navigation.replace('Home', { venueId, tableId });
-    } catch {
-      setError('Table not found — check the venue name and PIN');
+    } catch (err: any) {
+      const msg = err?.message?.replace(/^\d+\s*/, '') || 'Table not found — check the venue name and PIN';
+      setError(msg);
       scannedRef.current = false;
     } finally {
       setSubmitting(false);
