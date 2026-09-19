@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type PerformanceMode, type QueueEntry, type YoutubeResult } from '../lib/api';
 import { authStore } from '../lib/authStore';
@@ -30,6 +31,7 @@ type Mode = 'solo' | 'duo' | 'battle';
 export function HomeScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [name, setName] = useState('');
+  const [singerName, setSingerName] = useState('');
   const [crewImg, setCrewImg] = useState<number>(karabol.karaboyFace);
   const [myEntry, setMyEntry] = useState<{ position: number; entry: QueueEntry } | null>(null);
   const [myRank, setMyRank] = useState<{ points: number; place: number } | null>(null);
@@ -45,7 +47,11 @@ export function HomeScreen({ route, navigation }: Props) {
   const [adding, setAdding] = useState(false);
 
   useEffect(() => {
-    authStore.getUser().then((u) => setName(u?.displayName ?? 'Cantante'));
+    authStore.getUser().then((u) => {
+      const disp = u?.displayName ?? 'Cantante';
+      setName(disp);
+      setSingerName(disp);
+    });
     authStore.getCrew().then((id) => setCrewImg(crewAvatar(id)));
   }, []);
 
@@ -103,17 +109,23 @@ export function HomeScreen({ route, navigation }: Props) {
   async function confirmQueue() {
     if (!pickedVideo) return;
     setAdding(true);
+    const finalSinger = singerName.trim() || name || 'Cantante';
     try {
       await api.queueSong({
         venueId,
         tableId,
         youtubeVideoId: pickedVideo.youtubeVideoId,
-        title: pickedVideo.title,
+        title: cleanSongTitle(pickedVideo.title),
+        singerName: finalSinger,
         mode: mode.toUpperCase() as PerformanceMode,
       });
+      const user = await authStore.getUser();
+      if (user) {
+        await authStore.setUser({ ...user, displayName: finalSinger });
+      }
       navigation.replace('Queue', { venueId, tableId });
     } catch {
-      setStatus('No se pudo añadir esa canción');
+      setStatus('No se pudo añadir esa canción a la lista');
     } finally {
       setAdding(false);
     }
@@ -301,8 +313,17 @@ export function HomeScreen({ route, navigation }: Props) {
                 {pickedVideo.thumbnailUrl ? (
                   <Image source={{ uri: pickedVideo.thumbnailUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
                 ) : null}
-                <Text style={styles.confirmPreviewTitle} numberOfLines={2}>{pickedVideo.title}</Text>
+                <Text style={styles.confirmPreviewTitle} numberOfLines={2}>{cleanSongTitle(pickedVideo.title)}</Text>
               </View>
+
+              <Text style={styles.modeLabel}>TU NOMBRE EN PANTALLA</Text>
+              <TextInput
+                style={styles.singerInput}
+                placeholder="Nombre o apodo del cantante"
+                placeholderTextColor={colors.inkFaint}
+                value={singerName}
+                onChangeText={setSingerName}
+              />
 
               <Text style={styles.modeLabel}>¿CÓMO LA CANTAS?</Text>
               <View style={styles.modeRow}>
@@ -433,6 +454,7 @@ const styles = StyleSheet.create({
 
   confirmPreview: { marginHorizontal: spacing.xl, marginTop: spacing.md, height: 150, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'rgba(199,243,0,0.4)', justifyContent: 'flex-end', padding: spacing.sm, overflow: 'hidden' },
   confirmPreviewTitle: { color: colors.ink, fontSize: 13, backgroundColor: 'rgba(12,14,16,0.7)', alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2 },
+  singerInput: { marginHorizontal: spacing.xl, marginTop: spacing.xs, backgroundColor: colors.bg, borderBottomWidth: 2, borderBottomColor: colors.lime, color: colors.ink, fontSize: 15, fontWeight: '700', paddingVertical: 8, paddingHorizontal: 12 },
   modeLabel: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, marginHorizontal: spacing.xl, marginTop: spacing.md },
   modeRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
   modeBtn: { flex: 1, borderWidth: 1, paddingVertical: spacing.sm, alignItems: 'center' },

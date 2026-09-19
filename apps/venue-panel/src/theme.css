@@ -659,7 +659,26 @@ table.data-table tr:hover td { background: var(--surface-2); }
 
 .board-queue-sidebar .board-cta-brand { color: var(--lime); font-weight: 700; }
 
-.board-error { min-height: 100vh; display: flex; align-items: center; justify-content: center; color: var(--ink-faint); font-family: var(--font-mono); }
+.scroll-text-wrap {
+  overflow: hidden;
+  white-space: nowrap;
+  position: relative;
+  max-width: 100%;
+}
+
+.scroll-text {
+  display: inline-block;
+  white-space: nowrap;
+  animation: marqueeScroll 14s linear infinite ease-in-out;
+  padding-right: 40px;
+}
+
+@keyframes marqueeScroll {
+  0% { transform: translateX(0%); }
+  20% { transform: translateX(0%); }
+  75% { transform: translateX(-40%); }
+  100% { transform: translateX(0%); }
+}
 
 /* 09 Bar TV — video refused to play */
 .board-playback-error {

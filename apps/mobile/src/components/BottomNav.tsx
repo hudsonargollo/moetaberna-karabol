@@ -7,7 +7,7 @@ export type MainTab = 'Home' | 'Queue' | 'Battle' | 'Profile';
 
 const TABS: { key: MainTab; label: string }[] = [
   { key: 'Home', label: 'HOME' },
-  { key: 'Queue', label: 'COLA' },
+  { key: 'Queue', label: 'LISTA' },
   { key: 'Battle', label: 'BATTLE' },
   { key: 'Profile', label: 'PERFIL' },
 ];

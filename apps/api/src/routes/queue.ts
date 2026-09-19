@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import jwt from 'jsonwebtoken';
-import { SocketEvent } from '@karaokebo/shared';
+import { SocketEvent, cleanSongTitle } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { env } from '../config/env.js';
 import { redis, RedisKeys } from '../config/redis.js';
@@ -45,6 +45,7 @@ const requestSchema = z.object({
   tableId: z.string(),
   youtubeVideoId: z.string().regex(/^[\w-]{11}$/, 'not a YouTube video id'),
   title: z.string(),
+  singerName: z.string().min(1).optional(),
   mode: z.enum(['SOLO', 'DUO', 'BATTLE']).default('SOLO'),
 });
 
@@ -55,7 +56,15 @@ const requestSchema = z.object({
 queueRouter.post('/', requireAuth, async (req, res) => {
   const parsed = requestSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  const { venueId, tableId, youtubeVideoId, title, mode } = parsed.data;
+  const { venueId, tableId, youtubeVideoId, title, singerName, mode } = parsed.data;
+
+  // If singer specified a custom name upon joining list, save to their user profile
+  if (singerName && singerName.trim()) {
+    await prisma.user.update({
+      where: { id: req.auth!.userId },
+      data: { displayName: singerName.trim() },
+    }).catch(() => {});
+  }
 
   // Anti-monopoly song cooldown check: prevent the same videoId from being queued within 30 minutes
   const cooldownKey = `venue:${venueId}:cooldown:${youtubeVideoId}`;
@@ -79,9 +88,10 @@ queueRouter.post('/', requireAuth, async (req, res) => {
     console.warn('[queue] could not verify playability, allowing', youtubeVideoId, err.message);
   }
 
+  const cleanedTitle = cleanSongTitle(title);
   const position = await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
   const entry = await prisma.queueEntry.create({
-    data: { venueId, tableId, requestedById: req.auth!.userId, youtubeVideoId, title, mode, position },
+    data: { venueId, tableId, requestedById: req.auth!.userId, youtubeVideoId, title: cleanedTitle, mode, position },
   });
 
   const engine = new QueueEngine(venueId);
@@ -98,12 +108,13 @@ queueRouter.post('/', requireAuth, async (req, res) => {
   return res.status(201).json(entry);
 });
 
-function attachEtas<T extends { status: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null } | null; singerName?: string }>(entries: T[]) {
+function attachEtas<T extends { status: string; title?: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null } | null; singerName?: string }>(entries: T[]) {
   let pendingIdx = 0;
   return entries.map((e) => {
     const tableLabel = e.tableLabel || e.table?.label || (e.tableId && !e.tableId.startsWith('cm') ? `Mesa ${e.tableId}` : 'Mesa');
     const singerName = e.singerName || e.requestedBy?.displayName || 'Cantante';
-    const base = { ...e, tableLabel, singerName };
+    const title = e.title ? cleanSongTitle(e.title) : e.title;
+    const base = { ...e, title, tableLabel, singerName };
     if (e.status === 'PLAYING') {
       return { ...base, eta: 'AHORA' };
     }

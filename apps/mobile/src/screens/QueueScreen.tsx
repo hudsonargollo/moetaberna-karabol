@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { SocketEvent } from '@karaokebo/shared';
+import { SocketEvent, cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type QueueEntry } from '../lib/api';
 import { authStore } from '../lib/authStore';
@@ -24,7 +24,7 @@ const PARABA_LINES = [
   'Prepárate, que tu turno se acerca.',
 ];
 
-// 03 La Cola — 3.2/3.3 live queue view. Auto-advances to the performance
+// 03 La Lista — 3.2/3.3 live queue view. Auto-advances to the performance
 // screen when this table's entry starts playing; offers the ballot otherwise.
 export function QueueScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
@@ -68,9 +68,9 @@ export function QueueScreen({ route, navigation }: Props) {
     <View style={styles.screen}>
       <View style={styles.header}>
         <Text style={styles.title}>
-          La Cola <Text style={{ color: colors.lime }}>· {upcoming.length}</Text>
+          La Lista <Text style={{ color: colors.lime }}>· {upcoming.length}</Text>
         </Text>
-        <Text style={styles.sub}>Mesa {tableId}</Text>
+        <Text style={styles.sub}>{(nowPlaying as any)?.tableLabel ?? `Mesa ${tableId}`}</Text>
       </View>
 
       {error && <Text style={styles.error}>{error}</Text>}
@@ -87,7 +87,8 @@ export function QueueScreen({ route, navigation }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={styles.nowLabel}>AHORA CANTA</Text>
             <Text style={styles.nowTitle} numberOfLines={2}>
-              Mesa {nowPlaying.tableId} · "{nowPlaying.title}"
+              {(nowPlaying as any).singerName ? `${(nowPlaying as any).singerName} · ` : ''}
+              {(nowPlaying as any).tableLabel || (nowPlaying.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${nowPlaying.tableId}`)} — &quot;{cleanSongTitle(nowPlaying.title)}&quot;
             </Text>
             <View style={{ marginTop: spacing.xs }}>
               <EqBars />
@@ -106,7 +107,7 @@ export function QueueScreen({ route, navigation }: Props) {
         </View>
       )}
 
-      <Text style={styles.sectionLabel}>SIGUIENTES</Text>
+      <Text style={styles.sectionLabel}>SIGUIENTES EN LA LISTA</Text>
       <FlatList
         data={upcoming}
         keyExtractor={(item) => item.id}
@@ -117,10 +118,11 @@ export function QueueScreen({ route, navigation }: Props) {
             <Text style={[styles.pos, index === 0 && { color: colors.lime }]}>{index + 1}</Text>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowTitle} numberOfLines={1}>
-                Mesa {item.tableId}
+                {(item as any).singerName ? `${(item as any).singerName} · ` : ''}
+                {(item as any).tableLabel || (item.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${item.tableId}`)}
               </Text>
               <Text style={styles.rowSong} numberOfLines={1}>
-                "{item.title}"
+                &quot;{cleanSongTitle(item.title)}&quot;
               </Text>
             </View>
             {item.mode !== 'SOLO' && (
@@ -134,7 +136,7 @@ export function QueueScreen({ route, navigation }: Props) {
 
       <View style={styles.actions}>
         <Pressable style={styles.joinBtn} onPress={() => navigation.replace('Home', { venueId, tableId })}>
-          <Text style={styles.joinBtnText}>+ UNIRME A LA COLA</Text>
+          <Text style={styles.joinBtnText}>+ UNIRME A LA LISTA</Text>
         </Pressable>
         <Pressable style={styles.rankBtn} onPress={() => navigation.navigate('Leaderboard', { venueId, tableId })}>
           <Text style={styles.rankBtnText}>⇅</Text>

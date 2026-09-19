@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { GoogleOAuthProvider } from '@react-oauth/google';
 import { App } from './App';
 import { BoardPage } from './pages/BoardPage';
 import './theme.css';
@@ -12,7 +13,9 @@ const isBoard = window.location.pathname.replace(/\/+$/, '') === '/board';
 const root = isBoard ? (
   <BoardPage venueId={new URLSearchParams(window.location.search).get('venue') ?? ''} />
 ) : (
-  <App />
+  <GoogleOAuthProvider clientId="720746121278-rju7laells5hi8hakcl3uc0og00b45eg.apps.googleusercontent.com">
+    <App />
+  </GoogleOAuthProvider>
 );
 
 ReactDOM.createRoot(document.getElementById('root')!).render(<React.StrictMode>{root}</React.StrictMode>);

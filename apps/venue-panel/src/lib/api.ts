@@ -45,6 +45,8 @@ export interface VenueStaff {
 export const api = {
   login: (identifier: string, password: string) =>
     request<{ token: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }),
+  loginWithGoogle: (code: string, redirectUri: string) =>
+    request<{ token: string }>('/auth/google', { method: 'POST', body: JSON.stringify({ code, redirectUri }) }),
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>('/auth/password', { method: 'PATCH', body: JSON.stringify({ currentPassword, newPassword }) }),
 

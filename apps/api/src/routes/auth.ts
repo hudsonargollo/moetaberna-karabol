@@ -45,24 +45,37 @@ authRouter.post('/google', async (req, res) => {
   const parsed = googleSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
   if (!env.googleClientId || !env.googleClientSecret) {
+    console.error('[auth/google] Missing GOOGLE_CLIENT_ID or GOOGLE_CLIENT_SECRET');
     return res.status(500).json({ error: 'Google sign-in is not configured' });
   }
 
   let email: string | undefined;
   let name: string | undefined;
   try {
-    const { tokens } = await googleClient.getToken({
-      code: parsed.data.code,
-      redirect_uri: parsed.data.redirectUri,
-    });
+    let tokens;
+    try {
+      const tokenRes = await googleClient.getToken({
+        code: parsed.data.code,
+        redirect_uri: parsed.data.redirectUri,
+      });
+      tokens = tokenRes.tokens;
+    } catch (firstErr: any) {
+      console.warn('[auth/google] first token exchange failed with provided redirectUri, trying postmessage:', firstErr?.message || firstErr);
+      const tokenRes = await googleClient.getToken({
+        code: parsed.data.code,
+        redirect_uri: 'postmessage',
+      });
+      tokens = tokenRes.tokens;
+    }
+
     if (!tokens.id_token) throw new Error('No id_token in Google token response');
     const ticket = await googleClient.verifyIdToken({ idToken: tokens.id_token, audience: env.googleClientId });
     const payload = ticket.getPayload();
     email = payload?.email;
     name = payload?.name;
-  } catch (err) {
-    console.warn('[auth/google] token exchange failed', err);
-    return res.status(401).json({ error: 'Invalid Google authorization code' });
+  } catch (err: any) {
+    console.error('[auth/google] token exchange failed completely:', err?.response?.data || err?.message || err);
+    return res.status(401).json({ error: 'Invalid Google authorization code', details: err?.message });
   }
   if (!email) return res.status(400).json({ error: 'Google account has no email' });
 

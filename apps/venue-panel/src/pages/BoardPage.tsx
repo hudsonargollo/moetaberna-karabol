@@ -266,7 +266,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <div className="board-splash-bg-glow" />
             <img src={capiHero} alt="" className="board-splash-mascot" />
             <div className="board-splash-tag">⚡ ¡AHORA EN EL ESCENARIO!</div>
-            <div className="board-splash-title">{splashSong.title}</div>
+            <div className="board-splash-title scroll-text-wrap">
+              <span className="scroll-text">{splashSong.title}</span>
+            </div>
             <div className="board-splash-performer">
               🎤 {splashSong.singerName || 'Cantante'} · {splashSong.tableLabel || (splashSong.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${splashSong.tableId}`)}
             </div>
@@ -313,8 +315,10 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               <span className="board-bottom-tag">
                 {nowPlaying.tableLabel || (nowPlaying.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${nowPlaying.tableId}`)}
               </span>
-              <span className="board-bottom-title">
-                {nowPlaying.singerName ? `${nowPlaying.singerName} — ` : ''}{nowPlaying.title}
+              <span className="board-bottom-title scroll-text-wrap">
+                <span className="scroll-text">
+                  {nowPlaying.singerName ? `${nowPlaying.singerName} — ` : ''}{nowPlaying.title}
+                </span>
               </span>
             </div>
 

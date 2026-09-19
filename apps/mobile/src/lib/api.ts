@@ -100,8 +100,8 @@ export const api = {
 
   searchYoutube: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}`),
 
-  queueSong: (payload: { venueId: string; tableId: string; youtubeVideoId: string; title: string; mode: PerformanceMode }) =>
-    request('/queue', { method: 'POST', body: JSON.stringify(payload) }),
+  queueSong: (payload: { venueId: string; tableId: string; youtubeVideoId: string; title: string; singerName?: string; mode: PerformanceMode }) =>
+    request<QueueEntry>('/queue', { method: 'POST', body: JSON.stringify(payload) }),
 
   getQueue: (venueId: string) => request<QueueEntry[]>(`/queue/${venueId}`),
 
