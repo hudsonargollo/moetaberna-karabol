@@ -121,6 +121,19 @@ queueRouter.get('/:venueId', requireAuth, async (req, res) => {
   return res.json(attachEtas(entries));
 });
 
+async function resolveVenue(venueIdentifier: string) {
+  return prisma.venue.findFirst({
+    where: {
+      OR: [
+        { id: venueIdentifier },
+        { slug: venueIdentifier.toLowerCase().trim() },
+        { name: { equals: venueIdentifier, mode: 'insensitive' } },
+      ],
+    },
+    select: { id: true, name: true, slug: true },
+  });
+}
+
 // Unauthenticated on purpose — meant for a bar's own TV/tablet display, which
 // has no login session. Only exposes what a QR code on the table already
 // reveals to any patron in the venue (song titles + table labels, no PII),
@@ -128,9 +141,9 @@ queueRouter.get('/:venueId', requireAuth, async (req, res) => {
 // `voting` carries the live crowd tally for the performance currently open
 // for votes, so the board can show the meter without a socket.
 queueRouter.get('/:venueId/board', async (req, res) => {
-  const venueId = req.params.venueId;
-  const venue = await prisma.venue.findUnique({ where: { id: venueId }, select: { name: true } });
+  const venue = await resolveVenue(req.params.venueId);
   if (!venue) return res.status(404).json({ error: 'Venue not found' });
+  const venueId = venue.id;
 
   const [entries, open] = await Promise.all([
     prisma.queueEntry.findMany({
@@ -227,14 +240,17 @@ const reportErrorSchema = z.object({
 });
 
 queueRouter.post('/:venueId/report-playback-error', async (req, res) => {
-  const { venueId } = req.params;
+  const rawVenueId = req.params.venueId;
+  const venue = await resolveVenue(rawVenueId);
+  const venueId = venue ? venue.id : rawVenueId;
+
   const authHeader = req.headers.authorization;
   if (!authHeader?.startsWith('Bearer ')) return res.status(401).json({ error: 'Missing board token' });
   const token = authHeader.slice(7);
 
   try {
     const payload = jwt.verify(token, env.jwtSecret) as any;
-    const isBoard = payload.role === 'BOARD' && payload.venueId === venueId;
+    const isBoard = payload.role === 'BOARD' && (payload.venueId === venueId || payload.venueId === rawVenueId);
     const isStaff = ['VENUE_STAFF', 'VENUE_ADMIN', 'SUPER_ADMIN'].includes(payload.role);
     if (!isBoard && !isStaff) return res.status(403).json({ error: 'Unauthorized board token' });
   } catch {

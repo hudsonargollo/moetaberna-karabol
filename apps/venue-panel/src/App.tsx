@@ -62,6 +62,17 @@ export function App() {
         <button className="tab-btn" onClick={() => setTab('redeem')} disabled={tab === 'redeem'}>
           Redeem
         </button>
+        {activeVenueId && (
+          <a
+            className="tab-btn"
+            href={`/board?venue=${activeVenueId}`}
+            target="_blank"
+            rel="noreferrer"
+            style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--accent, #38bdf8)' }}
+          >
+            📺 TV Board ↗
+          </a>
+        )}
         {venues.length > 1 && !claims?.venueId && (
           <select
             value={selectedVenueId}

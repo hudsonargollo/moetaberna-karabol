@@ -31,6 +31,19 @@ function canManageVenue(req: Request, venueId: string): boolean {
   return req.auth!.role === 'VENUE_ADMIN' && req.auth!.venueId === venueId;
 }
 
+// Public venue directory (minimal metadata for patrons and TV board)
+venuesRouter.get('/public', async (_req, res) => {
+  const venues = await prisma.venue.findMany({
+    orderBy: { name: 'asc' },
+    select: {
+      id: true,
+      name: true,
+      slug: true,
+    },
+  });
+  return res.json(venues);
+});
+
 // SUPER_ADMIN — full venue directory for the admin console.
 venuesRouter.get('/', requireAuth, requireRole('SUPER_ADMIN'), async (_req, res) => {
   const venues = await prisma.venue.findMany({

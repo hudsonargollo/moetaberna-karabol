@@ -59,9 +59,13 @@ function ytCommand(win: Window | null | undefined, func: string, args: unknown[]
 // embed terms. Starts muted so autoplay isn't blocked by the browser; a
 // single tap unmutes via the IFrame Player API postMessage protocol and
 // stays unmuted across song changes for the rest of this kiosk session.
-export function BoardPage({ venueId }: { venueId: string }) {
+export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const queryParams = new URLSearchParams(window.location.search);
   const boardToken = queryParams.get('token');
+  const [selectedVenue, setSelectedVenue] = useState<string>(() => {
+    return initialVenueId || queryParams.get('venue') || localStorage.getItem('karabol_board_venue') || '';
+  });
+  const [availableVenues, setAvailableVenues] = useState<{ id: string; name: string; slug: string }[]>([]);
   const [data, setData] = useState<BoardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
@@ -72,11 +76,28 @@ export function BoardPage({ venueId }: { venueId: string }) {
   const nowPlayingRef = useRef<BoardEntry | null>(null);
 
   useEffect(() => {
+    fetch(`${API_URL}/venues/public`)
+      .then((res) => res.json())
+      .then((venues) => {
+        if (Array.isArray(venues)) {
+          setAvailableVenues(venues);
+          if (!selectedVenue && venues.length > 0) {
+            const first = venues[0].slug || venues[0].id;
+            setSelectedVenue(first);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [selectedVenue]);
+
+  useEffect(() => {
+    if (!selectedVenue) return;
+    localStorage.setItem('karabol_board_venue', selectedVenue);
     let cancelled = false;
 
     async function poll() {
       try {
-        const res = await fetch(`${API_URL}/queue/${venueId}/board`);
+        const res = await fetch(`${API_URL}/queue/${selectedVenue}/board`);
         if (!res.ok) throw new Error(String(res.status));
         const json = (await res.json()) as BoardData;
         if (!cancelled) {
@@ -94,7 +115,7 @@ export function BoardPage({ venueId }: { venueId: string }) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [venueId]);
+  }, [selectedVenue]);
 
   const nowPlaying = data?.entries.find((e) => e.status === 'PLAYING') ?? null;
   nowPlayingRef.current = nowPlaying;
@@ -113,7 +134,7 @@ export function BoardPage({ venueId }: { venueId: string }) {
           const errText = YT_FATAL_ERRORS[msg.info] ?? `Error ${msg.info} del reproductor`;
           if (boardToken && nowPlayingRef.current) {
             setPlaybackError(`${errText} — Auto-saltando video...`);
-            fetch(`${API_URL}/queue/${venueId}/report-playback-error`, {
+            fetch(`${API_URL}/queue/${selectedVenue}/report-playback-error`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
@@ -131,7 +152,7 @@ export function BoardPage({ venueId }: { venueId: string }) {
     }
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [venueId, boardToken]);
+  }, [selectedVenue, boardToken]);
 
   function enableSound() {
     setSoundOn(true);
@@ -221,7 +242,28 @@ export function BoardPage({ venueId }: { venueId: string }) {
       <div className="board-queue">
         <div className="board-queue-header">
           <h1>La Lista</h1>
-          <span>{data?.venueName ?? '…'}</span>
+          {availableVenues.length > 1 ? (
+            <select
+              value={selectedVenue}
+              onChange={(e) => setSelectedVenue(e.target.value)}
+              style={{
+                background: 'rgba(0,0,0,0.5)',
+                color: 'var(--ink, #fff)',
+                border: '1px solid rgba(255,255,255,0.2)',
+                borderRadius: 6,
+                padding: '4px 8px',
+                fontSize: '0.85rem',
+              }}
+            >
+              {availableVenues.map((v) => (
+                <option key={v.id} value={v.slug || v.id}>
+                  {v.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span>{data?.venueName ?? '…'}</span>
+          )}
         </div>
         {error && <div className="msg-error">{error}</div>}
         <div className="board-rows">
