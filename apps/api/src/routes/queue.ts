@@ -98,18 +98,20 @@ queueRouter.post('/', requireAuth, async (req, res) => {
   return res.status(201).json(entry);
 });
 
-function attachEtas<T extends { status: string }>(entries: T[]) {
+function attachEtas<T extends { status: string; tableId?: string; table?: { label: string } | null; tableLabel?: string }>(entries: T[]) {
   let pendingIdx = 0;
   return entries.map((e) => {
+    const tableLabel = e.tableLabel || e.table?.label || (e.tableId && !e.tableId.startsWith('cm') ? `Mesa ${e.tableId}` : 'Mesa');
+    const base = { ...e, tableLabel };
     if (e.status === 'PLAYING') {
-      return { ...e, eta: 'AHORA' };
+      return { ...base, eta: 'AHORA' };
     }
     if (e.status === 'PENDING') {
       const i = pendingIdx++;
       const minutes = Math.round((i + 1) * 4);
-      return { ...e, eta: i === 0 ? 'SIGUIENTE' : `~${minutes} min` };
+      return { ...base, eta: i === 0 ? 'SIGUIENTE' : `~${minutes} min` };
     }
-    return { ...e, eta: '' };
+    return { ...base, eta: '' };
   });
 }
 
@@ -117,6 +119,7 @@ queueRouter.get('/:venueId', requireAuth, async (req, res) => {
   const entries = await prisma.queueEntry.findMany({
     where: { venueId: req.params.venueId, status: { in: ['PENDING', 'PLAYING'] } },
     orderBy: { position: 'asc' },
+    include: { table: { select: { label: true } } },
   });
   return res.json(attachEtas(entries));
 });
@@ -149,11 +152,19 @@ queueRouter.get('/:venueId/board', async (req, res) => {
     prisma.queueEntry.findMany({
       where: { venueId, status: { in: ['PENDING', 'PLAYING'] } },
       orderBy: { position: 'asc' },
+      include: { table: { select: { label: true } } },
     }),
     findOpenPerformance(venueId),
   ]);
   const voting = open
-    ? { queueEntryId: open.id, title: open.title, tableId: open.tableId, closesAt: open.votingClosesAt, tally: await getTally(open.id) }
+    ? {
+        queueEntryId: open.id,
+        title: open.title,
+        tableId: open.tableId,
+        tableLabel: (open as any).table?.label || (open.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${open.tableId}`),
+        closesAt: open.votingClosesAt,
+        tally: await getTally(open.id),
+      }
     : null;
 
   return res.json({ venueName: venue.name, entries: attachEtas(entries), voting });

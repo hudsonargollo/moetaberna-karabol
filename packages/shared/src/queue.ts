@@ -5,6 +5,7 @@ export interface QueueEntry {
   id: string;
   venueId: string;
   tableId: string;
+  tableLabel?: string;
   songId: string;
   youtubeVideoId: string;
   title: string;

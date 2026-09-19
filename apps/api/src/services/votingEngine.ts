@@ -150,10 +150,14 @@ export async function finalizeDueVotes(venueId?: string): Promise<number> {
 
 /** The single performance a venue's patrons can vote on right now, if any. */
 export async function findOpenPerformance(venueId: string) {
-  const playing = await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' } });
+  const playing = await prisma.queueEntry.findFirst({
+    where: { venueId, status: 'PLAYING' },
+    include: { table: { select: { label: true } } },
+  });
   if (playing) return playing;
   return prisma.queueEntry.findFirst({
     where: { venueId, status: 'COMPLETED', score: null, votingClosesAt: { gt: new Date() } },
     orderBy: { completedAt: 'desc' },
+    include: { table: { select: { label: true } } },
   });
 }

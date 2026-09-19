@@ -9,6 +9,7 @@ const YT_ORIGIN = 'https://www.youtube.com';
 interface BoardEntry {
   id: string;
   tableId: string;
+  tableLabel?: string;
   title: string;
   youtubeVideoId: string;
   status: 'PENDING' | 'PLAYING' | 'COMPLETED' | 'SKIPPED';
@@ -21,6 +22,7 @@ interface BoardVoting {
   queueEntryId: string;
   title: string;
   tableId: string;
+  tableLabel?: string;
   closesAt: string | null;
   tally: { value: number; voteCount: number; averageVote: number | null; distribution: number[] };
 }
@@ -213,7 +215,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <>
               <div className="board-now-label">AHORA EN EL ESCENARIO</div>
               <div className="board-now-title">
-                Mesa {nowPlaying.tableId} · &quot;{nowPlaying.title}&quot;
+                {nowPlaying.tableLabel || (nowPlaying.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${nowPlaying.tableId}`)} · &quot;{nowPlaying.title}&quot;
               </div>
               <div className="board-eq">
                 {[0, 1, 2, 3, 4].map((i) => (
@@ -275,7 +277,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 <span className="board-row-pos">{i + 1}</span>
                 <div className="board-row-text">
                   <div className="board-row-name">
-                    Mesa {entry.tableId}
+                    {entry.tableLabel || (entry.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${entry.tableId}`)}
                     {entry.mode !== 'SOLO' && (
                       <span className={`board-row-mode ${entry.mode === 'BATTLE' ? 'battle' : 'duo'}`}>
                         {entry.mode === 'BATTLE' ? 'BATTLE' : 'DÚO'}
