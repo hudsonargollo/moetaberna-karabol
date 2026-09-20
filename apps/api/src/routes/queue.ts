@@ -56,7 +56,35 @@ const requestSchema = z.object({
 queueRouter.post('/', requireAuth, async (req, res) => {
   const parsed = requestSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  const { venueId, tableId, youtubeVideoId, title, singerName, mode } = parsed.data;
+  const { venueId: rawVenueId, tableId: rawTableId, youtubeVideoId, title, singerName, mode } = parsed.data;
+
+  // Resolve venue
+  const resolvedVenue = await resolveVenue(rawVenueId);
+  if (!resolvedVenue) {
+    return res.status(404).json({ error: 'Bar no encontrado.' });
+  }
+  const venueId = resolvedVenue.id;
+
+  // Resolve valid table
+  let targetTable = await prisma.table.findUnique({ where: { id: rawTableId } });
+  if (!targetTable) {
+    targetTable = await prisma.table.findFirst({
+      where: {
+        venueId,
+        OR: [
+          { label: { equals: rawTableId, mode: 'insensitive' } },
+          { label: { equals: `Mesa ${rawTableId}`, mode: 'insensitive' } },
+        ],
+      },
+    });
+    if (!targetTable) {
+      targetTable = await prisma.table.findFirst({ where: { venueId } });
+    }
+  }
+  if (!targetTable) {
+    return res.status(404).json({ error: 'Mesa no encontrada. Por favor reingresa a tu mesa.' });
+  }
+  const tableId = targetTable.id;
 
   // If singer specified a custom name upon joining list, save to their user profile
   if (singerName && singerName.trim()) {
