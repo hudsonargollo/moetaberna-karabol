@@ -69,6 +69,7 @@ model Venue {
   goldDiscountPercent  Int      @default(30)
   silverDiscountPercent Int     @default(20)
   bronzeDiscountPercent Int     @default(10)
+  logoUrl             String?
   createdAt           DateTime @default(now())
 
   tables Table[]

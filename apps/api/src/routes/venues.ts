@@ -174,10 +174,17 @@ const rewardRulesSchema = z.object({
 
 // 3.2 Reward Rules Engine — customizable thresholds for reward tiers.
 venuesRouter.patch('/:id/reward-rules', requireAuth, requireRole('VENUE_ADMIN'), async (req, res) => {
-  const parsed = rewardRulesSchema.safeParse(req.body);
+  const parsed = z.object({
+    rewardRules: rewardRulesSchema.optional(),
+    logoUrl: z.string().url().optional(),
+  }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-
-  const venue = await prisma.venue.update({ where: { id: req.params.id }, data: parsed.data });
+  
+  const { rewardRules, logoUrl } = parsed.data;
+  const venue = await prisma.venue.update({
+    where: { id: req.params.id },
+    data: { ...rewardRules, logoUrl },
+  });
   return res.json(venue);
 });
 

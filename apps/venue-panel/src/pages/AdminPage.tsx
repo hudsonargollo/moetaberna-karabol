@@ -9,6 +9,7 @@ export function AdminPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [venueName, setVenueName] = useState('');
+  const [logoUrl, setLogoUrl] = useState('');
 
   const [staffVenueId, setStaffVenueId] = useState('');
   const [staffName, setStaffName] = useState('');
@@ -37,7 +38,11 @@ export function AdminPage() {
     setNotice(null);
     try {
       const venue = await api.createVenue(venueName.trim());
+      if (logoUrl.trim()) {
+        await api.updateVenueRewardRules(venue.id, { logoUrl: logoUrl.trim() });
+      }
       setVenueName('');
+      setLogoUrl('');
       setNotice(`Venue "${venue.name}" created (slug: ${venue.slug})`);
       await refresh();
     } catch (err) {
@@ -118,6 +123,7 @@ export function AdminPage() {
         <h2>New venue</h2>
         <div className="field-row">
           <input placeholder="Venue name" value={venueName} onChange={(e) => setVenueName(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
+          <input placeholder="Logo URL" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
           <button className="btn" onClick={createVenue} disabled={!venueName.trim()}>
             Create
           </button>

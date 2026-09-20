@@ -71,4 +71,6 @@ export const api = {
 
   verifyReward: (qrCode: string) => request<RewardRedemption>(`/wallet/verify/${qrCode}`),
   redeemReward: (qrCode: string) => request<RewardRedemption>(`/wallet/redeem/${qrCode}`, { method: 'POST' }),
+  updateVenueRewardRules: (venueId: string, rules: any) =>
+    request<Venue>(`/venues/${venueId}/reward-rules`, { method: 'PATCH', body: JSON.stringify(rules) }),
 };

@@ -191,7 +191,7 @@ queueRouter.get('/:venueId/board', async (req, res) => {
   if (!venue) return res.status(404).json({ error: 'Venue not found' });
   const venueId = venue.id;
 
-  const [entries, open] = await Promise.all([
+  const [entries, open, fullVenue] = await Promise.all([
     prisma.queueEntry.findMany({
       where: { venueId, status: { in: ['PENDING', 'PLAYING'] } },
       orderBy: { position: 'asc' },
@@ -201,6 +201,7 @@ queueRouter.get('/:venueId/board', async (req, res) => {
       },
     }),
     findOpenPerformance(venueId),
+    prisma.venue.findUnique({ where: { id: venueId }, select: { name: true, logoUrl: true } }),
   ]);
   const voting = open
     ? {
@@ -214,7 +215,7 @@ queueRouter.get('/:venueId/board', async (req, res) => {
       }
     : null;
 
-  return res.json({ venueName: venue.name, entries: attachEtas(entries), voting });
+  return res.json({ venueName: fullVenue?.name, logoUrl: fullVenue?.logoUrl, entries: attachEtas(entries), voting });
 });
 
 // TV Board auto-advance when a song finishes playback on screen

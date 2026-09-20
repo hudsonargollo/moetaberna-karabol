@@ -33,6 +33,7 @@ interface BoardVoting {
 
 interface BoardData {
   venueName: string;
+  logoUrl: string | null;
   entries: BoardEntry[];
   voting: BoardVoting | null;
 }
@@ -268,7 +269,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         {showSplash && splashSong && (
           <div className="board-splash">
             <div className="board-splash-bg-glow" />
-            <img src={capiHero} alt="" className="board-splash-mascot" />
+            <img src={data?.logoUrl || capiHero} alt="" className="board-splash-mascot" />
             <div className="board-splash-tag">⚡ ¡AHORA EN EL ESCENARIO!</div>
             <div className="board-splash-title scroll-text-wrap">
               <span className="scroll-text">{splashSong.title}</span>
@@ -315,7 +316,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         {nowPlaying && (
           <div className="board-bottom-bar">
             <div className="board-bottom-left">
-              <img src={logo} alt="KARABOL" className="board-bottom-logo" />
+              <img src={data?.logoUrl || logo} alt="KARABOL" className="board-bottom-logo" />
               <span className="board-bottom-tag">
                 {nowPlaying.tableLabel || (nowPlaying.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${nowPlaying.tableId}`)}
               </span>
