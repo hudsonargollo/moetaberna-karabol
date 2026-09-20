@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { cleanSongTitle } from '@karaokebo/shared';
 import stageWide from '../assets/stage-wide.webp';
 import logo from '../assets/logo.webp';
 import capiHero from '../assets/capi-hero.webp';
@@ -69,7 +70,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
   const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
-  const [userHovered, setUserHovered] = useState<boolean>(false);
+  const [sidebarHovered, setSidebarHovered] = useState<boolean>(false);
 
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
@@ -251,13 +252,16 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const effectiveTime = currentTime > 0 ? currentTime : elapsedSeconds;
   const isFirst15s = effectiveTime <= 15;
   const isLast15s = duration > 15 && (duration - effectiveTime) <= 15;
-  const showList = !nowPlaying || isFirst15s || isLast15s || userHovered;
+  const showList = !nowPlaying || isFirst15s || isLast15s || sidebarHovered;
 
   return (
     <div
       className="board"
-      onMouseEnter={() => setUserHovered(true)}
-      onMouseLeave={() => setUserHovered(false)}
+      onMouseMove={(e) => {
+        if (e.clientX > window.innerWidth - 300) setSidebarHovered(true);
+        else setSidebarHovered(false);
+      }}
+      onMouseLeave={() => setSidebarHovered(false)}
     >
       <div className="board-stage">
         {/* 3-second Hero Splash Screen */}
@@ -317,7 +321,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               </span>
               <span className="board-bottom-title scroll-text-wrap">
                 <span className="scroll-text">
-                  {nowPlaying.singerName ? `${nowPlaying.singerName} — ` : ''}{nowPlaying.title}
+                  {nowPlaying.singerName ? `${nowPlaying.singerName} — ` : ''}{cleanSongTitle(nowPlaying.title)}
                 </span>
               </span>
             </div>
@@ -386,7 +390,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                       </span>
                     )}
                   </div>
-                  <div className="board-row-song">{entry.title}</div>
+                  <div className="board-row-song">{cleanSongTitle(entry.title)}</div>
                 </div>
                 <span className="board-row-eta">{entry.eta ?? (i === 0 ? 'SIGUIENTE' : '')}</span>
               </div>
