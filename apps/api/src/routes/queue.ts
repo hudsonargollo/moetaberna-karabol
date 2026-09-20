@@ -139,7 +139,7 @@ queueRouter.post('/', requireAuth, async (req, res) => {
 function attachEtas<T extends { status: string; title?: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null } | null; singerName?: string }>(entries: T[]) {
   let pendingIdx = 0;
   return entries.map((e) => {
-    const tableLabel = e.tableLabel || e.table?.label || (e.tableId && !e.tableId.startsWith('cm') ? `Mesa ${e.tableId}` : 'Mesa');
+    const tableLabel = e.tableLabel || e.table?.label || 'Mesa Desconocida';
     const singerName = e.singerName || e.requestedBy?.displayName || 'Cantante';
     const title = e.title ? cleanSongTitle(e.title) : e.title;
     const base = { ...e, title, tableLabel, singerName };
@@ -208,7 +208,7 @@ queueRouter.get('/:venueId/board', async (req, res) => {
         queueEntryId: open.id,
         title: open.title,
         tableId: open.tableId,
-        tableLabel: (open as any).table?.label || (open.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${open.tableId}`),
+        tableLabel: (open as any).table?.label || 'Mesa Desconocida',
         singerName: (open as any).requestedBy?.displayName || 'Cantante',
         closesAt: open.votingClosesAt,
         tally: await getTally(open.id),
