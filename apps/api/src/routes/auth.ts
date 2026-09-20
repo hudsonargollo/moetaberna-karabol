@@ -16,20 +16,9 @@ const registerSchema = z.object({
   displayName: z.string().min(1),
 });
 
-// Patron self-registration. See /auth/google below for the OAuth strategy.
+// Patron self-registration (Disabled to enforce Google-only signup)
 authRouter.post('/register', async (req, res) => {
-  const parsed = registerSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  const { email, phone, password, displayName } = parsed.data;
-  if (!email && !phone) return res.status(400).json({ error: 'email or phone is required' });
-
-  const passwordHash = await bcrypt.hash(password, 12);
-  const user = await prisma.user.create({
-    data: { email, phone, passwordHash, displayName, role: 'PATRON' },
-  });
-
-  const token = signToken({ userId: user.id, role: user.role, venueId: user.venueId });
-  return res.status(201).json({ token, user: { id: user.id, role: user.role, displayName: user.displayName } });
+  return res.status(403).json({ error: 'Registration is only allowed via Google sign-in' });
 });
 
 const googleSchema = z.object({ code: z.string(), redirectUri: z.string() });
