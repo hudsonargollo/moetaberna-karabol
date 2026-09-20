@@ -131,8 +131,51 @@ export function TableJoinScreen({ navigation }: Props) {
             <View style={styles.dividerLine} />
           </View>
 
-          <TextField placeholder="e.g. moe" label="Venue name" autoCapitalize="none" value={venueSlug} onChangeText={setVenueSlug} />
-          <TextField placeholder="6-digit PIN" label="Table PIN" keyboardType="number-pad" value={pin} onChangeText={setPin} />
+          {Platform.OS === 'web' ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label style={{ color: colors.inkSoft, fontSize: '13px', fontWeight: '600' }}>Venue name</label>
+                <input
+                  placeholder="e.g. moe"
+                  value={venueSlug}
+                  onChange={(e) => setVenueSlug(e.target.value)}
+                  style={{
+                    backgroundColor: colors.surface2,
+                    border: '1px solid ' + colors.lineStrong,
+                    padding: '12px',
+                    color: colors.ink,
+                    fontSize: '15px',
+                    outline: 'none',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <label style={{ color: colors.inkSoft, fontSize: '13px', fontWeight: '600' }}>Table PIN</label>
+                <input
+                  placeholder="6-digit PIN"
+                  value={pin}
+                  onChange={(e) => setPin(e.target.value)}
+                  style={{
+                    backgroundColor: colors.surface2,
+                    border: '1px solid ' + colors.lineStrong,
+                    padding: '12px',
+                    color: colors.ink,
+                    fontSize: '15px',
+                    outline: 'none',
+                    width: '100%',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              </div>
+            </div>
+          ) : (
+            <>
+              <TextField placeholder="e.g. moe" label="Venue name" autoCapitalize="none" value={venueSlug} onChangeText={setVenueSlug} />
+              <TextField placeholder="6-digit PIN" label="Table PIN" keyboardType="number-pad" value={pin} onChangeText={setPin} />
+            </>
+          )}
           <Button title="Join table" onPress={() => join(venueSlug, { pin })} loading={submitting} disabled={!venueSlug || !pin} />
         </>
       )}
