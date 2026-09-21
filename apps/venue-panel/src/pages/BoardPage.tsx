@@ -289,13 +289,14 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
   // La Lista visibility rule:
   // - Always visible if idle (!nowPlaying)
+  // - Always visible if video is not delivering active frames (currentTime === 0)
   // - First 15 seconds of playing
   // - Last 15 seconds of playing (if duration is known)
-  // - Or when cursor hovers near sidebar
-  const effectiveTime = currentTime > 0 ? currentTime : elapsedSeconds;
-  const isFirst15s = effectiveTime <= 15;
-  const isLast15s = duration > 15 && (duration - effectiveTime) <= 15;
-  const showList = !nowPlaying || isFirst15s || isLast15s || sidebarHovered;
+  // - Or when cursor hovers near sidebar or during error/fallback
+  const isActivelyPlaying = currentTime > 0;
+  const isFirst15s = currentTime <= 15;
+  const isLast15s = duration > 15 && (duration - currentTime) <= 15;
+  const showList = !nowPlaying || !isActivelyPlaying || isFirst15s || isLast15s || sidebarHovered || Boolean(playbackError);
 
   return (
     <div
@@ -325,16 +326,19 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
         <div className="board-video-wrap">
           {nowPlaying ? (
-            <iframe
-              key={nowPlaying.id}
-              ref={playerRef}
-              className="board-video"
-              src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&disablekb=1&fs=0&iv_load_policy=3&showinfo=0`}
-              title={nowPlaying.title}
-              allow="autoplay; encrypted-media"
-              allowFullScreen
-              onLoad={onPlayerLoad}
-            />
+            <>
+              <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
+              <iframe
+                key={nowPlaying.id + '_' + nowPlaying.youtubeVideoId}
+                ref={playerRef}
+                className="board-video"
+                src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&disablekb=1&fs=0&iv_load_policy=3&showinfo=0`}
+                title={nowPlaying.title}
+                allow="autoplay; encrypted-media"
+                allowFullScreen
+                onLoad={onPlayerLoad}
+              />
+            </>
           ) : (
             <div className="board-idle-splash">
               <img src={data?.logoUrl || logo} alt="KARABOL" className="board-idle-logo" />
