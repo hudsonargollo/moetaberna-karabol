@@ -1,10 +1,10 @@
 # KARABOL — Complete Image Asset Prompts & Iteration Guide
 
 A comprehensive prompt specification and asset catalog for generating and recreating all visual assets across the Karabol platform:
-- **Patron Mobile Web App**: [app.clubemkt.digital](https://app.clubemkt.digital)
-- **Venue & Admin Panel**: [panel.clubemkt.digital](https://panel.clubemkt.digital)
-- **TV Stage Board**: [karaoke.clubemkt.digital/board](https://karaoke.clubemkt.digital/board?venue=moe)
-- **Landing Page**: [karaokebolivia.clubemkt.digital](https://karaokebolivia.clubemkt.digital)
+- **Patron Mobile Web App**: [app.clubemkt.online](https://app.clubemkt.online)
+- **Venue & Admin Panel**: [panel.clubemkt.online](https://panel.clubemkt.online)
+- **TV Stage Board**: [karaoke.clubemkt.online/board](https://karaoke.clubemkt.online/board?venue=moe)
+- **Landing Page**: [karaokebolivia.clubemkt.online](https://karaokebolivia.clubemkt.online)
 
 ---
 

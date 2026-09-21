@@ -1,6 +1,6 @@
 // TODO: move to app.config.js `extra` + expo-constants once we have real
 // per-environment (dev/staging/prod) API hosts to switch between.
-export const API_URL = 'https://karaoke.clubemkt.digital';
+export const API_URL = 'https://karaoke.clubemkt.online';
 
 // "Web application" OAuth client from https://console.cloud.google.com/apis/credentials,
 // matching apps/api's GOOGLE_CLIENT_ID (same client, both sides check the same audience).

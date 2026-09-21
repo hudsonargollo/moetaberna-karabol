@@ -19,7 +19,7 @@ app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
 app.get('/board', (req, res) => {
   const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
-  res.redirect(302, `https://panel.clubemkt.digital/board${query}`);
+  res.redirect(302, `https://panel.clubemkt.online/board${query}`);
 });
 
 app.use('/auth', authRouter);
