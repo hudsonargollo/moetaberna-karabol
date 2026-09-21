@@ -157,6 +157,61 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     return () => clearInterval(interval);
   }, [nowPlaying?.id, showSplash]);
 
+  // Seamless fallback & error handler: swaps to alternative version of the same song before advancing
+  const handlePlaybackIssue = async (errorCode = 150) => {
+    if (!nowPlayingRef.current || !selectedVenue || isAdvancingRef.current) return;
+
+    setPlaybackError('Optimizando pista... Cargando versión alternativa...');
+
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (boardToken) headers.Authorization = `Bearer ${boardToken}`;
+
+      const res = await fetch(`${API_URL}/queue/${selectedVenue}/report-playback-error`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ queueEntryId: nowPlayingRef.current.id, errorCode }),
+      });
+
+      if (res.ok) {
+        const result = (await res.json()) as { fallbackFound?: boolean; newYoutubeVideoId?: string };
+        if (result.fallbackFound && result.newYoutubeVideoId) {
+          const newVid = result.newYoutubeVideoId;
+          setData((prev) => {
+            if (!prev) return prev;
+            return {
+              ...prev,
+              entries: prev.entries.map((e) =>
+                e.id === nowPlayingRef.current?.id ? { ...e, youtubeVideoId: newVid } : e
+              ),
+            };
+          });
+          setCurrentTime(0);
+          setDuration(0);
+          setElapsedSeconds(0);
+          setPlaybackError(null);
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn('Error requesting fallback song:', err);
+    }
+
+    // If no fallback was found, proceed to auto-advance to next song
+    setPlaybackError('Pista no disponible. Pasando al siguiente turno...');
+    setTimeout(() => {
+      triggerAutoAdvance();
+    }, 2000);
+  };
+
+  // Watchdog for blocked/stalled playback (e.g. LatinAutor / UMPG / embed restrictions where video stays at 0s)
+  useEffect(() => {
+    if (!nowPlaying || showSplash) return;
+    if (elapsedSeconds >= 8 && currentTime === 0 && !playbackError) {
+      handlePlaybackIssue(150);
+    }
+  }, [elapsedSeconds, currentTime, nowPlaying?.id, showSplash, playbackError, selectedVenue]);
+
   // Auto-advance helper to seamlessly transition when song ends
   const triggerAutoAdvance = async () => {
     if (isAdvancingRef.current || !selectedVenue) return;
@@ -205,20 +260,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             triggerAutoAdvance();
           }
         } else if (msg.event === 'onError' && typeof msg.info === 'number') {
-          const errText = YT_FATAL_ERRORS[msg.info] ?? `Error ${msg.info} del reproductor`;
-          if (boardToken && nowPlayingRef.current) {
-            setPlaybackError(`${errText} — Auto-saltando video...`);
-            fetch(`${API_URL}/queue/${selectedVenue}/report-playback-error`, {
-              method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                Authorization: `Bearer ${boardToken}`,
-              },
-              body: JSON.stringify({ queueEntryId: nowPlayingRef.current.id, errorCode: msg.info }),
-            }).catch(() => {});
-          } else {
-            setPlaybackError(errText);
-          }
+          handlePlaybackIssue(msg.info);
         }
       } catch {
         /* not a player message */
@@ -287,14 +329,18 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               key={nowPlaying.id}
               ref={playerRef}
               className="board-video"
-              src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
+              src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&disablekb=1&fs=0&iv_load_policy=3&showinfo=0`}
               title={nowPlaying.title}
               allow="autoplay; encrypted-media"
               allowFullScreen
               onLoad={onPlayerLoad}
             />
           ) : (
-            <img src={stageWide} alt="" className="board-stage-img" />
+            <div className="board-idle-splash">
+              <img src={data?.logoUrl || logo} alt="KARABOL" className="board-idle-logo" />
+              <h2>¡Es tu turno de brillar!</h2>
+              <p>Escanea el código QR de tu mesa para entrar a La Lista.</p>
+            </div>
           )}
 
           {nowPlaying && !soundOn && !playbackError && (
@@ -305,9 +351,25 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
           {nowPlaying && playbackError && (
             <div className="board-playback-error">
-              <strong>Este video no se puede reproducir</strong>
+              <strong>Video no reproducible</strong>
               <span>{playbackError}</span>
-              <span>Staff: salta esta canción desde el panel.</span>
+              <button
+                onClick={() => triggerAutoAdvance()}
+                style={{
+                  marginTop: 14,
+                  padding: '10px 24px',
+                  background: 'var(--magenta, #F43F5E)',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 8,
+                  fontSize: '1rem',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 14px rgba(244, 63, 94, 0.4)',
+                }}
+              >
+                ⏭ Saltar a la siguiente canción
+              </button>
             </div>
           )}
         </div>

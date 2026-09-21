@@ -54,7 +54,7 @@ export function SplashScreen({ navigation }: Props) {
         <Image source={karabol.logo} style={styles.wordmark} resizeMode="contain" />
         <Text style={styles.tagline}>Karaoke con sabor boliviano. Queue up. Battle. Reign.</Text>
 
-        <Pressable onPress={() => navigation.replace(target)}>
+        <Pressable onPress={() => navigation.replace('TableJoin')}>
           <Animated.View
             style={[
               styles.primaryBtn,

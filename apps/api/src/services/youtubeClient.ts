@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import { redis, RedisKeys } from '../config/redis.js';
+import { cleanSongTitle } from '@karaokebo/shared';
 
 /**
  * 3.1 YouTube Integration & Quota Protection Engine
@@ -351,4 +352,77 @@ export async function searchKaraoke(query: string): Promise<YoutubeSearchResult[
     const topCatalog = await searchLocalCatalog('*');
     return topCatalog.slice(0, 5);
   }
+}
+
+/**
+ * Searches for an alternative working karaoke video ID for the given song title,
+ * excluding known broken/restricted video IDs.
+ */
+export async function findAlternativeKaraoke(
+  title: string,
+  excludedIds: string[] = [],
+): Promise<YoutubeSearchResult | null> {
+  const normExcluded = new Set(excludedIds.filter(Boolean));
+  const query = cleanSongTitle(title);
+  if (!query) return null;
+
+  // 1. Search local/cached catalog first
+  const localResults = await searchLocalCatalog(query);
+  for (const item of localResults) {
+    if (!normExcluded.has(item.youtubeVideoId)) {
+      const verdicts = await checkPlayability([item.youtubeVideoId]);
+      if (verdicts[item.youtubeVideoId]?.playable) {
+        return item;
+      }
+    }
+  }
+
+  // 2. Query live YouTube API if available
+  const quotaExhausted = await isQuotaExhausted();
+  if (!quotaExhausted && env.youtubeApiKey) {
+    const searchVariants = [
+      `${query} karaoke`,
+      `${query} instrumental letra`,
+      `${query} sing along`,
+    ];
+
+    for (const q of searchVariants) {
+      try {
+        const data = await ytGet<{ items: SearchItem[] }>('search', {
+          part: 'snippet',
+          type: 'video',
+          videoCategoryId: '10',
+          videoEmbeddable: 'true',
+          videoSyndicated: 'true',
+          safeSearch: 'strict',
+          regionCode: env.youtubeRegionCode,
+          maxResults: '10',
+          q,
+        });
+
+        const candidates = data.items
+          .filter((item) => item.id.videoId && !normExcluded.has(item.id.videoId))
+          .map((item) => ({
+            youtubeVideoId: item.id.videoId!,
+            title: item.snippet.title,
+            channelTitle: item.snippet.channelTitle,
+            thumbnailUrl: item.snippet.thumbnails.medium?.url ?? item.snippet.thumbnails.default?.url ?? null,
+          }));
+
+        if (candidates.length > 0) {
+          const verdicts = await checkPlayability(candidates.map((c) => c.youtubeVideoId));
+          for (const cand of candidates) {
+            if (verdicts[cand.youtubeVideoId]?.playable) {
+              await saveToCatalog([cand]);
+              return cand;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn(`[youtube] findAlternativeKaraoke search "${q}" failed:`, err);
+      }
+    }
+  }
+
+  return null;
 }
