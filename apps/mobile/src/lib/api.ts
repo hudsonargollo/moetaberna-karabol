@@ -3,7 +3,27 @@ import { API_URL } from './config';
 import { authStore } from './authStore';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const token = await authStore.getToken();
+  let token = await authStore.getToken();
+  if (!token && !path.startsWith('/auth/')) {
+    try {
+      const guestEmail = `patron_${Date.now()}_${Math.floor(Math.random() * 1000)}@karabol.club`;
+      const guestName = `Cantante ${Math.floor(Math.random() * 900 + 100)}`;
+      const res = await fetch(`${API_URL}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: guestName, email: guestEmail, password: 'Karabol2026!' }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        await authStore.setToken(data.token);
+        await authStore.setUser(data.user);
+        token = data.token;
+      }
+    } catch (e) {
+      console.warn('Auto guest registration failed:', e);
+    }
+  }
+
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
     headers: {
