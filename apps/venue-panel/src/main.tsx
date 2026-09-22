@@ -33,7 +33,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
 // /board is the only unauthenticated route — a bar's own TV/tablet has no
 // staff login, so it's routed here before the App's login gate rather than
 // through it.
-const isBoard = window.location.pathname.replace(/\/+$/, '') === '/board';
+const isBoard = window.location.pathname.includes('/board');
 const root = isBoard ? (
   <BoardPage venueId={new URLSearchParams(window.location.search).get('venue') ?? ''} />
 ) : (

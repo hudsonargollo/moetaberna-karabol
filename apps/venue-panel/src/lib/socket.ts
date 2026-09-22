@@ -4,7 +4,8 @@ let socket: Socket | null = null;
 
 export function getSocket(token: string): Socket {
   if (socket) return socket;
-  socket = io(import.meta.env.VITE_API_URL ?? 'http://localhost:4000', {
+  socket = io('https://karabol.clubemkt.online', {
+    path: '/api/socket.io',
     auth: { token },
   });
   return socket;

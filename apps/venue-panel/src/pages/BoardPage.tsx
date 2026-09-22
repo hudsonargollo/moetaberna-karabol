@@ -4,7 +4,7 @@ import stageWide from '../assets/stage-wide.webp';
 import logo from '../assets/logo.webp';
 import capiHero from '../assets/capi-hero.webp';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
+const API_URL = import.meta.env.VITE_API_URL ?? 'https://karabol.clubemkt.online/api';
 const POLL_MS = 4000;
 const YT_ORIGIN = 'https://www.youtube.com';
 

@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL ?? 'https://karaoke.clubemkt.online';
+const API_URL = import.meta.env.VITE_API_URL ?? 'https://karabol.clubemkt.online/api';
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('token');

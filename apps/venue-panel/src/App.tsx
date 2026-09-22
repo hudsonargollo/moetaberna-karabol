@@ -14,13 +14,14 @@ export function App() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const claims = useMemo(() => (token ? decodeToken(token) : null), [token]);
   const isSuperAdmin = claims?.role === 'SUPER_ADMIN';
-  const [tab, setTab] = useState<Tab>(isSuperAdmin ? 'admin' : 'queue');
+  const isAdminPath = typeof window !== 'undefined' && window.location.pathname.includes('/admin');
+  const [tab, setTab] = useState<Tab>(isSuperAdmin || isAdminPath ? 'admin' : 'queue');
   const [venues, setVenues] = useState<Venue[]>([]);
   const [selectedVenueId, setSelectedVenueId] = useState<string>('');
 
   useEffect(() => {
-    if (isSuperAdmin) setTab('admin');
-  }, [isSuperAdmin]);
+    if (isSuperAdmin || isAdminPath) setTab('admin');
+  }, [isSuperAdmin, isAdminPath]);
 
   useEffect(() => {
     if (!token) return;
