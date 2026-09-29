@@ -63,7 +63,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const queryParams = new URLSearchParams(window.location.search);
   const boardToken = queryParams.get('token');
   const [selectedVenue, setSelectedVenue] = useState<string>(() => {
-    return initialVenueId || queryParams.get('venue') || localStorage.getItem('karabol_board_venue') || '';
+    return initialVenueId || queryParams.get('venue') || localStorage.getItem('karabol_board_venue') || 'karabol';
   });
   const [availableVenues, setAvailableVenues] = useState<{ id: string; name: string; slug: string }[]>([]);
   const [data, setData] = useState<BoardData | null>(null);
@@ -92,11 +92,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     fetch(`${API_URL}/venues/public`)
       .then((res) => res.json())
       .then((venues) => {
-        if (Array.isArray(venues)) {
+        if (Array.isArray(venues) && venues.length > 0) {
           setAvailableVenues(venues);
-          if (!selectedVenue && venues.length > 0) {
-            const first = venues[0].slug || venues[0].id;
-            setSelectedVenue(first);
+          if (!selectedVenue) {
+            const defaultV = venues.find(v => v.slug === 'karabol') || venues[0];
+            setSelectedVenue(defaultV.slug || defaultV.id);
           }
         }
       })
@@ -212,14 +212,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     }, 2000);
   };
 
-  // Watchdog for blocked/stalled playback (e.g. LatinAutor / UMPG / embed restrictions where video stays at 0s)
-  useEffect(() => {
-    if (!nowPlaying || showSplash) return;
-    if (elapsedSeconds >= 8 && currentTime === 0 && !playbackError) {
-      handlePlaybackIssue(150);
-    }
-  }, [elapsedSeconds, currentTime, nowPlaying?.id, showSplash, playbackError, selectedVenue]);
-
   // Auto-advance helper to seamlessly transition when song ends
   const triggerAutoAdvance = async () => {
     if (isAdvancingRef.current || !selectedVenue) return;
@@ -297,14 +289,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
   // La Lista visibility rule:
   // - Always visible if idle (!nowPlaying)
-  // - Always visible if video is not delivering active frames (currentTime === 0)
-  // - First 15 seconds of playing
-  // - Last 15 seconds of playing (if duration is known)
+  // - Always visible when upcoming songs are in queue
   // - Or when cursor hovers near sidebar or during error/fallback
-  const isActivelyPlaying = currentTime > 0;
-  const isFirst15s = currentTime <= 15;
-  const isLast15s = duration > 15 && (duration - currentTime) <= 15;
-  const showList = !nowPlaying || !isActivelyPlaying || isFirst15s || isLast15s || sidebarHovered || Boolean(playbackError);
+  const showList = !nowPlaying || upcoming.length > 0 || sidebarHovered || Boolean(playbackError);
 
   const fallbackJoinUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/app?slug=${encodeURIComponent(selectedVenue || 'karabol')}`
@@ -346,12 +333,41 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 key={nowPlaying.id + '_' + nowPlaying.youtubeVideoId}
                 ref={playerRef}
                 className="board-video"
-                src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}&disablekb=1&fs=0&iv_load_policy=3&showinfo=0`}
+                src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
                 title={nowPlaying.title}
                 allow="autoplay; encrypted-media"
                 allowFullScreen
                 onLoad={onPlayerLoad}
               />
+
+              {!soundOn && (
+                <button
+                  type="button"
+                  onClick={enableSound}
+                  style={{
+                    position: 'absolute',
+                    top: 24,
+                    left: 24,
+                    zIndex: 40,
+                    background: 'var(--lime, #C6FF3D)',
+                    color: '#000',
+                    border: 'none',
+                    borderRadius: 999,
+                    padding: '12px 24px',
+                    fontFamily: 'var(--font-display)',
+                    fontWeight: 900,
+                    fontSize: '0.95rem',
+                    cursor: 'pointer',
+                    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.7), 0 0 15px rgba(198, 255, 61, 0.5)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    transition: 'transform 0.2s ease',
+                  }}
+                >
+                  🔊 ACTIVAR AUDIO DEL ESCENARIO
+                </button>
+              )}
 
               {/* On-screen Live QR code badge while video plays */}
               {activeQr && (
