@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { cleanSongTitle } from '@karaokebo/shared';
 import stageWide from '../assets/stage-wide.webp';
 import logo from '../assets/logo.webp';
+import wordmarkHero from '../assets/wordmark-hero.webp';
+import karaboyHero from '../assets/karaboy-hero.webp';
+import laperecholaHero from '../assets/laperechola-hero.webp';
 import capiHero from '../assets/capi-hero.webp';
 
 const API_URL = import.meta.env.VITE_API_URL ?? 'https://karabol.clubemkt.online/api';
@@ -366,49 +369,65 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <div className="board-idle-splash">
               <div className="board-idle-bg-glow" />
               <div className="board-idle-header">
-                <img src={data?.logoUrl || logo} alt="KARABOL" className="board-idle-logo" />
+                <img src={data?.logoUrl || wordmarkHero} alt="KARABOL" className="board-idle-logo" />
+                <div className="board-idle-venue-pill">📍 {data?.venueName ?? 'ESCENARIO EN VIVO'}</div>
                 <h2>¡Es tu turno de brillar!</h2>
                 <p>Apunta la cámara de tu celular al código QR para entrar a <strong>La Lista</strong> y cantar en vivo</p>
               </div>
 
-              <div className="board-idle-qr-container">
-                <div className="board-idle-qr-card">
-                  <div className="board-idle-qr-badge">📱 ESCANEA PARA CANTAR</div>
-                  {activeQr ? (
-                    <img src={activeQr} alt="QR para cantar" className="board-idle-qr-img" />
-                  ) : (
-                    <div className="board-idle-qr-placeholder">Cargando código QR...</div>
-                  )}
-                  <div className="board-idle-qr-footer">
-                    <span className="board-idle-qr-url">karabol.app</span>
-                    {data?.pin && (
-                      <span className="board-idle-qr-pin">PIN: <strong>{data.pin}</strong></span>
+              <div className="board-idle-stage-row">
+                {/* Main Male Character: Karaboy */}
+                <div className="board-idle-mascot mascot-male">
+                  <img src={karaboyHero} alt="Karaboy" className="board-mascot-img" />
+                  <span className="board-mascot-badge male">🎤 ¡A romperla!</span>
+                </div>
+
+                {/* Central QR Code Card */}
+                <div className="board-idle-qr-container">
+                  <div className="board-idle-qr-card">
+                    <div className="board-idle-qr-badge">📱 ESCANEA PARA CANTAR</div>
+                    {activeQr ? (
+                      <img src={activeQr} alt="QR para cantar" className="board-idle-qr-img" />
+                    ) : (
+                      <div className="board-idle-qr-placeholder">Cargando código QR...</div>
                     )}
+                    <div className="board-idle-qr-footer">
+                      <span className="board-idle-qr-url">karabol.app</span>
+                      {data?.pin && (
+                        <span className="board-idle-qr-pin">PIN DE MESA: <strong>{data.pin}</strong></span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="board-idle-steps">
+                    <div className="board-idle-step">
+                      <div className="board-idle-step-num">1</div>
+                      <div className="board-idle-step-text">
+                        <strong>Escanea el QR</strong>
+                        <span>Con la cámara de tu celular</span>
+                      </div>
+                    </div>
+                    <div className="board-idle-step">
+                      <div className="board-idle-step-num">2</div>
+                      <div className="board-idle-step-text">
+                        <strong>Elige tu canción</strong>
+                        <span>Busca cualquier tema en YouTube</span>
+                      </div>
+                    </div>
+                    <div className="board-idle-step">
+                      <div className="board-idle-step-num">3</div>
+                      <div className="board-idle-step-text">
+                        <strong>¡Sube y Canta!</strong>
+                        <span>Mira la pantalla cuando sea tu turno</span>
+                      </div>
+                    </div>
                   </div>
                 </div>
 
-                <div className="board-idle-steps">
-                  <div className="board-idle-step">
-                    <div className="board-idle-step-num">1</div>
-                    <div className="board-idle-step-text">
-                      <strong>Escanea el QR</strong>
-                      <span>Con la cámara de tu celular</span>
-                    </div>
-                  </div>
-                  <div className="board-idle-step">
-                    <div className="board-idle-step-num">2</div>
-                    <div className="board-idle-step-text">
-                      <strong>Pide tu canción</strong>
-                      <span>Busca cualquier tema en YouTube</span>
-                    </div>
-                  </div>
-                  <div className="board-idle-step">
-                    <div className="board-idle-step-num">3</div>
-                    <div className="board-idle-step-text">
-                      <strong>¡Sube al escenario!</strong>
-                      <span>Mira la pantalla cuando sea tu turno</span>
-                    </div>
-                  </div>
+                {/* Main Female Character: Reina / La Perechola */}
+                <div className="board-idle-mascot mascot-female">
+                  <img src={laperecholaHero} alt="Reina de la Noche" className="board-mascot-img" />
+                  <span className="board-mascot-badge female">👑 ¡Canta con estilo!</span>
                 </div>
               </div>
             </div>
@@ -480,19 +499,15 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       {/* Dynamic Sidebar: "La Lista" (First 15s & Last 15s) */}
       <aside className={`board-queue-sidebar ${showList ? 'visible' : 'hidden'}`}>
         <div className="board-queue-header">
-          <h1>La Lista</h1>
+          <div className="board-queue-title-wrap">
+            <h1>⚡ LA LISTA</h1>
+            <span className="board-queue-count-pill">{upcoming.length} {upcoming.length === 1 ? 'turno' : 'turnos'}</span>
+          </div>
           {availableVenues.length > 1 ? (
             <select
               value={selectedVenue}
               onChange={(e) => setSelectedVenue(e.target.value)}
-              style={{
-                background: 'rgba(0,0,0,0.6)',
-                color: 'var(--ink, #fff)',
-                border: '1px solid rgba(255,255,255,0.2)',
-                borderRadius: 6,
-                padding: '2px 6px',
-                fontSize: '0.75rem',
-              }}
+              className="board-venue-select"
             >
               {availableVenues.map((v) => (
                 <option key={v.id} value={v.slug || v.id}>
@@ -501,7 +516,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               ))}
             </select>
           ) : (
-            <span style={{ fontSize: '0.8rem', color: 'var(--ink-faint)' }}>{data?.venueName ?? '…'}</span>
+            <span className="board-venue-badge">{data?.venueName ?? '…'}</span>
           )}
         </div>
 
@@ -509,24 +524,35 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
         <div className="board-rows">
           {upcoming.length === 0 ? (
-            <p className="empty-state" style={{ fontSize: '0.8rem', padding: '16px 8px' }}>Nadie en la cola todavía.</p>
+            <div className="board-empty-lista">
+              <img src={capiHero} alt="" className="board-empty-icon" />
+              <strong>La Lista está libre</strong>
+              <p>Sé el primero en pedir canción y abrir el escenario</p>
+            </div>
           ) : (
             upcoming.map((entry, i) => (
-              <div className="board-row" key={entry.id}>
-                <span className="board-row-pos">{i + 1}</span>
+              <div className={`board-row rank-${i + 1}`} key={entry.id}>
+                <div className={`board-row-rank-badge pos-${i + 1}`}>
+                  <span className="rank-num">{i + 1}</span>
+                  {i === 0 && <span className="rank-next-label">SIGUIENTE</span>}
+                </div>
                 <div className="board-row-text">
                   <div className="board-row-name">
-                    {entry.singerName ? `${entry.singerName} · ` : ''}
-                    {entry.tableLabel || (entry.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${entry.tableId}`)}
+                    <span className="singer-label">🎤 {entry.singerName || 'Cantante'}</span>
+                    <span className="table-chip">
+                      {entry.tableLabel || (entry.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${entry.tableId}`)}
+                    </span>
                     {entry.mode !== 'SOLO' && (
                       <span className={`board-row-mode ${entry.mode === 'BATTLE' ? 'battle' : 'duo'}`}>
-                        {entry.mode === 'BATTLE' ? 'BATTLE' : 'DÚO'}
+                        {entry.mode === 'BATTLE' ? '⚔️ BATTLE' : '👥 DÚO'}
                       </span>
                     )}
                   </div>
-                  <div className="board-row-song">{cleanSongTitle(entry.title)}</div>
+                  <div className="board-row-song">🎵 {cleanSongTitle(entry.title)}</div>
                 </div>
-                <span className="board-row-eta">{entry.eta ?? (i === 0 ? 'SIGUIENTE' : '')}</span>
+                {entry.eta && i !== 0 && (
+                  <span className="board-row-eta">{entry.eta}</span>
+                )}
               </div>
             ))
           )}
@@ -535,7 +561,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         <div className="board-cta">
           {activeQr && <img src={activeQr} alt="QR" className="board-cta-qr-thumb" />}
           <div className="board-cta-text">
-            <div>Escanea para cantar en vivo</div>
+            <div>Escanea para entrar a <strong>La Lista</strong></div>
             <span className="board-cta-brand">karabol.app</span>
             {data?.pin && <span> · PIN: <strong>{data.pin}</strong></span>}
           </div>

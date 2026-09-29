@@ -31,8 +31,8 @@ function parseJoinUrl(data: string): { slug: string; qr: string } | null {
 // has no web implementation, so web/Expo Go-in-browser always falls back to
 // the PIN form below, same as a permission denial does on device).
 export function TableJoinScreen({ navigation }: Props) {
-  const [venueSlug, setVenueSlug] = useState('');
-  const [pin, setPin] = useState('');
+  const [venueSlug, setVenueSlug] = useState('moe');
+  const [pin, setPin] = useState('700955');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showPinForm, setShowPinForm] = useState(Platform.OS === 'web');
@@ -45,17 +45,19 @@ export function TableJoinScreen({ navigation }: Props) {
       const slugMatch = search.match(/[?&]slug=([^&]+)/)?.[1];
       const pinMatch = search.match(/[?&]pin=([^&]+)/)?.[1];
       const qrMatch = search.match(/[?&]qr=([^&]+)/)?.[1];
-      if (slugMatch) setVenueSlug(decodeURIComponent(slugMatch));
-      if (pinMatch) setPin(decodeURIComponent(pinMatch));
+      const activeSlug = slugMatch ? decodeURIComponent(slugMatch) : 'moe';
+      const activePin = pinMatch ? decodeURIComponent(pinMatch) : '700955';
+      setVenueSlug(activeSlug);
+      setPin(activePin);
       if (slugMatch && qrMatch && !scannedRef.current) {
         scannedRef.current = true;
-        join(decodeURIComponent(slugMatch), { qrToken: decodeURIComponent(qrMatch) });
+        join(activeSlug, { qrToken: decodeURIComponent(qrMatch) });
       } else if (slugMatch && pinMatch && !scannedRef.current) {
         scannedRef.current = true;
-        join(decodeURIComponent(slugMatch), { pin: decodeURIComponent(pinMatch) });
+        join(activeSlug, { pin: activePin });
       } else if (slugMatch && !scannedRef.current) {
         scannedRef.current = true;
-        join(decodeURIComponent(slugMatch), { qrToken: 'board' });
+        join(activeSlug, { qrToken: 'board' });
       }
     }
   }, []);
