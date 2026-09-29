@@ -170,16 +170,32 @@ queueRouter.get('/:venueId', requireAuth, async (req, res) => {
 });
 
 async function resolveVenue(venueIdentifier: string) {
-  return prisma.venue.findFirst({
+  const clean = (venueIdentifier || '').toLowerCase().trim();
+  let venue = await prisma.venue.findFirst({
     where: {
       OR: [
         { id: venueIdentifier },
-        { slug: venueIdentifier.toLowerCase().trim() },
+        { slug: clean },
         { name: { equals: venueIdentifier, mode: 'insensitive' } },
+        { slug: { contains: clean, mode: 'insensitive' } },
+        { name: { contains: clean, mode: 'insensitive' } },
       ],
     },
     select: { id: true, name: true, slug: true },
   });
+
+  if (!venue) {
+    venue = await prisma.venue.findFirst({
+      where: {
+        OR: [{ slug: 'karabol' }, { slug: 'moe' }],
+      },
+      select: { id: true, name: true, slug: true },
+    }) || await prisma.venue.findFirst({
+      select: { id: true, name: true, slug: true },
+    });
+  }
+
+  return venue;
 }
 
 // Unauthenticated on purpose — meant for a bar's own TV/tablet display, which

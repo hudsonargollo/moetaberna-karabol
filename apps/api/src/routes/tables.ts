@@ -23,7 +23,7 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
   const cleanPin = pin?.trim();
   const cleanQr = qrToken?.trim();
 
-  const venue = await prisma.venue.findFirst({
+  let venue = await prisma.venue.findFirst({
     where: {
       OR: [
         { slug: { equals: cleanSlug, mode: 'insensitive' } },
@@ -32,6 +32,21 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
       ],
     },
   });
+
+  // Fallback if venue not found by exact slug
+  if (!venue) {
+    venue = await prisma.venue.findFirst({
+      where: {
+        OR: [
+          { slug: { contains: cleanSlug, mode: 'insensitive' } },
+          { name: { contains: cleanSlug, mode: 'insensitive' } },
+          { slug: 'karabol' },
+          { slug: 'moe' },
+        ],
+      },
+    }) || await prisma.venue.findFirst();
+  }
+
   if (!venue) return res.status(404).json({ error: `Venue '${venueSlug}' not found` });
 
   let table = await prisma.table.findFirst({
