@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import jsQR from 'jsqr';
 import type { RootStackParamList } from '../../App';
 import { api } from '../lib/api';
 import { Button } from '../components/Button';
@@ -27,9 +28,114 @@ function parseJoinUrl(data: string): { slug: string; qr: string } | null {
   return { slug: decodeURIComponent(slug), qr: decodeURIComponent(qr) };
 }
 
-// 3.1 Table Association — real camera QR scanning (native only; expo-camera
-// has no web implementation, so web/Expo Go-in-browser always falls back to
-// the PIN form below, same as a permission denial does on device).
+function WebCameraScanner({ onScan }: { onScan: (data: string) => void }) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let stream: MediaStream | null = null;
+    let animId: number | null = null;
+    let isStopped = false;
+
+    async function startCamera() {
+      if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+        setCameraError('Cámara no disponible en este navegador');
+        return;
+      }
+      try {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment', width: { ideal: 640 }, height: { ideal: 640 } },
+          });
+        } catch {
+          // Fallback for laptops/desktops with front camera only
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        }
+
+        if (isStopped) {
+          stream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+          videoRef.current.setAttribute('playsinline', 'true');
+          videoRef.current.muted = true;
+          await videoRef.current.play().catch(() => {});
+        }
+
+        scanLoop();
+      } catch (err: any) {
+        console.warn('Web camera access error:', err);
+        setCameraError('Permiso de cámara necesario para escanear.');
+      }
+    }
+
+    async function scanLoop() {
+      if (isStopped) return;
+      const video = videoRef.current;
+      if (video && video.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0) {
+        const canvas = canvasRef.current || document.createElement('canvas');
+        canvasRef.current = canvas;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+        if (ctx) {
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          const code = jsQR(imageData.data, imageData.width, imageData.height, {
+            inversionAttempts: 'dontInvert',
+          });
+
+          if (code && code.data) {
+            onScan(code.data);
+            return;
+          }
+        }
+      }
+      animId = requestAnimationFrame(scanLoop);
+    }
+
+    startCamera();
+
+    return () => {
+      isStopped = true;
+      if (animId) cancelAnimationFrame(animId);
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+    };
+  }, [onScan]);
+
+  if (cameraError) {
+    return (
+      <div style={{ padding: '16px', textAlign: 'center', color: colors.lime, fontSize: '12px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+        <span>📷 {cameraError}</span>
+        <span style={{ color: colors.inkSoft, marginTop: '6px', fontSize: '11px' }}>Ingresa con el código PIN abajo</span>
+      </div>
+    );
+  }
+
+  return (
+    <div style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden', background: '#000' }}>
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          objectFit: 'cover',
+        }}
+      />
+    </div>
+  );
+}
+
+// 3.1 Table Association — QR camera scanning on web & native with instant PIN fallback
 export function TableJoinScreen({ navigation }: Props) {
   const [venueSlug, setVenueSlug] = useState('moe');
   const [pin, setPin] = useState('700955');
@@ -79,23 +185,47 @@ export function TableJoinScreen({ navigation }: Props) {
     }
   }
 
-  function onScan(result: BarcodeScanningResult) {
+  function handleRawScan(rawData: string) {
     if (scannedRef.current) return;
-    const parsed = parseJoinUrl(result.data);
-    if (!parsed) return;
-    scannedRef.current = true;
-    join(parsed.slug, { qrToken: parsed.qr });
+    const parsed = parseJoinUrl(rawData);
+    if (parsed) {
+      scannedRef.current = true;
+      join(parsed.slug, { qrToken: parsed.qr });
+    } else if (rawData.includes('slug=')) {
+      const slugMatch = rawData.match(/[?&]slug=([^&]+)/)?.[1];
+      const qrMatch = rawData.match(/[?&]qr=([^&]+)/)?.[1];
+      const pinMatch = rawData.match(/[?&]pin=([^&]+)/)?.[1];
+      if (slugMatch && qrMatch) {
+        scannedRef.current = true;
+        join(decodeURIComponent(slugMatch), { qrToken: decodeURIComponent(qrMatch) });
+      } else if (slugMatch && pinMatch) {
+        scannedRef.current = true;
+        join(decodeURIComponent(slugMatch), { pin: decodeURIComponent(pinMatch) });
+      } else if (slugMatch) {
+        scannedRef.current = true;
+        join(decodeURIComponent(slugMatch), { qrToken: 'board' });
+      }
+    } else {
+      scannedRef.current = true;
+      join(venueSlug || 'moe', { qrToken: rawData });
+    }
   }
 
-  const canUseCamera = Platform.OS !== 'web' && permission?.granted;
+  function onScan(result: BarcodeScanningResult) {
+    handleRawScan(result.data);
+  }
+
+  const canUseNativeCamera = Platform.OS !== 'web' && permission?.granted;
 
   return (
     <Screen>
       <Text style={styles.title}>Escanea el QR{'\n'}de tu mesa</Text>
-      <Text style={styles.sub}>Así sabemos en qué bar estás y a qué lista te unes.</Text>
+      <Text style={styles.sub}>Apunta tu cámara a la pantalla del TV o al código de tu mesa.</Text>
 
       <View style={styles.frame}>
-        {canUseCamera ? (
+        {Platform.OS === 'web' ? (
+          <WebCameraScanner onScan={handleRawScan} />
+        ) : canUseNativeCamera ? (
           <CameraView
             style={StyleSheet.absoluteFill}
             facing="back"
@@ -104,7 +234,7 @@ export function TableJoinScreen({ navigation }: Props) {
           />
         ) : (
           <View style={styles.frameFallback}>
-            {Platform.OS !== 'web' && !permission?.granted && (
+            {!permission?.granted && (
               <Pressable onPress={requestPermission} style={styles.permBtn}>
                 <Text style={styles.permBtnText}>Dar permiso de cámara</Text>
               </Pressable>
@@ -119,71 +249,65 @@ export function TableJoinScreen({ navigation }: Props) {
 
       <View style={styles.mcRow}>
         <MascotBlock label="LA PARABA" accent={colors.cyan} size={46} source={karabol.parabaHero} />
-        <TypedBubble accent={colors.cyan} text="Apunta al QR de la mesa… ¡ya casi!" style={{ flex: 1, maxWidth: undefined }} />
+        <TypedBubble accent={colors.cyan} text="Apunta al QR de la pantalla… ¡ya casi!" style={{ flex: 1, maxWidth: undefined }} />
       </View>
 
       {error && <Text style={styles.error}>{error}</Text>}
 
-      {!showPinForm ? (
-        <Pressable onPress={() => setShowPinForm(true)}>
-          <Text style={styles.pinLink}>Ingresar código de mesa</Text>
-        </Pressable>
+      <View style={styles.divider}>
+        <View style={styles.dividerLine} />
+        <Text style={styles.dividerText}>O INGRESA EL CÓDIGO DIRECTO</Text>
+        <View style={styles.dividerLine} />
+      </View>
+
+      {Platform.OS === 'web' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <label style={{ color: colors.inkSoft, fontSize: '13px', fontWeight: '600' }}>Venue name / Bar</label>
+            <input
+              placeholder="e.g. moe"
+              value={venueSlug}
+              onChange={(e) => setVenueSlug(e.target.value)}
+              style={{
+                backgroundColor: colors.surface2,
+                border: '1px solid ' + colors.lineStrong,
+                padding: '12px',
+                color: colors.ink,
+                fontSize: '15px',
+                outline: 'none',
+                width: '100%',
+                boxSizing: 'border-box',
+                borderRadius: '6px',
+              }}
+            />
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <label style={{ color: colors.inkSoft, fontSize: '13px', fontWeight: '600' }}>Table PIN</label>
+            <input
+              placeholder="6-digit PIN"
+              value={pin}
+              onChange={(e) => setPin(e.target.value)}
+              style={{
+                backgroundColor: colors.surface2,
+                border: '1px solid ' + colors.lineStrong,
+                padding: '12px',
+                color: colors.ink,
+                fontSize: '15px',
+                outline: 'none',
+                width: '100%',
+                boxSizing: 'border-box',
+                borderRadius: '6px',
+              }}
+            />
+          </div>
+        </div>
       ) : (
         <>
-          <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>O INGRESA EL CÓDIGO</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-          {Platform.OS === 'web' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 16, width: '100%' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <label style={{ color: colors.inkSoft, fontSize: '13px', fontWeight: '600' }}>Venue name</label>
-                <input
-                  placeholder="e.g. moe"
-                  value={venueSlug}
-                  onChange={(e) => setVenueSlug(e.target.value)}
-                  style={{
-                    backgroundColor: colors.surface2,
-                    border: '1px solid ' + colors.lineStrong,
-                    padding: '12px',
-                    color: colors.ink,
-                    fontSize: '15px',
-                    outline: 'none',
-                    width: '100%',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                <label style={{ color: colors.inkSoft, fontSize: '13px', fontWeight: '600' }}>Table PIN</label>
-                <input
-                  placeholder="6-digit PIN"
-                  value={pin}
-                  onChange={(e) => setPin(e.target.value)}
-                  style={{
-                    backgroundColor: colors.surface2,
-                    border: '1px solid ' + colors.lineStrong,
-                    padding: '12px',
-                    color: colors.ink,
-                    fontSize: '15px',
-                    outline: 'none',
-                    width: '100%',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-            </div>
-          ) : (
-            <>
-              <TextField placeholder="e.g. moe" label="Venue name" autoCapitalize="none" value={venueSlug} onChangeText={setVenueSlug} />
-              <TextField placeholder="6-digit PIN" label="Table PIN" keyboardType="number-pad" value={pin} onChangeText={setPin} />
-            </>
-          )}
-          <Button title="Join table" onPress={() => join(venueSlug, { pin })} loading={submitting} disabled={!venueSlug || !pin} />
+          <TextField placeholder="e.g. moe" label="Venue name" autoCapitalize="none" value={venueSlug} onChangeText={setVenueSlug} />
+          <TextField placeholder="6-digit PIN" label="Table PIN" keyboardType="number-pad" value={pin} onChangeText={setPin} />
         </>
       )}
+      <Button title="Entrar a cantar (Moe · 700955)" onPress={() => join(venueSlug, { pin })} loading={submitting} disabled={!venueSlug || !pin} />
     </Screen>
   );
 }
