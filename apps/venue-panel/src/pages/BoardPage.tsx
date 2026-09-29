@@ -33,9 +33,14 @@ interface BoardVoting {
 
 interface BoardData {
   venueName: string;
+  venueSlug?: string;
   logoUrl: string | null;
   entries: BoardEntry[];
   voting: BoardVoting | null;
+  qrImageDataUrl?: string;
+  joinUrl?: string;
+  pin?: string;
+  tableLabel?: string;
 }
 
 // IFrame Player API error codes that mean "this video will not play here".
@@ -298,6 +303,12 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const isLast15s = duration > 15 && (duration - currentTime) <= 15;
   const showList = !nowPlaying || !isActivelyPlaying || isFirst15s || isLast15s || sidebarHovered || Boolean(playbackError);
 
+  const fallbackJoinUrl = typeof window !== 'undefined'
+    ? `${window.location.origin}/app?slug=${encodeURIComponent(selectedVenue || 'karabol')}`
+    : `https://karabol.clubemkt.online/app?slug=${encodeURIComponent(selectedVenue || 'karabol')}`;
+  const joinUrl = data?.joinUrl || fallbackJoinUrl;
+  const activeQr = data?.qrImageDataUrl || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=2&data=${encodeURIComponent(joinUrl)}`;
+
   return (
     <div
       className="board"
@@ -338,12 +349,68 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 allowFullScreen
                 onLoad={onPlayerLoad}
               />
+
+              {/* On-screen Live QR code badge while video plays */}
+              {activeQr && (
+                <div className="board-live-qr-badge">
+                  <img src={activeQr} alt="QR para cantar" className="board-live-qr-img" />
+                  <div className="board-live-qr-info">
+                    <span className="board-live-qr-tag">📱 ¿QUIERES CANTAR?</span>
+                    <span className="board-live-qr-sub">Escanea para pedir canción</span>
+                    {data?.pin && <span className="board-live-qr-pin">PIN: {data.pin}</span>}
+                  </div>
+                </div>
+              )}
             </>
           ) : (
             <div className="board-idle-splash">
-              <img src={data?.logoUrl || logo} alt="KARABOL" className="board-idle-logo" />
-              <h2>¡Es tu turno de brillar!</h2>
-              <p>Escanea el código QR de tu mesa para entrar a La Lista.</p>
+              <div className="board-idle-bg-glow" />
+              <div className="board-idle-header">
+                <img src={data?.logoUrl || logo} alt="KARABOL" className="board-idle-logo" />
+                <h2>¡Es tu turno de brillar!</h2>
+                <p>Apunta la cámara de tu celular al código QR para entrar a <strong>La Lista</strong> y cantar en vivo</p>
+              </div>
+
+              <div className="board-idle-qr-container">
+                <div className="board-idle-qr-card">
+                  <div className="board-idle-qr-badge">📱 ESCANEA PARA CANTAR</div>
+                  {activeQr ? (
+                    <img src={activeQr} alt="QR para cantar" className="board-idle-qr-img" />
+                  ) : (
+                    <div className="board-idle-qr-placeholder">Cargando código QR...</div>
+                  )}
+                  <div className="board-idle-qr-footer">
+                    <span className="board-idle-qr-url">karabol.app</span>
+                    {data?.pin && (
+                      <span className="board-idle-qr-pin">PIN: <strong>{data.pin}</strong></span>
+                    )}
+                  </div>
+                </div>
+
+                <div className="board-idle-steps">
+                  <div className="board-idle-step">
+                    <div className="board-idle-step-num">1</div>
+                    <div className="board-idle-step-text">
+                      <strong>Escanea el QR</strong>
+                      <span>Con la cámara de tu celular</span>
+                    </div>
+                  </div>
+                  <div className="board-idle-step">
+                    <div className="board-idle-step-num">2</div>
+                    <div className="board-idle-step-text">
+                      <strong>Pide tu canción</strong>
+                      <span>Busca cualquier tema en YouTube</span>
+                    </div>
+                  </div>
+                  <div className="board-idle-step">
+                    <div className="board-idle-step-num">3</div>
+                    <div className="board-idle-step-text">
+                      <strong>¡Sube al escenario!</strong>
+                      <span>Mira la pantalla cuando sea tu turno</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 
@@ -466,7 +533,12 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         </div>
 
         <div className="board-cta">
-          Escanea el QR de tu mesa · <span className="board-cta-brand">karabol.app</span>
+          {activeQr && <img src={activeQr} alt="QR" className="board-cta-qr-thumb" />}
+          <div className="board-cta-text">
+            <div>Escanea para cantar en vivo</div>
+            <span className="board-cta-brand">karabol.app</span>
+            {data?.pin && <span> · PIN: <strong>{data.pin}</strong></span>}
+          </div>
         </div>
       </aside>
     </div>

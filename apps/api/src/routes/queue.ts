@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import jwt from 'jsonwebtoken';
@@ -9,6 +10,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { QueueEngine } from '../services/queueEngine.js';
 import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke } from '../services/youtubeClient.js';
 import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose } from '../services/votingEngine.js';
+import { generateQrDataUrl } from '../utils/qrcode.js';
 import { getIo, venueRoom } from '../sockets/io.js';
 
 export const queueRouter = Router();
@@ -191,6 +193,26 @@ queueRouter.get('/:venueId/board', async (req, res) => {
   if (!venue) return res.status(404).json({ error: 'Venue not found' });
   const venueId = venue.id;
 
+  let primaryTable = await prisma.table.findFirst({
+    where: { venueId },
+    orderBy: { createdAt: 'asc' },
+  });
+  if (!primaryTable) {
+    const pin = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
+    const qrToken = randomBytes(16).toString('hex');
+    primaryTable = await prisma.table.create({
+      data: { venueId, label: 'Escenario / General', pin, qrToken },
+    });
+  }
+
+  const joinUrl = `https://karabol.clubemkt.online/app?slug=${encodeURIComponent(venue.slug)}&qr=${primaryTable.qrToken}&pin=${primaryTable.pin}`;
+  let qrImageDataUrl: string | null = null;
+  try {
+    qrImageDataUrl = await generateQrDataUrl(joinUrl);
+  } catch {
+    // Graceful fallback
+  }
+
   const [entries, open, fullVenue] = await Promise.all([
     prisma.queueEntry.findMany({
       where: { venueId, status: { in: ['PENDING', 'PLAYING'] } },
@@ -215,7 +237,17 @@ queueRouter.get('/:venueId/board', async (req, res) => {
       }
     : null;
 
-  return res.json({ venueName: fullVenue?.name, logoUrl: fullVenue?.logoUrl, entries: attachEtas(entries), voting });
+  return res.json({
+    venueName: fullVenue?.name,
+    venueSlug: venue.slug,
+    logoUrl: fullVenue?.logoUrl,
+    entries: attachEtas(entries),
+    voting,
+    qrImageDataUrl,
+    joinUrl,
+    pin: primaryTable.pin,
+    tableLabel: primaryTable.label,
+  });
 });
 
 // TV Board auto-advance when a song finishes playback on screen

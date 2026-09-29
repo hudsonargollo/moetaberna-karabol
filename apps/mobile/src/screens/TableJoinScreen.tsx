@@ -53,6 +53,9 @@ export function TableJoinScreen({ navigation }: Props) {
       } else if (slugMatch && pinMatch && !scannedRef.current) {
         scannedRef.current = true;
         join(decodeURIComponent(slugMatch), { pin: decodeURIComponent(pinMatch) });
+      } else if (slugMatch && !scannedRef.current) {
+        scannedRef.current = true;
+        join(decodeURIComponent(slugMatch), { qrToken: 'board' });
       }
     }
   }, []);
