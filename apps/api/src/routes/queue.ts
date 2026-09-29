@@ -38,7 +38,16 @@ async function startEntry(venueId: string, queueEntryId: string) {
 /** Pops the density rotation and starts the next entry, or returns null when the venue queue is empty. */
 async function advanceVenue(venueId: string, engine = new QueueEngine(venueId)) {
   await finalizeDueVotes(venueId); // cheap insurance in case a close timer was lost
-  const next = await engine.dequeueNext();
+  let next = await engine.dequeueNext();
+  if (!next) {
+    const pendingPg = await prisma.queueEntry.findFirst({
+      where: { venueId, status: 'PENDING' },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    });
+    if (pendingPg) {
+      next = { tableId: pendingPg.tableId, queueEntryId: pendingPg.id };
+    }
+  }
   return next ? startEntry(venueId, next.queueEntryId) : null;
 }
 
@@ -208,6 +217,30 @@ queueRouter.get('/:venueId/board', async (req, res) => {
   const venue = await resolveVenue(req.params.venueId);
   if (!venue) return res.status(404).json({ error: 'Venue not found' });
   const venueId = venue.id;
+
+  // 1. Clean up stale PLAYING entries older than 10 minutes
+  const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+  await prisma.queueEntry.updateMany({
+    where: {
+      venueId,
+      status: 'PLAYING',
+      startedAt: { lt: tenMinutesAgo },
+    },
+    data: { status: 'COMPLETED', completedAt: new Date() },
+  });
+
+  // 2. If no song is playing right now but there are pending songs, auto start the first one
+  const currentlyPlaying = await prisma.queueEntry.findFirst({
+    where: { venueId, status: 'PLAYING' },
+  });
+  if (!currentlyPlaying) {
+    const hasPending = await prisma.queueEntry.findFirst({
+      where: { venueId, status: 'PENDING' },
+    });
+    if (hasPending) {
+      await advanceVenue(venueId);
+    }
+  }
 
   let primaryTable = await prisma.table.findFirst({
     where: { venueId },
