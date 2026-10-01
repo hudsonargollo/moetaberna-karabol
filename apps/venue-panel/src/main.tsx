@@ -30,12 +30,19 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
   }
 }
 
-// /board is the only unauthenticated route — a bar's own TV/tablet has no
+// /board or /tv is the unauthenticated route — a bar's own TV/tablet has no
 // staff login, so it's routed here before the App's login gate rather than
 // through it.
-const isBoard = window.location.pathname.includes('/board');
+const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams();
+const isBoard = typeof window !== 'undefined' && (
+  window.location.pathname.includes('/board') ||
+  window.location.pathname.includes('/tv') ||
+  searchParams.get('view') === 'board'
+);
+const boardVenue = searchParams.get('venue') || searchParams.get('slug') || searchParams.get('venueId') || '';
+
 const root = isBoard ? (
-  <BoardPage venueId={new URLSearchParams(window.location.search).get('venue') ?? ''} />
+  <BoardPage venueId={boardVenue} />
 ) : (
   <GoogleOAuthProvider clientId="720746121278-rju7laells5hi8hakcl3uc0og00b45eg.apps.googleusercontent.com">
     <App />

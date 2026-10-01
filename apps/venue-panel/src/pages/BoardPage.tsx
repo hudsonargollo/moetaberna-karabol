@@ -7,7 +7,7 @@ import karaboyHero from '../assets/karaboy-hero.webp';
 import laperecholaHero from '../assets/laperechola-hero.webp';
 import capiHero from '../assets/capi-hero.webp';
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'https://karabol.clubemkt.online/api';
+const API_URL = import.meta.env.VITE_API_URL || (typeof window !== 'undefined' && window.location.origin ? `${window.location.origin}/api` : 'https://karabol.clubemkt.online/api');
 const POLL_MS = 4000;
 const YT_ORIGIN = 'https://www.youtube.com';
 
@@ -60,10 +60,16 @@ function ytCommand(win: Window | null | undefined, func: string, args: unknown[]
 }
 
 export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
-  const queryParams = new URLSearchParams(window.location.search);
+  const queryParams = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
   const boardToken = queryParams.get('token');
   const [selectedVenue, setSelectedVenue] = useState<string>(() => {
-    return initialVenueId || queryParams.get('venue') || localStorage.getItem('karabol_board_venue') || 'karabol';
+    return (
+      initialVenueId ||
+      queryParams.get('venue') ||
+      queryParams.get('slug') ||
+      (typeof localStorage !== 'undefined' ? localStorage.getItem('karabol_board_venue') : null) ||
+      'karabol'
+    );
   });
   const [availableVenues, setAvailableVenues] = useState<{ id: string; name: string; slug: string }[]>([]);
   const [data, setData] = useState<BoardData | null>(null);
@@ -89,28 +95,36 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const isAdvancingRef = useRef<boolean>(false);
 
   useEffect(() => {
+    let cancelled = false;
     fetch(`${API_URL}/venues/public`)
-      .then((res) => res.json())
+      .then((res) => (res.ok ? res.json() : []))
       .then((venues) => {
+        if (cancelled) return;
         if (Array.isArray(venues) && venues.length > 0) {
           setAvailableVenues(venues);
-          if (!selectedVenue) {
-            const defaultV = venues.find(v => v.slug === 'karabol') || venues[0];
+          const currentValid = venues.some((v) => v.id === selectedVenue || v.slug === selectedVenue);
+          if (!selectedVenue || !currentValid) {
+            const defaultV = venues.find((v) => v.slug === 'karabol') || venues[0];
             setSelectedVenue(defaultV.slug || defaultV.id);
           }
         }
       })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [selectedVenue]);
 
   useEffect(() => {
-    if (!selectedVenue) return;
-    localStorage.setItem('karabol_board_venue', selectedVenue);
+    const venueToPoll = selectedVenue || 'karabol';
+    try {
+      localStorage.setItem('karabol_board_venue', venueToPoll);
+    } catch {}
     let cancelled = false;
 
     async function poll() {
       try {
-        const res = await fetch(`${API_URL}/queue/${selectedVenue}/board`);
+        const res = await fetch(`${API_URL}/queue/${encodeURIComponent(venueToPoll)}/board`);
         if (!res.ok) throw new Error(String(res.status));
         const json = (await res.json()) as BoardData;
         if (!cancelled) {

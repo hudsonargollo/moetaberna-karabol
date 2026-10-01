@@ -166,32 +166,23 @@ function attachEtas<T extends { status: string; title?: string; tableId?: string
   });
 }
 
-queueRouter.get('/:venueId', requireAuth, async (req, res) => {
-  const entries = await prisma.queueEntry.findMany({
-    where: { venueId: req.params.venueId, status: { in: ['PENDING', 'PLAYING'] } },
-    orderBy: { position: 'asc' },
-    include: {
-      table: { select: { label: true } },
-      requestedBy: { select: { displayName: true } },
-    },
-  });
-  return res.json(attachEtas(entries));
-});
-
-async function resolveVenue(venueIdentifier: string) {
+async function resolveVenue(venueIdentifier?: string) {
   const clean = (venueIdentifier || '').toLowerCase().trim();
-  let venue = await prisma.venue.findFirst({
-    where: {
-      OR: [
-        { id: venueIdentifier },
-        { slug: clean },
-        { name: { equals: venueIdentifier, mode: 'insensitive' } },
-        { slug: { contains: clean, mode: 'insensitive' } },
-        { name: { contains: clean, mode: 'insensitive' } },
-      ],
-    },
-    select: { id: true, name: true, slug: true },
-  });
+  let venue = null;
+  if (clean && clean !== 'board' && clean !== 'undefined' && clean !== 'null') {
+    venue = await prisma.venue.findFirst({
+      where: {
+        OR: [
+          { id: venueIdentifier },
+          { slug: clean },
+          { name: { equals: venueIdentifier, mode: 'insensitive' } },
+          { slug: { contains: clean, mode: 'insensitive' } },
+          { name: { contains: clean, mode: 'insensitive' } },
+        ],
+      },
+      select: { id: true, name: true, slug: true },
+    });
+  }
 
   if (!venue) {
     venue = await prisma.venue.findFirst({
@@ -207,14 +198,8 @@ async function resolveVenue(venueIdentifier: string) {
   return venue;
 }
 
-// Unauthenticated on purpose — meant for a bar's own TV/tablet display, which
-// has no login session. Only exposes what a QR code on the table already
-// reveals to any patron in the venue (song titles + table labels, no PII),
-// same as the /:venueId route above already does for any logged-in patron.
-// `voting` carries the live crowd tally for the performance currently open
-// for votes, so the board can show the meter without a socket.
-queueRouter.get('/:venueId/board', async (req, res) => {
-  const venue = await resolveVenue(req.params.venueId);
+async function handleBoardRequest(venueIdentifier: string | undefined, res: any) {
+  const venue = await resolveVenue(venueIdentifier);
   if (!venue) return res.status(404).json({ error: 'Venue not found' });
   const venueId = venue.id;
 
@@ -297,6 +282,32 @@ queueRouter.get('/:venueId/board', async (req, res) => {
     pin: primaryTable.pin,
     tableLabel: primaryTable.label,
   });
+}
+
+// Unauthenticated on purpose — meant for a bar's own TV/tablet display, which
+// has no login session. Only exposes what a QR code on the table already
+// reveals to any patron in the venue (song titles + table labels, no PII),
+// same as the /:venueId route above already does for any logged-in patron.
+// `voting` carries the live crowd tally for the performance currently open
+// for votes, so the board can show the meter without a socket.
+queueRouter.get('/board', async (req, res) => {
+  return handleBoardRequest(req.query.venue as string | undefined, res);
+});
+
+queueRouter.get('/:venueId/board', async (req, res) => {
+  return handleBoardRequest(req.params.venueId, res);
+});
+
+queueRouter.get('/:venueId', requireAuth, async (req, res) => {
+  const entries = await prisma.queueEntry.findMany({
+    where: { venueId: req.params.venueId, status: { in: ['PENDING', 'PLAYING'] } },
+    orderBy: { position: 'asc' },
+    include: {
+      table: { select: { label: true } },
+      requestedBy: { select: { displayName: true } },
+    },
+  });
+  return res.json(attachEtas(entries));
 });
 
 // TV Board auto-advance when a song finishes playback on screen
