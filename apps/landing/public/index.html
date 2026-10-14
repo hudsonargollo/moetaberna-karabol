@@ -77,10 +77,17 @@
   .hero h1 .accent{ color:var(--lime); text-shadow:0 0 30px rgba(199,243,0,0.45); }
   .hero .lede{ font-size:clamp(0.95rem,1.3vw,1.1rem); color:var(--ink-soft); max-width:54ch; line-height:1.55; text-shadow:0 2px 12px rgba(0,0,0,0.8); }
   .hero .ctas{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:6px; }
-  .hero-photo{ position:relative; width:100%; min-height:340px; flex:1; }
-  .hero-photo img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 25%; }
-  .hero-photo::after{ content:''; position:absolute; inset:0; background:linear-gradient(180deg, #000 0%, rgba(0,0,0,0) 25%, rgba(0,0,0,0) 75%, var(--bg) 100%); }
-  .hero-pills{ position:relative; z-index:2; margin-top:-64px; padding:0 6vw 28px; display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .hero-scene{ position:relative; width:100%; overflow:hidden; padding:12px 0 6px; }
+  .hero-scene .stage-glow{ position:absolute; left:50%; bottom:-18%; width:135%; height:75%; transform:translateX(-50%); background:radial-gradient(ellipse at 50% 100%, rgba(255,46,166,0.20), rgba(46,230,255,0.09) 45%, transparent 72%); pointer-events:none; }
+  .crew-row{ position:relative; display:flex; align-items:flex-end; justify-content:center; padding:0 1vw; }
+  .crew-row .m{ flex:0 0 auto; margin:0 calc(-1 * clamp(3px, 1.4vw, 26px)); transform:translateY(var(--y, 0px)); }
+  .crew-row .m img{ width:var(--w, clamp(56px, 11vw, 178px)); height:auto; filter:drop-shadow(0 16px 26px rgba(0,0,0,0.55)); }
+  @keyframes heroBob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-9px); } }
+  .crew-row .m:nth-child(3) img{ animation:heroBob 4.2s ease-in-out infinite; }
+  .crew-row .m:nth-child(8) img{ animation:heroBob 5s ease-in-out infinite 0.4s; }
+  @media (max-width:760px){ .crew-row .m:nth-child(n+8){ display:none; } }
+  @media (max-width:520px){ .crew-row .m:nth-child(n+6){ display:none; } }
+  .hero-pills{ position:relative; z-index:2; margin-top:-52px; padding:0 6vw 26px; display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
   .hero-pill{ display:flex; gap:10px; align-items:center; background:rgba(12,14,16,0.85); backdrop-filter:blur(8px); border:1px solid var(--line-strong); padding:10px 16px; font-size:0.82rem; color:var(--ink-soft); }
   .hero-pill .dot{ width:8px; height:8px; flex-shrink:0; }
   .hero-pill b{ color:var(--ink); }
@@ -245,8 +252,20 @@
       <a class="btn btn-ghost" href="/board">Ver TV Board →</a>
     </div>
   </div>
-  <div class="hero-photo">
-    <img src="/assets/crew-lineup.webp" alt="La crew de KARABOL" loading="eager" />
+  <div class="hero-scene">
+    <div class="stage-glow"></div>
+    <div class="crew-row" aria-label="La crew de KARABOL">
+      <span class="m" style="--w:clamp(56px, 8.6vw, 130px); --y:14px;"><img src="/assets/karaboy-hero.webp" alt="Karaboy, el anfitrión" loading="eager" /></span>
+      <span class="m" style="--w:clamp(64px, 10vw, 150px); --y:0px;"><img src="/assets/laperechola-hero.webp" alt="La Perechola, la reina" loading="lazy" /></span>
+      <span class="m" style="--w:clamp(88px, 14.5vw, 232px); --y:-16px;"><img src="/assets/elsombrero-hero.webp" alt="El Sombrero, el host" loading="eager" /></span>
+      <span class="m" style="--w:clamp(64px, 10vw, 150px); --y:6px;"><img src="/assets/cambita-hero.webp" alt="Cambita, la diva" loading="lazy" /></span>
+      <span class="m" style="--w:clamp(72px, 11.5vw, 176px); --y:-4px;"><img src="/assets/paraba-hero.webp" alt="La Paraba, la bocona" loading="eager" /></span>
+      <span class="m" style="--w:clamp(60px, 9.5vw, 145px); --y:10px;"><img src="/assets/capi-hero.webp" alt="Capi, el tranqui" loading="lazy" /></span>
+      <span class="m" style="--w:clamp(60px, 9.5vw, 145px); --y:8px;"><img src="/assets/alpacho-hero.webp" alt="Alpacho, el campeón" loading="lazy" /></span>
+      <span class="m" style="--w:clamp(64px, 10vw, 155px); --y:-8px;"><img src="/assets/taitetu-hero.webp" alt="Taitetú, el beat" loading="lazy" /></span>
+      <span class="m" style="--w:clamp(56px, 9vw, 140px); --y:2px;"><img src="/assets/diablada-hero.webp" alt="Supay, el hype" loading="lazy" /></span>
+      <span class="m" style="--w:clamp(56px, 9vw, 140px); --y:4px;"><img src="/assets/jucumari-hero.webp" alt="Jucumari, el vibe" loading="lazy" /></span>
+    </div>
   </div>
   <div class="hero-pills">
     <div class="hero-pill"><span class="dot" style="background:var(--lime); box-shadow:0 0 10px var(--lime);"></span><b>Lista en vivo</b>&nbsp;· sin papelitos</div>
