@@ -7,7 +7,8 @@ import karaboyHero from '../assets/karaboy-hero.webp';
 import laperecholaHero from '../assets/laperechola-hero.webp';
 import capiHero from '../assets/capi-hero.webp';
 
-const API_URL = import.meta.env.VITE_API_URL || (typeof window !== 'undefined' && window.location.origin ? `${window.location.origin}/api` : 'https://karabol.clubemkt.online/api');
+import { API_URL } from '../lib/config';
+
 const POLL_MS = 4000;
 const YT_ORIGIN = 'https://www.youtube.com';
 
@@ -107,9 +108,15 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             const defaultV = venues.find((v) => v.slug === 'karabol') || venues[0];
             setSelectedVenue(defaultV.slug || defaultV.id);
           }
+        } else {
+          // No venues returned — fall back to 'karabol' so the board always loads
+          setSelectedVenue('karabol');
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        // CORS or network error — fall back to 'karabol' so the board always loads
+        if (!cancelled) setSelectedVenue('karabol');
+      });
     return () => {
       cancelled = true;
     };
