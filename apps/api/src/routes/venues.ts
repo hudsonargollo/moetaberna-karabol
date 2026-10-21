@@ -93,7 +93,7 @@ venuesRouter.get('/:id', requireAuth, async (req, res) => {
   });
   if (!venue) {
     venue = await prisma.venue.findFirst({
-      where: { OR: [{ slug: 'karabol' }, { slug: 'moe' }] },
+      where: { OR: [{ slug: 'karabol' }] },
     }) || await prisma.venue.findFirst();
   }
   if (!venue) return res.status(404).json({ error: 'Venue not found' });

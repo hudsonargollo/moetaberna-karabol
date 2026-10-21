@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import { prisma } from '../apps/api/dist/config/db.js';
 import { redis } from '../apps/api/dist/config/redis.js';
 import { setIo } from '../apps/api/dist/sockets/io.js';

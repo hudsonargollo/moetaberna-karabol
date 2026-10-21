@@ -828,11 +828,11 @@ table.data-table tr:hover td { background: var(--surface-2); }
   inset: 0;
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   background: radial-gradient(circle at center, #18122c 0%, #06060c 100%);
   color: #fff;
-  text-align: center;
+  text-align: left;
   padding: clamp(20px, 4vw, 60px);
   z-index: 10;
   overflow-y: auto;

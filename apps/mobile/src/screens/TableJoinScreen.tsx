@@ -137,8 +137,8 @@ function WebCameraScanner({ onScan }: { onScan: (data: string) => void }) {
 
 // 3.1 Table Association — QR camera scanning on web & native with instant PIN fallback
 export function TableJoinScreen({ navigation }: Props) {
-  const [venueSlug, setVenueSlug] = useState('moe');
-  const [pin, setPin] = useState('700955');
+  const [venueSlug, setVenueSlug] = useState('');
+  const [pin, setPin] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [showPinForm, setShowPinForm] = useState(Platform.OS === 'web');
@@ -151,8 +151,8 @@ export function TableJoinScreen({ navigation }: Props) {
       const slugMatch = search.match(/[?&]slug=([^&]+)/)?.[1];
       const pinMatch = search.match(/[?&]pin=([^&]+)/)?.[1];
       const qrMatch = search.match(/[?&]qr=([^&]+)/)?.[1];
-      const activeSlug = slugMatch ? decodeURIComponent(slugMatch) : 'moe';
-      const activePin = pinMatch ? decodeURIComponent(pinMatch) : '700955';
+      const activeSlug = slugMatch ? decodeURIComponent(slugMatch) : '';
+      const activePin = pinMatch ? decodeURIComponent(pinMatch) : '';
       setVenueSlug(activeSlug);
       setPin(activePin);
       if (slugMatch && qrMatch && !scannedRef.current) {
@@ -207,7 +207,7 @@ export function TableJoinScreen({ navigation }: Props) {
       }
     } else {
       scannedRef.current = true;
-      join(venueSlug || 'moe', { qrToken: rawData });
+      join(venueSlug, { qrToken: rawData });
     }
   }
 
@@ -263,9 +263,9 @@ export function TableJoinScreen({ navigation }: Props) {
       {Platform.OS === 'web' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, width: '100%' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <label style={{ color: colors.inkSoft, fontSize: '13px', fontWeight: '600' }}>Venue name / Bar</label>
+            <label style={{ color: colors.inkSoft, fontSize: '13px', fontWeight: '600' }}>Nombre del bar</label>
             <input
-              placeholder="e.g. moe"
+              placeholder="e.g. mi-bar"
               value={venueSlug}
               onChange={(e) => setVenueSlug(e.target.value)}
               style={{
@@ -282,9 +282,9 @@ export function TableJoinScreen({ navigation }: Props) {
             />
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <label style={{ color: colors.inkSoft, fontSize: '13px', fontWeight: '600' }}>Table PIN</label>
+            <label style={{ color: colors.inkSoft, fontSize: '13px', fontWeight: '600' }}>Código de mesa</label>
             <input
-              placeholder="6-digit PIN"
+              placeholder="6 dígitos"
               value={pin}
               onChange={(e) => setPin(e.target.value)}
               style={{
@@ -303,11 +303,11 @@ export function TableJoinScreen({ navigation }: Props) {
         </div>
       ) : (
         <>
-          <TextField placeholder="e.g. moe" label="Venue name" autoCapitalize="none" value={venueSlug} onChangeText={setVenueSlug} />
-          <TextField placeholder="6-digit PIN" label="Table PIN" keyboardType="number-pad" value={pin} onChangeText={setPin} />
+          <TextField placeholder="e.g. mi-bar" label="Nombre del bar" autoCapitalize="none" value={venueSlug} onChangeText={setVenueSlug} />
+          <TextField placeholder="6 dígitos" label="Código de mesa" keyboardType="number-pad" value={pin} onChangeText={setPin} />
         </>
       )}
-      <Button title="Entrar a cantar (Moe · 700955)" onPress={() => join(venueSlug, { pin })} loading={submitting} disabled={!venueSlug || !pin} />
+      <Button title="Entrar" onPress={() => join(venueSlug, { pin })} loading={submitting} disabled={!venueSlug || !pin} />
     </Screen>
   );
 }

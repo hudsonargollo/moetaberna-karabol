@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../apps/api/dist/config/db.js';
 import { env } from '../apps/api/dist/config/env.js';

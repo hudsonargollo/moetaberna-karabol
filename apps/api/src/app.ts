@@ -17,6 +17,25 @@ app.use(express.json());
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
 
+// Public API endpoints the React static front-end calls from its own origin.
+// Both were already implemented in their routers; expose them at the root path
+// the SPA (deployed on karabol.clubemkt.digital / karaoke.clubemkt.digital)
+// actually hits. All other route declarations (queue, wallet, performances,
+// youtube, venues, users, auth, tables) are JSON-only up to this point.
+app.get('/venues/public', async (_req, res) => {
+  const { prisma } = await import('./config/db.js');
+  const venues = await prisma.venue.findMany({
+    orderBy: { name: 'asc' },
+    select: { id: true, name: true, slug: true },
+  });
+  res.setHeader('Vary', 'Origin');
+  return res.json(venues);
+});
+
+// Board is served by the queue router (GET /board and /:tenantId/board),
+// which are tenant-scoped and call the same same-origin API the panel uses.
+// No standalone board route is needed here.
+
 app.get('/board', (req, res) => {
   const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
   res.redirect(302, `https://karabol.clubemkt.online/board${query}`);

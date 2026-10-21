@@ -33,15 +33,13 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
     },
   });
 
-  // Fallback if venue not found by exact slug
+  // Fallback if venue not found by exact slug - try to find by name fragment
   if (!venue) {
     venue = await prisma.venue.findFirst({
       where: {
         OR: [
           { slug: { contains: cleanSlug, mode: 'insensitive' } },
           { name: { contains: cleanSlug, mode: 'insensitive' } },
-          { slug: 'karabol' },
-          { slug: 'moe' },
         ],
       },
     }) || await prisma.venue.findFirst();
