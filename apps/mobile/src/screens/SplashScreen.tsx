@@ -7,10 +7,10 @@ import { colors, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 
-// Existing cutouts only: Eliana (arms crossed) + El Pirata (open arms, standing
-// — not the leaning pose), rendered at the same size side by side.
+// Existing cutouts only: Eliana (arms crossed) + El Pirata (mic + thumbs up),
+// rendered at the same, larger size side by side.
 const ELIANA = karabol.crew.eliana[4];
-const PIRATA = karabol.crew.elpirata[0];
+const PIRATA = karabol.crew.elpirata[1];
 
 export function SplashScreen({ navigation }: Props) {
   const glow = useRef(new Animated.Value(0)).current;
@@ -70,9 +70,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.sm,
   },
-  // Equal fixed height so both owners render at the same size regardless of
-  // their cutout aspect ratio.
-  duoImg: { height: 300, width: '46%', maxWidth: 190 },
+  // Both figures take the same share of the duo row's height so they render at
+  // the same size and scale up with the available space.
+  duoImg: { height: '92%', width: '48%', maxWidth: 200 },
   content: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xl },
   openmic: { width: 230, height: 84, alignSelf: 'center' },
   tagline: { color: colors.ink, fontSize: 15, textAlign: 'center' },
