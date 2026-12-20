@@ -176,6 +176,22 @@
   .crew-card .meta{ padding:10px 12px; }
   .crew-card .name{ font-family:'Sora',sans-serif; font-weight:700; font-size:0.85rem; color:var(--accent, var(--gold)); }
   .crew-card .role{ font-size:0.72rem; color:var(--ink-faint); margin-top:2px; }
+  /* ---- pose stage (isolated owner stances) ---- */
+  .pose-stage{ display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px; }
+  .pose-panel{ background:var(--surface); border:1px solid var(--line); padding:18px; display:flex; flex-direction:column; gap:14px; transition:border-color 0.15s ease; }
+  .pose-panel:hover{ border-color:var(--accent, var(--gold)); }
+  .pose-head{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .pose-head .name{ font-family:'Sora',sans-serif; font-weight:700; color:var(--accent, var(--gold)); font-size:0.95rem; }
+  .pose-head .role{ font-size:0.72rem; color:var(--ink-faint); }
+  .pose-view{ position:relative; height:360px; display:flex; align-items:flex-end; justify-content:center; overflow:hidden;
+    background:radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--accent, var(--gold)) 14%, transparent), transparent 70%); }
+  .pose-view img{ height:100%; width:auto; filter:drop-shadow(0 14px 22px rgba(0,0,0,0.55)); }
+  .pose-thumbs{ display:grid; grid-template-columns:repeat(8, 1fr); gap:6px; }
+  .pose-thumbs button{ background:var(--bg); border:1px solid var(--line); cursor:pointer; padding:4px 2px 0; display:flex; align-items:flex-end; justify-content:center; }
+  .pose-thumbs button:focus-visible{ outline:2px solid var(--accent, var(--gold)); outline-offset:2px; }
+  .pose-thumbs button img{ height:58px; width:auto; max-width:100%; object-fit:contain; }
+  .pose-thumbs button[aria-pressed="true"]{ border-color:var(--accent, var(--gold)); box-shadow:0 0 0 1px var(--accent, var(--gold)); }
+  @media (max-width:640px){ .pose-thumbs{ grid-template-columns:repeat(4, 1fr); } .pose-view{ height:300px; } }
 
   /* ---- interactive 3D bar ---- */
   .bar3d-wrap{ position:relative; }
@@ -305,7 +321,7 @@
         <div class="statusbar"><span>9:41</span><span>▲ ▮ ■</span></div>
         <div class="title">La Lista <span style="color:var(--gold);">· 6</span></div>
         <div class="now">
-          <img src="/assets/elpirata-hero.webp" alt="" loading="lazy" />
+          <img src="/assets/crew/elpirata-06.webp?v=2" alt="" style="object-fit:cover; object-position:50% 6%;" loading="lazy" />
           <div style="flex:1;"><div class="label">AHORA CANTA</div><div class="name">Diego</div></div>
           <div class="vote-chip">★ VOTAR</div>
         </div>
@@ -319,7 +335,7 @@
       <div class="phone phone-turn">
         <div class="statusbar" style="align-self:stretch;"><span>9:41</span><span>▲ ▮ ■</span></div>
         <div class="cue">¡TE TOCA!</div>
-        <img src="/assets/eliana-hero.webp" alt="" loading="lazy" />
+        <img src="/assets/crew/eliana-06.webp?v=2" alt="" style="object-fit:contain;" loading="lazy" />
         <div class="song">"School's Out"</div>
         <div class="artist">Alice Cooper · 3:25</div>
         <div class="cta">SUBIR AL MIC 🎤</div>
@@ -375,11 +391,49 @@
       </div>
       <p style="color:var(--ink-faint); font-size:0.9rem; max-width:40ch;">Los dueños de Moe Taberna, rockeros cruceños de verdad. Eliana y El Pirata te reciben en la barra, anuncian tu turno en la pantalla y celebran tu corona. Elige a tu rockero al entrar.</p>
     </div>
-    <img class="crew-lineup" src="/assets/crew-lineup.webp?v=2" alt="Eliana y El Pirata, los dueños de Moe Taberna" loading="lazy" />
-    <div class="crew-grid" style="grid-template-columns:repeat(auto-fit, minmax(220px,1fr));">
-      <div class="crew-card" style="--accent:var(--magenta);"><div class="ph"><img src="/assets/eliana-hero.webp" alt="Eliana" loading="lazy" /></div><div class="meta"><div class="name">ELIANA</div><div class="role">La anfitriona · la voz de la casa</div></div></div>
-      <div class="crew-card" style="--accent:var(--gold);"><div class="ph"><img src="/assets/elpirata-hero.webp" alt="El Pirata" loading="lazy" /></div><div class="meta"><div class="name">EL PIRATA</div><div class="role">El anfitrión · el rock de la casa</div></div></div>
+    <div class="pose-stage">
+      <div class="pose-panel" style="--accent:var(--magenta);">
+        <div class="pose-head"><span class="name">ELIANA</span><span class="role">La anfitriona · la voz de la casa</span></div>
+        <div class="pose-view"><img id="pose-eliana" src="/assets/crew/eliana-02.webp?v=2" alt="Eliana, pose seleccionada" /></div>
+        <div class="pose-thumbs" role="group" aria-label="Poses de Eliana">
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-01.webp?v=2" alt="Eliana pose 1" loading="lazy" /></button>
+          <button type="button" aria-pressed="true"><img src="/assets/crew/eliana-02.webp?v=2" alt="Eliana pose 2" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-03.webp?v=2" alt="Eliana pose 3" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-04.webp?v=2" alt="Eliana pose 4" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-05.webp?v=2" alt="Eliana pose 5" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-06.webp?v=2" alt="Eliana pose 6" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-07.webp?v=2" alt="Eliana pose 7" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-08.webp?v=2" alt="Eliana pose 8" loading="lazy" /></button>
+        </div>
+      </div>
+      <div class="pose-panel" style="--accent:var(--gold);">
+        <div class="pose-head"><span class="name">EL PIRATA</span><span class="role">El anfitrión · el rock de la casa</span></div>
+        <div class="pose-view"><img id="pose-elpirata" src="/assets/crew/elpirata-02.webp?v=2" alt="El Pirata, pose seleccionada" /></div>
+        <div class="pose-thumbs" role="group" aria-label="Poses de El Pirata">
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-01.webp?v=2" alt="El Pirata pose 1" loading="lazy" /></button>
+          <button type="button" aria-pressed="true"><img src="/assets/crew/elpirata-02.webp?v=2" alt="El Pirata pose 2" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-03.webp?v=2" alt="El Pirata pose 3" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-04.webp?v=2" alt="El Pirata pose 4" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-05.webp?v=2" alt="El Pirata pose 5" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-06.webp?v=2" alt="El Pirata pose 6" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-07.webp?v=2" alt="El Pirata pose 7" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-08.webp?v=2" alt="El Pirata pose 8" loading="lazy" /></button>
+        </div>
+      </div>
     </div>
+    <script>
+      document.querySelectorAll('.pose-thumbs').forEach(function (strip) {
+        var view = strip.parentElement.querySelector('.pose-view img');
+        var btns = Array.prototype.slice.call(strip.querySelectorAll('button'));
+        btns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            btns.forEach(function (b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+            view.src = btn.querySelector('img').src;
+            view.alt = btn.querySelector('img').alt;
+          });
+        });
+      });
+    </script>
   </div>
 </section>
 
