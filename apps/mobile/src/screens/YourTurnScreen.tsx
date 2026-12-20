@@ -48,7 +48,7 @@ export function YourTurnScreen({ route, navigation }: Props) {
           label="ELIANA"
           accent={colors.magenta}
           size={220}
-          source={karabol.elianaHero}
+          source={karabol.crew.eliana[5]}
           onTap={() => setLineIdx((n) => (n + 1) % HYPE_LINES.length)}
         />
         <View style={styles.otraTag}>

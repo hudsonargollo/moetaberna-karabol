@@ -248,7 +248,7 @@ export function TableJoinScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.mcRow}>
-        <MascotBlock label="EL PIRATA" accent={colors.gold} size={46} source={karabol.elpirataHero} />
+        <MascotBlock label="EL PIRATA" accent={colors.gold} size={46} source={karabol.crew.elpirata[1]} />
         <TypedBubble accent={colors.cyan} text="Apunta al QR de la pantalla… ¡ya casi!" style={{ flex: 1, maxWidth: undefined }} />
       </View>
 

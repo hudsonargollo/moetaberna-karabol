@@ -97,7 +97,7 @@ export function VoteScreen({ route, navigation }: Props) {
 
       {!entry ? (
         <View style={styles.center}>
-          <MascotBlock label="EL PIRATA" accent={colors.gold} size={96} source={karabol.elpirataHero} />
+          <MascotBlock label="EL PIRATA" accent={colors.gold} size={96} source={karabol.crew.elpirata[1]} />
           <Text style={styles.empty}>Nadie está cantando ahora mismo.</Text>
         </View>
       ) : (

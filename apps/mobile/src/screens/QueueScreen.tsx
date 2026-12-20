@@ -81,7 +81,7 @@ export function QueueScreen({ route, navigation }: Props) {
             label="EL PIRATA"
             accent={colors.gold}
             size={72}
-            source={karabol.elpirataHero}
+            source={karabol.crew.elpirata[5]}
             onTap={() => setLineIdx((n) => (n + 1) % ELPIRATA_LINES.length)}
           />
           <View style={{ flex: 1 }}>

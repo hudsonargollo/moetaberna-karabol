@@ -42,7 +42,7 @@ export function CrewPickScreen({ navigation }: Props) {
       </View>
 
       <View style={styles.previewWrap}>
-        <Image source={active.img} style={[styles.preview, { borderColor: active.accent }]} resizeMode="cover" />
+        <Image source={active.img} style={[styles.preview, { borderColor: active.accent }]} resizeMode="contain" />
         <View style={[styles.previewLine, { borderColor: active.accent }]}>
           <Text style={styles.previewLineText}>{active.line}</Text>
         </View>
@@ -57,7 +57,7 @@ export function CrewPickScreen({ navigation }: Props) {
               onPress={() => setPicked(c.id)}
               style={[styles.cell, { borderColor: isActive ? c.accent : colors.line }]}
             >
-              <Image source={c.head ?? c.img} style={styles.cellImg} resizeMode="cover" />
+              <Image source={c.head ?? c.img} style={styles.cellImg} resizeMode="contain" />
               <Text
                 style={[
                   styles.cellLabel,

@@ -87,7 +87,7 @@ export function BattleScreen({ route, navigation }: Props) {
           label="ELIANA"
           accent={colors.magenta}
           size={56}
-          source={karabol.elianaHero}
+          source={karabol.crew.eliana[5]}
           onTap={() => setLineIdx((n) => (n + 1) % MC_LINES.length)}
         />
         <TypedBubble

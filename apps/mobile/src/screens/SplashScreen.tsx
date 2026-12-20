@@ -11,7 +11,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 // Crossfades through the bundled crew art — the mockup uses a dedicated
 // slideshow shot per crew member (lineup, walk-in, selfie…), but only
 // these hero shots are bundled locally today.
-const SLIDES = [karabol.crewLineup, karabol.elianaHero, karabol.elpirataHero, karabol.stage, karabol.bar];
+const SLIDES = [karabol.crew.eliana[1], karabol.crew.elpirata[1], karabol.crew.eliana[5], karabol.stage, karabol.bar];
 const SLIDE_MS = 3000;
 
 export function SplashScreen({ navigation }: Props) {
@@ -47,7 +47,7 @@ export function SplashScreen({ navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      <Animated.Image source={SLIDES[slide]} style={[styles.crewBand, { opacity: slideOpacity }]} resizeMode="cover" />
+      <Animated.Image source={SLIDES[slide]} style={[styles.crewBand, { opacity: slideOpacity }]} resizeMode="contain" />
       <View style={styles.fade} />
 
       <View style={styles.content}>

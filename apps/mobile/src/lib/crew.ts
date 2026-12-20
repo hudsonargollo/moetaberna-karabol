@@ -12,11 +12,11 @@ export type CrewMember = {
 };
 
 // Moe's Motte: the bar's real owners — Eliana and El Pirata, Santa Cruz
-// rock 'n' roll. The bust framing of each render doubles as the avatar crop,
-// so no separate `head` assets are needed.
+// rock 'n' roll. Illustrated poses from the shared crew cutout set; the
+// singing pose (index 1) doubles as the avatar crop.
 export const CREW: CrewMember[] = [
-  { id: 'eliana', name: 'ELIANA', img: karabol.elianaHero, accent: colors.magenta, line: 'Tu voz manda esta noche.' },
-  { id: 'elpirata', name: 'EL PIRATA', img: karabol.elpirataHero, accent: colors.gold, line: '¡Enciende el amplificador!' },
+  { id: 'eliana', name: 'ELIANA', img: karabol.crew.eliana[1], accent: colors.magenta, line: 'Tu voz manda esta noche.' },
+  { id: 'elpirata', name: 'EL PIRATA', img: karabol.crew.elpirata[1], accent: colors.gold, line: '¡Enciende el amplificador!' },
 ];
 
 export function crewById(id: string | null): CrewMember {

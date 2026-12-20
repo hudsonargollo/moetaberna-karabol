@@ -72,7 +72,7 @@ export function LeaderboardScreen({ route }: Props) {
       )}
 
       <View style={styles.mcRow}>
-        <MascotBlock label="EL PIRATA" accent={colors.gold} size={44} source={karabol.elpirataHero} />
+        <MascotBlock label="EL PIRATA" accent={colors.gold} size={44} source={karabol.crew.elpirata[3]} />
         <TypedBubble accent={colors.cyan} text="¿Quién se anima a subir al trono esta noche?" style={{ flex: 1, maxWidth: undefined }} />
       </View>
     </View>

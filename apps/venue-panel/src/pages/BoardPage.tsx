@@ -3,8 +3,9 @@ import { cleanSongTitle } from '@karaokebo/shared';
 import stageWide from '../assets/stage.webp';
 import logo from '../assets/logo.webp';
 import wordmarkHero from '../assets/wordmark.webp';
-import elianaHero from '../assets/eliana-hero.webp';
-import elpirataHero from '../assets/elpirata-hero.webp';
+import elianaPose from '../assets/crew/eliana-02.webp';
+import elpirataPose from '../assets/crew/elpirata-04.webp';
+import elpirataEmpty from '../assets/crew/elpirata-05.webp';
 
 import { API_URL } from '../lib/config';
 
@@ -333,7 +334,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         {showSplash && splashSong && (
           <div className="board-splash">
             <div className="board-splash-bg-glow" />
-            <img src={data?.logoUrl || elpirataHero} alt="" className="board-splash-mascot" />
+            <img src={data?.logoUrl || elpirataPose} alt="" className="board-splash-mascot" />
             <div className="board-splash-tag">⚡ ¡AHORA EN EL ESCENARIO!</div>
             <div className="board-splash-title scroll-text-wrap">
               <span className="scroll-text">{splashSong.title}</span>
@@ -414,7 +415,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               <div className="board-idle-stage-row">
                 {/* Main Male Character: El Pirata, el anfitrión */}
                 <div className="board-idle-mascot mascot-male">
-                  <img src={elpirataHero} alt="El Pirata" className="board-mascot-img" />
+                  <img src={elpirataPose} alt="El Pirata" className="board-mascot-img" />
                   <span className="board-mascot-badge male">🎤 ¡A romperla!</span>
                 </div>
 
@@ -462,7 +463,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
                 {/* Main Female Character: Eliana, la anfitriona */}
                 <div className="board-idle-mascot mascot-female">
-                  <img src={elianaHero} alt="Eliana" className="board-mascot-img" />
+                  <img src={elianaPose} alt="Eliana" className="board-mascot-img" />
                   <span className="board-mascot-badge female">👑 ¡Canta con estilo!</span>
                 </div>
               </div>
@@ -561,7 +562,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         <div className="board-rows">
           {upcoming.length === 0 ? (
             <div className="board-empty-lista">
-              <img src={elpirataHero} alt="" className="board-empty-icon" />
+              <img src={elpirataEmpty} alt="" className="board-empty-icon" />
               <strong>La Lista está libre</strong>
               <p>Sé el primero en pedir canción y abrir el escenario</p>
             </div>

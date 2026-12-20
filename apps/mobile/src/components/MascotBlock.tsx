@@ -46,7 +46,7 @@ export function MascotBlock({ label, accent, size = 96, source, onTap, style }: 
       ]}
     >
       {source ? (
-        <Image source={source} style={styles.image} resizeMode="cover" />
+        <Image source={source} style={styles.image} resizeMode="contain" />
       ) : (
         <Text style={[styles.label, { color: accent }]} numberOfLines={1}>
           {label}

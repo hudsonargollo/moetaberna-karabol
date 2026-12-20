@@ -143,7 +143,7 @@ export function AuthScreen({ navigation }: Props) {
       </Pressable>
 
       <View style={styles.mcRow}>
-        <MascotBlock label="ELIANA" accent={colors.magenta} size={54} source={karabol.elianaHero} />
+        <MascotBlock label="ELIANA" accent={colors.magenta} size={54} source={karabol.crew.eliana[1]} />
         <Text style={styles.mcText}>
           <Text style={styles.mcName}>ELIANA: </Text>
           Nada de reguetón. Solo rock, y tu voz en la lista. <Text style={styles.mcLink}>Términos</Text> ·{' '}
