@@ -52,7 +52,7 @@ export function SplashScreen({ navigation }: Props) {
 
       <View style={styles.content}>
         <Image source={karabol.logo} style={styles.wordmark} resizeMode="contain" />
-        <Text style={styles.tagline}>Karaoke con sabor boliviano. Queue up. Battle. Reign.</Text>
+        <Text style={styles.tagline}>Open mic de rock en Santa Cruz. Miér y jue, el bar vota tu canción.</Text>
 
         <Pressable onPress={() => navigation.replace('TableJoin')}>
           <Animated.View
