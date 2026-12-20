@@ -4,6 +4,7 @@ COPY package.json ./
 COPY packages/shared ./packages/shared
 COPY apps/mobile ./apps/mobile
 RUN npm install --workspace=apps/mobile --workspace=packages/shared
+RUN npm run build --workspace=packages/shared
 WORKDIR /workspace/apps/mobile
 RUN npx expo export -p web
 
