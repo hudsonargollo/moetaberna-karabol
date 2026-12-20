@@ -1,17 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
-import { authStore } from '../lib/authStore';
 import { karabol } from '../assets/karabol';
 import { colors, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 
-// The owners stand side by side from the existing pose set — Eliana (arms
-// crossed) and El Pirata (leaning), both larger, as the hero of the splash.
+// Existing cutouts only: Eliana (arms crossed) + El Pirata (open arms, standing
+// — not the leaning pose), rendered at the same size side by side.
 const ELIANA = karabol.crew.eliana[4];
-const PIRATA = karabol.crew.elpirata[2];
+const PIRATA = karabol.crew.elpirata[0];
 
 export function SplashScreen({ navigation }: Props) {
   const glow = useRef(new Animated.Value(0)).current;
@@ -31,13 +30,15 @@ export function SplashScreen({ navigation }: Props) {
 
   return (
     <View style={styles.screen}>
+      <Image source={karabol.logo} style={styles.moeLogo} resizeMode="contain" />
+
       <View style={styles.duo}>
         <Image source={ELIANA} style={styles.duoImg} resizeMode="contain" />
         <Image source={PIRATA} style={styles.duoImg} resizeMode="contain" />
       </View>
 
       <View style={styles.content}>
-        <Image source={karabol.logo} style={styles.wordmark} resizeMode="contain" />
+        <Image source={karabol.openmic} style={styles.openmic} resizeMode="contain" />
         <Text style={styles.tagline}>Open mic de rock en Santa Cruz. Miér y jue, el bar vota tu canción.</Text>
 
         <Pressable onPress={() => navigation.replace('TableJoin')}>
@@ -60,18 +61,20 @@ export function SplashScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  moeLogo: { width: 210, height: 115, alignSelf: 'center', marginTop: spacing.lg },
   duo: {
     flex: 1,
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.sm,
-    paddingTop: spacing.xl,
   },
-  duoImg: { flex: 1, height: '100%', maxWidth: '48%' },
+  // Equal fixed height so both owners render at the same size regardless of
+  // their cutout aspect ratio.
+  duoImg: { height: 300, width: '46%', maxWidth: 190 },
   content: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xl },
-  wordmark: { width: 190, height: 104, alignSelf: 'center' },
+  openmic: { width: 230, height: 84, alignSelf: 'center' },
   tagline: { color: colors.ink, fontSize: 15, textAlign: 'center' },
   primaryBtn: { backgroundColor: colors.lime, padding: spacing.lg },
   primaryBtnText: { color: colors.limeInk, fontSize: 15, fontWeight: '700', textAlign: 'center' },

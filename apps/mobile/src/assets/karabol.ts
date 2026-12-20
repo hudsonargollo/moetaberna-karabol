@@ -7,6 +7,7 @@ export const karabol = {
   // Brand marks (recreated from the bar's original Instagram logo).
   logo: require('../../assets/karabol/logo.webp'),
   wordmark: require('../../assets/karabol/wordmark.webp'),
+  openmic: require('../../assets/karabol/openmic-night.webp'),
   heroBar: require('../../assets/karabol/hero-bar.webp'),
   // The owners / Moe's Motte crew — isolated illustrated poses, 8 each.
   crew: {
