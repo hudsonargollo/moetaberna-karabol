@@ -8,11 +8,10 @@ import { colors, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 
-// The owners stand side by side from the existing pose set — Eliana and
-// El Pirata, both larger, as the hero of the splash. (No beer stance exists in
-// the bundled cutouts, so this uses the two mic poses.)
-const ELIANA = karabol.crew.eliana[1];
-const PIRATA = karabol.crew.elpirata[1];
+// The owners stand side by side from the existing pose set — Eliana (arms
+// crossed) and El Pirata (leaning), both larger, as the hero of the splash.
+const ELIANA = karabol.crew.eliana[4];
+const PIRATA = karabol.crew.elpirata[2];
 
 export function SplashScreen({ navigation }: Props) {
   const glow = useRef(new Animated.Value(0)).current;
