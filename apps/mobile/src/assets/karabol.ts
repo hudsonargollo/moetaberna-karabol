@@ -19,6 +19,7 @@ export const karabol = {
       require('../../assets/karabol/crew/eliana-06.webp'),
       require('../../assets/karabol/crew/eliana-07.webp'),
       require('../../assets/karabol/crew/eliana-08.webp'),
+      require('../../assets/karabol/crew/eliana-09.webp'),
     ],
     elpirata: [
       require('../../assets/karabol/crew/elpirata-01.webp'),
