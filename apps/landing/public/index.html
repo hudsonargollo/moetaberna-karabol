@@ -7,7 +7,7 @@
 <meta name="description" content="El open mic de Moe Taberna, Santa Cruz. Miércoles y jueves: escaneas el QR de tu mesa, entras con tu nombre y cantas rock — el bar vota en vivo. Sin reguetón." />
 <meta property="og:title" content="Moe Taberna Open Mic — rock en vivo, Miér &amp; Jue" />
 <meta property="og:description" content="Escaneas el QR de tu mesa, entras con tu nombre y cantas rock. La lista en vivo y el público vota desde su celular." />
-<meta property="og:image" content="/assets/hero-bar.webp" />
+<meta property="og:image" content="/assets/hero-bar.webp?v=4" />
 <meta name="theme-color" content="#0d0d0f" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -76,7 +76,7 @@
 
   /* ---- hero ---- */
   .hero{ position:relative; display:flex; flex-direction:column; align-items:center; overflow:hidden;
-    background:linear-gradient(180deg, rgba(13,13,15,0.55), rgba(13,13,15,0.82) 62%, var(--bg)), url('/assets/hero-bar.webp?v=3') center/cover no-repeat; }
+    background:linear-gradient(180deg, rgba(13,13,15,0.42), rgba(13,13,15,0.60) 55%, rgba(13,13,15,0.90) 85%, var(--bg)), url('/assets/hero-bar.webp?v=4') center/cover no-repeat; }
   .hero-copy{ position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px; padding:56px 6vw 40px; width:100%; }
   .hero-copy .wordmark{ height:min(36vh, 330px); width:auto; max-width:88%; filter:drop-shadow(0 0 42px rgba(255,166,26,0.45)); }
   .hero-copy .hero-sub{ height:min(13vh, 110px); width:auto; max-width:80%; filter:drop-shadow(0 0 26px rgba(255,214,10,0.35)); }
@@ -84,13 +84,6 @@
   .hero h1 .accent{ color:var(--gold); text-shadow:0 0 30px rgba(255,214,10,0.45); }
   .hero .lede{ font-size:clamp(0.95rem,1.3vw,1.1rem); color:var(--ink-soft); max-width:54ch; line-height:1.55; text-shadow:0 2px 12px rgba(0,0,0,0.8); }
   .hero .ctas{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:6px; }
-  .hero-scene{ position:relative; width:100%; overflow:hidden; padding:12px 0 6px; }
-  .hero-scene .stage-glow{ position:absolute; left:50%; bottom:-18%; width:135%; height:75%; transform:translateX(-50%); background:radial-gradient(ellipse at 50% 100%, rgba(255,46,126,0.20), rgba(62,139,255,0.09) 45%, transparent 72%); pointer-events:none; }
-  .crew-row{ position:relative; display:flex; align-items:flex-end; justify-content:center; padding:0 1vw; }
-  .crew-row .m{ flex:0 0 auto; margin:0 calc(-1 * clamp(3px, 1.4vw, 26px)); transform:translateY(var(--y, 0px)); }
-  .crew-row .m img{ width:var(--w, clamp(56px, 11vw, 178px)); height:auto; filter:drop-shadow(0 16px 26px rgba(0,0,0,0.55)); }
-  @keyframes heroBob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-9px); } }
-  .crew-row .m:nth-child(2) img{ animation:heroBob 4.2s ease-in-out infinite; }
   .hero-pills{ position:relative; z-index:2; margin-top:6px; padding:0 6vw 30px; display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
   .hero-pill{ display:flex; gap:10px; align-items:center; background:rgba(13,13,15,0.85); backdrop-filter:blur(8px); border:1px solid var(--line-strong); padding:10px 16px; font-size:0.82rem; color:var(--ink-soft); }
   .hero-pill .dot{ width:8px; height:8px; flex-shrink:0; }
@@ -350,7 +343,7 @@
     <div class="tv-wrap">
       <div class="tv">
         <div class="tv-stage">
-          <img src="/assets/stage.webp" alt="Pantalla del bar" loading="lazy" />
+          <img src="/assets/bar.webp" alt="Pantalla del bar" loading="lazy" />
           <img class="wordmark" src="/assets/wordmark.webp?v=3" alt="" />
           <div class="now">
             <div class="label">AHORA EN EL ESCENARIO</div>

@@ -10,6 +10,7 @@ import { GOOGLE_CLIENT_ID } from '../lib/config';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { MascotBlock } from '../components/MascotBlock';
+import { CREW } from '../lib/crew';
 import { karabol } from '../assets/karabol';
 import { colors, spacing } from '../theme';
 
@@ -32,10 +33,25 @@ const redirectUri = AuthSession.makeRedirectUri();
 // Google). Google is kept only as an optional secondary for patrons who want
 // to carry their account across venues. The server mints a fresh name-only
 // PATRON and returns a token, so this screen never handles a secret.
+// The login form features one owner at a time — Eliana or El Pirata — and the
+// pick rotates on every page load (counter persisted locally so consecutive
+// loads alternate instead of rolling dice).
+function pickHost() {
+  let n = 0;
+  try {
+    n = (parseInt(localStorage.getItem('moe.authHost') ?? '0', 10) || 0) + 1;
+    localStorage.setItem('moe.authHost', String(n));
+  } catch {
+    n = 1 + Math.floor(Math.random() * 2);
+  }
+  return CREW[(n - 1) % 2];
+}
+
 export function AuthScreen({ navigation }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [host] = useState(pickHost);
 
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
@@ -105,6 +121,13 @@ export function AuthScreen({ navigation }: Props) {
       <Text style={styles.title}>Open Mic{'\n'}en vivo</Text>
       <Text style={styles.sub}>Escanea el QR de tu mesa y entra con solo tu nombre. Sin contraseñas.</Text>
 
+      <View style={styles.hostWrap}>
+        <MascotBlock label={host.name} accent={host.accent} size={150} source={host.img} />
+        <Text style={[styles.hostLine, { color: host.accent }]}>
+          {host.name}: {host.line}
+        </Text>
+      </View>
+
       {error && <Text style={styles.error}>{error}</Text>}
 
       <TextInput
@@ -143,10 +166,8 @@ export function AuthScreen({ navigation }: Props) {
       </Pressable>
 
       <View style={styles.mcRow}>
-        <MascotBlock label="ELIANA" accent={colors.magenta} size={54} source={karabol.crew.eliana[1]} />
         <Text style={styles.mcText}>
-          <Text style={styles.mcName}>ELIANA: </Text>
-          Nada de reguetón. Solo rock, y tu voz en la lista. <Text style={styles.mcLink}>Términos</Text> ·{' '}
+          <Text style={styles.mcLink}>Términos</Text> ·{' '}
           <Text style={styles.mcLink}>Privacidad</Text>
         </Text>
       </View>
@@ -189,8 +210,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.md,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  mcText: { flex: 1, color: colors.inkFaint, fontSize: 11, lineHeight: 16 },
-  mcName: { color: colors.gold, fontWeight: '700' },
+  hostWrap: { alignItems: 'center', marginBottom: spacing.md },
+  hostLine: { fontSize: 12, fontWeight: '700', marginTop: spacing.xs, textAlign: 'center' },
+  mcText: { flex: 1, color: colors.inkFaint, fontSize: 11, lineHeight: 16, textAlign: 'center' },
   mcLink: { color: colors.ink, textDecorationLine: 'underline' },
 });

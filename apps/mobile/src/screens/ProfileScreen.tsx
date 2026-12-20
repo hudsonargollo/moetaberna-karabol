@@ -13,11 +13,6 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Profile'>;
 
-const CREW = [
-  { label: 'Eliana', accent: colors.magenta, img: karabol.crew.eliana[1] },
-  { label: 'El Pirata', accent: colors.gold, img: karabol.crew.elpirata[1] },
-];
-
 // 08 Perfil — real display name from auth. CANCIONES/PROMEDIO come from
 // GET /users/me/stats (real Score/QueueEntry data); BATTLES stays a dash —
 // there's no Battle model yet (BattleScreen is still a fixed local demo),
@@ -27,6 +22,7 @@ export function ProfileScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [name, setName] = useState('');
   const [crewName, setCrewName] = useState<string | null>(null);
+  const [crewId, setCrewId] = useState<string | null>(null);
   const [bio, setBio] = useState('Karaoke es vida, bro…');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(bio);
@@ -34,7 +30,10 @@ export function ProfileScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     authStore.getUser().then((u) => setName(u?.displayName ?? 'Cantante'));
-    authStore.getCrew().then((id) => setCrewName(id ? crewById(id).name : null));
+    authStore.getCrew().then((id) => {
+      setCrewId(id);
+      setCrewName(id ? crewById(id).name : null);
+    });
     api.getMyStats().then(setStats).catch(() => setStats(null));
   }, []);
 
@@ -69,7 +68,12 @@ export function ProfileScreen({ route, navigation }: Props) {
             <Text style={styles.bio}>{bio}</Text>
           )}
         </View>
-        <MascotBlock label={name.slice(0, 2) || '?'} accent={colors.gold} size={56} source={karabol.crew.eliana[1]} />
+        <MascotBlock
+          label={name.slice(0, 2) || '?'}
+          accent={colors.gold}
+          size={56}
+          source={crewId ? crewById(crewId).img : undefined}
+        />
       </View>
 
       <View style={styles.statsGrid}>
@@ -85,13 +89,6 @@ export function ProfileScreen({ route, navigation }: Props) {
           <Text style={styles.statNum}>{stats?.averageScore ?? '—'}</Text>
           <Text style={styles.statLabel}>PROMEDIO</Text>
         </View>
-      </View>
-
-      <Text style={styles.sectionLabel}>CREW</Text>
-      <View style={styles.crewRow}>
-        {CREW.map((m) => (
-          <MascotBlock key={m.label} label={m.label} accent={m.accent} size={72} source={m.img} />
-        ))}
       </View>
 
       <View style={styles.actions}>

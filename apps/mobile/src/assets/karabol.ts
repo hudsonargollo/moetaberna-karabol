@@ -32,6 +32,5 @@ export const karabol = {
     ],
   },
   // Venue scenes.
-  stage: require('../../assets/karabol/stage.webp'),
   bar: require('../../assets/karabol/bar.webp'),
 };

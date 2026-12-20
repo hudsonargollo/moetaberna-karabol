@@ -3,7 +3,6 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { BottomNav } from '../components/BottomNav';
-import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { karabol } from '../assets/karabol';
 import { colors, spacing } from '../theme';
@@ -47,7 +46,11 @@ export function BattleScreen({ route, navigation }: Props) {
         <Text style={styles.roundTagText}>{ROUND.label}</Text>
       </View>
 
-      <Image source={karabol.stage} style={styles.duel} resizeMode="cover" />
+      <View style={styles.duel}>
+        <Image source={karabol.crew.eliana[5]} style={styles.duelImg} resizeMode="contain" />
+        <Text style={styles.duelVs}>VS</Text>
+        <Image source={karabol.crew.elpirata[3]} style={styles.duelImg} resizeMode="contain" />
+      </View>
       <View style={styles.duelNames}>
         <Text style={[styles.sideName, { color: colors.magenta }]}>{ROUND.left}</Text>
         <Text style={[styles.sideName, { color: colors.lime }]}>{ROUND.right}</Text>
@@ -83,18 +86,13 @@ export function BattleScreen({ route, navigation }: Props) {
       </View>
 
       <View style={styles.mcRow}>
-        <MascotBlock
-          label="ELIANA"
-          accent={colors.magenta}
-          size={56}
-          source={karabol.crew.eliana[5]}
-          onTap={() => setLineIdx((n) => (n + 1) % MC_LINES.length)}
-        />
-        <TypedBubble
-          accent={colors.magenta}
-          text={MC_LINES[lineIdx]}
-          style={{ flex: 1, maxWidth: undefined }}
-        />
+        <Pressable style={{ flex: 1 }} onPress={() => setLineIdx((n) => (n + 1) % MC_LINES.length)}>
+          <TypedBubble
+            accent={colors.magenta}
+            text={MC_LINES[lineIdx]}
+            style={{ flex: 1, maxWidth: undefined }}
+          />
+        </Pressable>
       </View>
 
       <Pressable style={styles.closeBtn} onPress={closeVoting}>
@@ -119,7 +117,27 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 14,
   },
-  duel: { width: '100%', height: 190, marginTop: spacing.md },
+  duel: {
+    width: '100%',
+    height: 210,
+    marginTop: spacing.md,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.line,
+    overflow: 'hidden',
+  },
+  duelImg: { width: 96, height: '92%' },
+  duelVs: {
+    color: colors.purple,
+    fontSize: 22,
+    fontWeight: '900',
+    fontStyle: 'italic',
+    marginBottom: spacing.xl,
+  },
   duelNames: {
     flexDirection: 'row',
     justifyContent: 'space-between',

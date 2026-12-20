@@ -913,7 +913,9 @@ table.data-table tr:hover td { background: var(--surface-2); }
   justify-content: center;
   gap: clamp(16px, 3vw, 40px);
   width: 100%;
-  max-width: 1350px;
+  max-width: 1240px;
+  padding: 0 clamp(20px, 3vw, 48px);
+  box-sizing: border-box;
   margin-top: 8px;
 }
 
@@ -922,7 +924,9 @@ table.data-table tr:hover td { background: var(--surface-2); }
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 32%;
   position: relative;
 }
 
@@ -945,7 +949,7 @@ table.data-table tr:hover td { background: var(--surface-2); }
 }
 
 .board-mascot-img {
-  height: clamp(180px, 24vw, 340px);
+  height: clamp(170px, 22vw, 310px);
   width: auto;
   object-fit: contain;
   filter: drop-shadow(0 15px 35px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 25px rgba(198, 255, 61, 0.2));
@@ -961,6 +965,7 @@ table.data-table tr:hover td { background: var(--surface-2); }
   z-index: 4;
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
   white-space: nowrap;
+  max-width: 100%;
 }
 
 .board-mascot-badge.male {

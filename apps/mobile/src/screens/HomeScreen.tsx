@@ -179,7 +179,7 @@ export function HomeScreen({ route, navigation }: Props) {
           )}
 
           <Pressable style={styles.pickCta} onPress={() => openPicker('solo')}>
-            <Image source={karabol.crew.eliana[5]} style={styles.pickCtaImg} resizeMode="contain" />
+            <Text style={styles.pickCtaIcon}>🎶</Text>
             <View style={{ flex: 1 }}>
               <Text style={styles.pickCtaTitle}>ELEGIR CANCIÓN</Text>
               <Text style={styles.pickCtaSub}>Busca · elige versión · entra a la lista</Text>
@@ -226,7 +226,6 @@ export function HomeScreen({ route, navigation }: Props) {
               <Text style={styles.pickerBackText}>‹ Inicio</Text>
             </Pressable>
             <Text style={styles.pickerTitle}>Elegir canción</Text>
-            <MascotBlock label={name.slice(0, 2)} accent={colors.lime} size={34} source={crewImg} />
           </View>
 
           <View style={styles.progressRow}>
@@ -393,7 +392,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     alignItems: 'center',
   },
-  pickCtaImg: { width: 56, height: 56, borderRadius: 28 },
+  pickCtaIcon: { width: 56, height: 56, fontSize: 30, lineHeight: 34, textAlign: 'center', alignSelf: 'center' },
   pickCtaTitle: { color: colors.limeInk, fontSize: 18, fontWeight: '800', lineHeight: 20 },
   pickCtaSub: { color: '#2a3300', fontSize: 12, marginTop: 2 },
   pickCtaArrow: { color: colors.limeInk, fontSize: 24, fontWeight: '800' },

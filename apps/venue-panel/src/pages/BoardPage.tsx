@@ -5,7 +5,6 @@ import logo from '../assets/logo.webp';
 import wordmarkHero from '../assets/wordmark.webp';
 import elianaPose from '../assets/crew/eliana-02.webp';
 import elpirataPose from '../assets/crew/elpirata-04.webp';
-import elpirataEmpty from '../assets/crew/elpirata-05.webp';
 
 import { API_URL } from '../lib/config';
 
@@ -562,7 +561,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         <div className="board-rows">
           {upcoming.length === 0 ? (
             <div className="board-empty-lista">
-              <img src={elpirataEmpty} alt="" className="board-empty-icon" />
               <strong>La Lista está libre</strong>
               <p>Sé el primero en pedir canción y abrir el escenario</p>
             </div>

@@ -247,9 +247,9 @@ export function TableJoinScreen({ navigation }: Props) {
         <View style={[styles.corner, styles.cornerBR]} />
       </View>
 
-      <View style={styles.mcRow}>
-        <MascotBlock label="EL PIRATA" accent={colors.gold} size={46} source={karabol.crew.elpirata[1]} />
-        <TypedBubble accent={colors.cyan} text="Apunta al QR de la pantalla… ¡ya casi!" style={{ flex: 1, maxWidth: undefined }} />
+      <View style={styles.hostWrap}>
+        <MascotBlock label="EL PIRATA" accent={colors.gold} size={150} source={karabol.crew.elpirata[1]} />
+        <TypedBubble accent={colors.cyan} text="Apunta al QR de la pantalla… ¡ya casi!" />
       </View>
 
       {error && <Text style={styles.error}>{error}</Text>}
@@ -331,14 +331,10 @@ const styles = StyleSheet.create({
   cornerTR: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
   cornerBL: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 },
   cornerBR: { bottom: 0, right: 0, borderBottomWidth: 4, borderRightWidth: 4 },
-  mcRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
+  hostWrap: {
     alignItems: 'center',
-    backgroundColor: colors.surface2,
-    borderWidth: 1,
-    borderColor: 'rgba(46,230,255,0.35)',
-    padding: spacing.md,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
   pinLink: { color: colors.inkFaint, fontSize: 13, textAlign: 'center', textDecorationLine: 'underline' },
   divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
