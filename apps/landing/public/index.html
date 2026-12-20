@@ -79,6 +79,7 @@
     background:linear-gradient(180deg, rgba(13,13,15,0.55), rgba(13,13,15,0.82) 62%, var(--bg)), url('/assets/hero-bar.webp?v=3') center/cover no-repeat; }
   .hero-copy{ position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px; padding:56px 6vw 40px; width:100%; }
   .hero-copy .wordmark{ height:min(36vh, 330px); width:auto; max-width:88%; filter:drop-shadow(0 0 42px rgba(255,166,26,0.45)); }
+  .hero-copy .hero-sub{ height:min(13vh, 110px); width:auto; max-width:80%; filter:drop-shadow(0 0 26px rgba(255,214,10,0.35)); }
   .hero h1{ font-size:clamp(1.9rem,4vw,3.4rem); line-height:1.05; max-width:20ch; }
   .hero h1 .accent{ color:var(--gold); text-shadow:0 0 30px rgba(255,214,10,0.45); }
   .hero .lede{ font-size:clamp(0.95rem,1.3vw,1.1rem); color:var(--ink-soft); max-width:54ch; line-height:1.55; text-shadow:0 2px 12px rgba(0,0,0,0.8); }
@@ -266,6 +267,7 @@
 <section class="hero">
   <div class="hero-copy">
     <img class="wordmark" src="/assets/wordmark.webp?v=3" alt="Moe Taberna Open Mic" />
+    <img class="hero-sub" src="/assets/openmic-night.webp?v=1" alt="Open Mic Night" />
     <h1>Rock en vivo, <span class="accent">miér y jue.</span></h1>
     <p class="lede">Moe Taberna se convierte en escenario todos los miércoles y jueves. Escaneas el QR de tu mesa, entras con solo tu nombre y subes al mic — el bar vota tu canción en vivo. Nada de reguetón.</p>
     <div class="ctas">
