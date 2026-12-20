@@ -1,0 +1,85 @@
+# Docker Compose stack for the Moe Taberna Open Mic instance (moe.clubemkt.digital).
+# Isolated project "moe" on the shared VPS (62.171.137.90): its own Postgres/Redis,
+# nothing shared with the retired karaoke stack or the legacy `infra` compose project.
+#
+# Only the four web-facing services publish host ports, and only on loopback —
+# the host nginx (sites-available/moe-clubemkt) is the single public entrypoint:
+#   9800 -> api          (proxy /api/*, prefix stripped)
+#   9810 -> app          (Expo web export, served under /app/)
+#   9820 -> landing      (static marketing page at /)
+#   9830 -> venue-panel  (React SPA, served under /panel/ /admin/ /board/)
+#
+# Deploy from infra/ (see deploy-moe.sh); infra/.env must exist with the
+# secrets described in env-moe.example (never committed).
+
+name: moe
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: moe
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: moe
+    volumes:
+      - moe_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U moe -d moe"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - moe_redis_data:/data
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://moe:${POSTGRES_PASSWORD}@postgres:5432/moe
+      REDIS_URL: redis://redis:6379
+      PUBLIC_APP_URL: https://moe.clubemkt.digital
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:9800:4000'
+
+  app:
+    build:
+      context: ..
+      dockerfile: apps/mobile/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - '127.0.0.1:9810:80'
+
+  landing:
+    build:
+      context: ../apps/landing
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:9820:80'
+
+  venue-panel:
+    build:
+      context: ..
+      dockerfile: apps/venue-panel/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - '127.0.0.1:9830:80'
+
+volumes:
+  moe_postgres_data:
+  moe_redis_data:

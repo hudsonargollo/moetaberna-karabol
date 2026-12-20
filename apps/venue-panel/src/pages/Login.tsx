@@ -42,7 +42,7 @@ export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
       <LoginScene />
       <form onSubmit={submit} className="login-card">
         <span className="brand login-brand">
-          Kara<span className="dot">bol</span>
+          Moe<span className="dot">Taberna</span>
         </span>
         <h1>Venue login</h1>
         <p className="login-sub">Access your queue, redemptions, and venue tools.</p>

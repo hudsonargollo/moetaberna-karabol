@@ -11,7 +11,7 @@ type Props = {
   style?: object;
 };
 
-// KARABOL mascot art (falls back to a lettered placeholder box if no
+// Moe's Motte mascot art (falls back to a lettered placeholder box if no
 // `source` is given). Idle-bobs continuously; tapping fires a quick pop +
 // the caller's onTap (used to cycle "poses").
 export function MascotBlock({ label, accent, size = 96, source, onTap, style }: Props) {

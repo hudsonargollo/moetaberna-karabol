@@ -17,7 +17,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'TableJoin'>;
 
 const CORNER = 34;
 
-// A printed table QR encodes https://karabol.app/join?slug=<venueSlug>&qr=<qrToken>
+// A printed table QR encodes https://moe.clubemkt.digital/join?slug=<venueSlug>&qr=<qrToken>
 // (see POST /venues/:id/tables on the API) — parsed by hand rather than via
 // URL/URLSearchParams, which aren't reliably available on Hermes without an
 // extra polyfill dependency this doesn't otherwise need.

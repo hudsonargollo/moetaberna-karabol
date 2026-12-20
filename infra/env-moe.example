@@ -1,0 +1,24 @@
+# Shape of infra/.env for the Moe Taberna instance (docker-compose.moe.yml).
+# Copy to infra/.env on the VPS and fill in real values — NEVER commit .env.
+# Generate each secret with: openssl rand -hex 32
+
+# Postgres superuser password for the isolated moe database.
+POSTGRES_PASSWORD=
+
+# JWT signing secret for patron/staff tokens.
+JWT_SECRET=
+
+# Encryption key for POS API keys at rest (apps/api/src/utils/crypto.ts).
+APP_ENCRYPTION_KEY=
+
+# Public base URL baked into patron-facing links (QR join, board).
+PUBLIC_APP_URL=https://moe.clubemkt.digital
+
+# Venue admin seeded by apps/api/seed/seed-moe.mjs (idempotent). The seed
+# prints a reminder to change this password after first login.
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+
+# Optional — Google sign-in stays hidden in the app/panel when unset.
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
