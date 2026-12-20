@@ -119,12 +119,12 @@ export async function initBarScene(container) {
 
   // ---- Moe neon (additive wordmark so the dark bg stays invisible) ----
   const neonMat = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
-  new THREE.TextureLoader().load('/assets/wordmark.webp?v=2', (tex) => {
+  new THREE.TextureLoader().load('/assets/wordmark.webp?v=3', (tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
     neonMat.map = tex;
     neonMat.needsUpdate = true;
   });
-  const neon = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 4.2), neonMat);
+  const neon = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.88), neonMat);
   neon.position.set(0, 3.6, -6.9);
   scene.add(neon);
 

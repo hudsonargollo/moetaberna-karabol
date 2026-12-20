@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
   crewBand: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '55%', width: '100%' },
   fade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: '48%', backgroundColor: colors.bg, opacity: 0.82 },
   content: { marginTop: 'auto', padding: spacing.xl, gap: spacing.md },
-  wordmark: { width: 220, height: 66, marginLeft: -8 },
+  wordmark: { width: 220, height: 120 },
   tagline: { color: colors.ink, fontSize: 15 },
   primaryBtn: { backgroundColor: colors.lime, padding: spacing.lg },
   primaryBtnText: { color: colors.limeInk, fontSize: 15, fontWeight: '700', textAlign: 'center' },

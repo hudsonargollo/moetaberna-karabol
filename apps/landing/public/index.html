@@ -55,7 +55,7 @@
   /* ---- header ---- */
   header{ position:sticky; top:0; z-index:20; background:color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
   .nav{ display:flex; align-items:center; justify-content:space-between; gap:24px; padding:14px 0; }
-  .nav .wordmark{ height:32px; }
+  .nav .wordmark{ height:40px; width:auto; }
   nav.links{ display:flex; gap:28px; }
   nav.links a{ color:var(--ink-soft); text-decoration:none; font-size:0.9rem; font-weight:600; }
   nav.links a:hover, nav.links a:focus-visible{ color:var(--ink); }
@@ -76,9 +76,9 @@
 
   /* ---- hero ---- */
   .hero{ position:relative; display:flex; flex-direction:column; align-items:center; overflow:hidden;
-    background:linear-gradient(180deg, rgba(13,13,15,0.55), rgba(13,13,15,0.82) 62%, var(--bg)), url('/assets/hero-bar.webp') center/cover no-repeat; }
+    background:linear-gradient(180deg, rgba(13,13,15,0.55), rgba(13,13,15,0.82) 62%, var(--bg)), url('/assets/hero-bar.webp?v=3') center/cover no-repeat; }
   .hero-copy{ position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px; padding:56px 6vw 40px; width:100%; }
-  .hero-copy .wordmark{ width:min(80%, 560px); filter:drop-shadow(0 0 40px rgba(255,46,126,0.35)); }
+  .hero-copy .wordmark{ height:min(36vh, 330px); width:auto; max-width:88%; filter:drop-shadow(0 0 42px rgba(255,166,26,0.45)); }
   .hero h1{ font-size:clamp(1.9rem,4vw,3.4rem); line-height:1.05; max-width:20ch; }
   .hero h1 .accent{ color:var(--gold); text-shadow:0 0 30px rgba(255,214,10,0.45); }
   .hero .lede{ font-size:clamp(0.95rem,1.3vw,1.1rem); color:var(--ink-soft); max-width:54ch; line-height:1.55; text-shadow:0 2px 12px rgba(0,0,0,0.8); }
@@ -215,7 +215,7 @@
 
   footer{ padding:0 0 32px; border-top:1px solid var(--line); }
   .foot-top{ display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; padding:32px 0; }
-  .foot-top .wordmark{ height:36px; }
+  .foot-top .wordmark{ height:44px; width:auto; }
   .foot-links{ display:flex; gap:20px; flex-wrap:wrap; font-size:0.8rem; }
   .foot-links a{ color:var(--ink-faint); text-decoration:none; }
   .foot-links a:hover{ color:var(--ink); }
@@ -233,7 +233,7 @@
 
 <header>
   <div class="nav wrap">
-    <img class="wordmark" src="/assets/logo.webp" alt="MOE TABERNA" />
+    <img class="wordmark" src="/assets/logo.webp?v=3" alt="MOE TABERNA" />
     <div class="navlist">
       <nav class="links">
         <a href="/app">App Cantante</a>
@@ -249,7 +249,7 @@
 
 <section class="hero">
   <div class="hero-copy">
-    <img class="wordmark" src="/assets/wordmark.webp?v=2" alt="Moe Taberna Open Mic" />
+    <img class="wordmark" src="/assets/wordmark.webp?v=3" alt="Moe Taberna Open Mic" />
     <h1>Rock en vivo, <span class="accent">miér y jue.</span></h1>
     <p class="lede">Moe Taberna se convierte en escenario todos los miércoles y jueves. Escaneas el QR de tu mesa, entras con solo tu nombre y subes al mic — el bar vota tu canción en vivo. Nada de reguetón.</p>
     <div class="ctas">
@@ -334,7 +334,7 @@
       <div class="tv">
         <div class="tv-stage">
           <img src="/assets/stage.webp" alt="Pantalla del bar" loading="lazy" />
-          <img class="wordmark" src="/assets/wordmark.webp" alt="" />
+          <img class="wordmark" src="/assets/wordmark.webp?v=3" alt="" />
           <div class="now">
             <div class="label">AHORA EN EL ESCENARIO</div>
             <div class="name">Diego · "Bohemian Rhapsody"</div>
@@ -400,7 +400,7 @@
     </div>
   </div>
 </section>
-<script type="module" src="/bar3d.js"></script>
+<script type="module" src="/bar3d.js?v=3"></script>
 
 <section class="section-tight" style="background:var(--surface);">
   <div class="wrap strip" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:32px;">
@@ -434,7 +434,7 @@
 
 <footer>
   <div class="wrap foot-top">
-    <img class="wordmark" src="/assets/logo.webp" alt="MOE TABERNA" />
+    <img class="wordmark" src="/assets/logo.webp?v=3" alt="MOE TABERNA" />
     <div class="foot-links">
       <a href="https://www.instagram.com/moetaberna.sc/" target="_blank" rel="noreferrer">Instagram</a>
       <a href="#">Términos</a><a href="#">Privacidad</a>
