@@ -16,6 +16,7 @@ COPY --from=build /workspace/node_modules ./node_modules
 COPY --from=build /workspace/packages/shared ./packages/shared
 COPY --from=build /workspace/apps/api/dist ./apps/api/dist
 COPY --from=build /workspace/apps/api/prisma ./apps/api/prisma
+COPY --from=build /workspace/apps/api/seed ./apps/api/seed
 COPY --from=build /workspace/apps/api/package.json ./apps/api/package.json
 
 WORKDIR /workspace/apps/api

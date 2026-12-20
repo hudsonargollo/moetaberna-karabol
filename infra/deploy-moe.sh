@@ -6,6 +6,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 cd infra
 
+if [ ! -f .env ]; then
+  echo "[moe] ERROR: infra/.env not found — copy env-moe.example to .env and fill it in" >&2
+  exit 1
+fi
+
 # --no-cache: this host's BuildKit has repeatedly reported COPY/RUN layers as
 # cache hits after real source changes (same lesson infra/deploy.sh learned
 # for karaoke). Rebuilding from scratch costs a few minutes but guarantees the
