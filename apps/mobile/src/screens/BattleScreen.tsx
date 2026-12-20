@@ -84,14 +84,14 @@ export function BattleScreen({ route, navigation }: Props) {
 
       <View style={styles.mcRow}>
         <MascotBlock
-          label="JUCUMARI"
-          accent={colors.cyan}
+          label="ELIANA"
+          accent={colors.magenta}
           size={56}
-          source={karabol.furiaHero}
+          source={karabol.elianaHero}
           onTap={() => setLineIdx((n) => (n + 1) % MC_LINES.length)}
         />
         <TypedBubble
-          accent={colors.cyan}
+          accent={colors.magenta}
           text={MC_LINES[lineIdx]}
           style={{ flex: 1, maxWidth: undefined }}
         />

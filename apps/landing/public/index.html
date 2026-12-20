@@ -75,7 +75,8 @@
   .eyebrow{ font-size:0.78rem; letter-spacing:0.14em; text-transform:uppercase; font-weight:600; padding:6px 14px; border:1px solid var(--line-strong); display:inline-block; }
 
   /* ---- hero ---- */
-  .hero{ position:relative; background:#000; display:flex; flex-direction:column; align-items:center; overflow:hidden; }
+  .hero{ position:relative; display:flex; flex-direction:column; align-items:center; overflow:hidden;
+    background:linear-gradient(180deg, rgba(13,13,15,0.55), rgba(13,13,15,0.82) 62%, var(--bg)), url('/assets/hero-bar.webp') center/cover no-repeat; }
   .hero-copy{ position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px; padding:56px 6vw 40px; width:100%; }
   .hero-copy .wordmark{ width:min(80%, 560px); filter:drop-shadow(0 0 40px rgba(255,46,126,0.35)); }
   .hero h1{ font-size:clamp(1.9rem,4vw,3.4rem); line-height:1.05; max-width:20ch; }
@@ -89,7 +90,7 @@
   .crew-row .m img{ width:var(--w, clamp(56px, 11vw, 178px)); height:auto; filter:drop-shadow(0 16px 26px rgba(0,0,0,0.55)); }
   @keyframes heroBob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-9px); } }
   .crew-row .m:nth-child(2) img{ animation:heroBob 4.2s ease-in-out infinite; }
-  .hero-pills{ position:relative; z-index:2; margin-top:-52px; padding:0 6vw 26px; display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
+  .hero-pills{ position:relative; z-index:2; margin-top:6px; padding:0 6vw 30px; display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
   .hero-pill{ display:flex; gap:10px; align-items:center; background:rgba(13,13,15,0.85); backdrop-filter:blur(8px); border:1px solid var(--line-strong); padding:10px 16px; font-size:0.82rem; color:var(--ink-soft); }
   .hero-pill .dot{ width:8px; height:8px; flex-shrink:0; }
   .hero-pill b{ color:var(--ink); }
@@ -176,6 +177,34 @@
   .crew-card .name{ font-family:'Sora',sans-serif; font-weight:700; font-size:0.85rem; color:var(--accent, var(--gold)); }
   .crew-card .role{ font-size:0.72rem; color:var(--ink-faint); margin-top:2px; }
 
+  /* ---- interactive 3D bar ---- */
+  .bar3d-wrap{ position:relative; }
+  #bar3d{ position:relative; width:100%; height:min(62vh, 560px); min-height:380px; background:#000; border:1px solid var(--line-strong); overflow:hidden; box-shadow:var(--shadow); }
+  #bar3d canvas{ display:block; width:100%; height:100%; }
+  .bar3d-hint{ position:absolute; left:14px; bottom:12px; z-index:2; display:flex; gap:10px; flex-wrap:wrap; pointer-events:none; }
+  .bar3d-hint span{ background:rgba(13,13,15,0.8); backdrop-filter:blur(6px); border:1px solid var(--line-strong); color:var(--ink-soft); font-size:0.75rem; padding:6px 12px; }
+  .bar3d-hint b{ color:var(--gold); }
+  .bar3d-fallback{ display:flex; align-items:center; justify-content:center; height:100%; color:var(--ink-faint); }
+
+  .rsv-overlay{ position:fixed; inset:0; z-index:60; background:rgba(6,6,8,0.78); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:20px; }
+  .rsv-card{ position:relative; width:min(420px, 100%); background:var(--surface); border:1px solid var(--line-strong); padding:28px; display:flex; flex-direction:column; gap:14px; box-shadow:var(--shadow); }
+  .rsv-close{ position:absolute; top:10px; right:10px; background:none; border:none; color:var(--ink-faint); font-size:1rem; cursor:pointer; }
+  .rsv-close:hover{ color:var(--ink); }
+  .rsv-kicker{ font-size:0.7rem; letter-spacing:0.14em; color:var(--magenta); font-weight:600; }
+  .rsv-title{ font-size:1.5rem; color:var(--gold); }
+  .rsv-sub{ color:var(--ink-faint); font-size:0.85rem; }
+  .rsv-form{ display:flex; flex-direction:column; gap:12px; }
+  .rsv-form label{ display:flex; flex-direction:column; gap:6px; font-size:0.78rem; color:var(--ink-soft); font-weight:600; }
+  .rsv-form input, .rsv-form select{ background:var(--surface-2); border:1px solid var(--line-strong); color:var(--ink); padding:11px 12px; font-size:0.92rem; font-family:inherit; }
+  .rsv-form input:focus, .rsv-form select:focus{ outline:2px solid var(--gold); outline-offset:1px; }
+  .rsv-row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .rsv-submit{ margin-top:4px; background:var(--gold); color:var(--gold-ink); border:none; font-family:'Sora',sans-serif; font-weight:700; font-size:0.95rem; padding:13px; cursor:pointer; }
+  .rsv-submit:hover{ background:#e6c200; }
+  .rsv-submit:disabled{ opacity:0.6; cursor:default; }
+  .rsv-msg{ font-size:0.85rem; min-height:1.2em; }
+  .rsv-msg.ok{ color:var(--green, #2bd66b); }
+  .rsv-msg.err{ color:var(--magenta); }
+
   /* ---- download ---- */
   .download{ position:relative; text-align:center; display:flex; flex-direction:column; align-items:center; gap:20px; overflow:hidden; }
   .download-glow{ position:absolute; inset:0; background:radial-gradient(ellipse at 50% 100%, rgba(255,214,10,0.16), transparent 60%); pointer-events:none; }
@@ -228,14 +257,6 @@
       <a class="btn btn-ghost" href="/board">Ver TV Board →</a>
     </div>
   </div>
-  <div class="hero-scene">
-    <div class="stage-glow"></div>
-    <div class="crew-row" aria-label="Moe's Motte, la crew de Moe Taberna">
-      <span class="m" style="--w:clamp(88px, 14.5vw, 232px); --y:-16px;"><img src="/assets/riffa-hero.webp" alt="Riffa, el guitarra" loading="eager" /></span>
-      <span class="m" style="--w:clamp(96px, 15.5vw, 248px); --y:0px;"><img src="/assets/furia-hero.webp" alt="Furia, la voz" loading="eager" /></span>
-      <span class="m" style="--w:clamp(88px, 14.5vw, 232px); --y:-10px;"><img src="/assets/turbo-hero.webp" alt="Turbo, el batería" loading="eager" /></span>
-    </div>
-  </div>
   <div class="hero-pills">
     <div class="hero-pill"><span class="dot" style="background:var(--gold); box-shadow:0 0 10px var(--gold);"></span><b>Miér &amp; Jue</b>&nbsp;· open mic en vivo</div>
     <div class="hero-pill"><span class="dot" style="background:var(--magenta); box-shadow:0 0 10px var(--magenta);"></span><b>El público vota</b>&nbsp;· cada canción, en vivo</div>
@@ -284,7 +305,7 @@
         <div class="statusbar"><span>9:41</span><span>▲ ▮ ■</span></div>
         <div class="title">La Lista <span style="color:var(--gold);">· 6</span></div>
         <div class="now">
-          <img src="/assets/turbo-hero.webp" alt="" loading="lazy" />
+          <img src="/assets/elpirata-hero.webp" alt="" loading="lazy" />
           <div style="flex:1;"><div class="label">AHORA CANTA</div><div class="name">Diego</div></div>
           <div class="vote-chip">★ VOTAR</div>
         </div>
@@ -298,7 +319,7 @@
       <div class="phone phone-turn">
         <div class="statusbar" style="align-self:stretch;"><span>9:41</span><span>▲ ▮ ■</span></div>
         <div class="cue">¡TE TOCA!</div>
-        <img src="/assets/furia-hero.webp" alt="" loading="lazy" />
+        <img src="/assets/eliana-hero.webp" alt="" loading="lazy" />
         <div class="song">"School's Out"</div>
         <div class="artist">Alice Cooper · 3:25</div>
         <div class="cta">SUBIR AL MIC 🎤</div>
@@ -349,19 +370,37 @@
   <div class="wrap">
     <div class="crew-head">
       <div>
-        <div class="kicker">MOE'S MOTTE</div>
-        <h2 style="max-width:22ch;">Tres rockeros cruceños que animan la noche</h2>
+        <div class="kicker">LOS DUEÑOS · MOE'S MOTTE</div>
+        <h2 style="max-width:22ch;">Eliana y El Pirata animan la noche</h2>
       </div>
-      <p style="color:var(--ink-faint); font-size:0.9rem; max-width:40ch;">Riffa, Furia y Turbo son de Santa Cruz y viven el rock como tú. Te anuncian en la pantalla, te reciben cuando te toca y celebran tu corona. Elige al tuyo al entrar.</p>
+      <p style="color:var(--ink-faint); font-size:0.9rem; max-width:40ch;">Los dueños de Moe Taberna, rockeros cruceños de verdad. Eliana y El Pirata te reciben en la barra, anuncian tu turno en la pantalla y celebran tu corona. Elige a tu rockero al entrar.</p>
     </div>
-    <img class="crew-lineup" src="/assets/crew-lineup.webp" alt="Moe's Motte, la crew completa" loading="lazy" />
-    <div class="crew-grid">
-      <div class="crew-card" style="--accent:var(--gold);"><div class="ph"><img src="/assets/riffa-hero.webp" alt="Riffa" loading="lazy" /></div><div class="meta"><div class="name">RIFFA</div><div class="role">El guitarra</div></div></div>
-      <div class="crew-card" style="--accent:var(--magenta);"><div class="ph"><img src="/assets/furia-hero.webp" alt="Furia" loading="lazy" /></div><div class="meta"><div class="name">FURIA</div><div class="role">La voz</div></div></div>
-      <div class="crew-card" style="--accent:var(--cyan);"><div class="ph"><img src="/assets/turbo-hero.webp" alt="Turbo" loading="lazy" /></div><div class="meta"><div class="name">TURBO</div><div class="role">El batería</div></div></div>
+    <img class="crew-lineup" src="/assets/crew-lineup.webp" alt="Eliana y El Pirata, los dueños de Moe Taberna" loading="lazy" />
+    <div class="crew-grid" style="grid-template-columns:repeat(auto-fit, minmax(220px,1fr));">
+      <div class="crew-card" style="--accent:var(--magenta);"><div class="ph"><img src="/assets/eliana-hero.webp" alt="Eliana" loading="lazy" /></div><div class="meta"><div class="name">ELIANA</div><div class="role">La anfitriona · la voz de la casa</div></div></div>
+      <div class="crew-card" style="--accent:var(--gold);"><div class="ph"><img src="/assets/elpirata-hero.webp" alt="El Pirata" loading="lazy" /></div><div class="meta"><div class="name">EL PIRATA</div><div class="role">El anfitrión · el rock de la casa</div></div></div>
     </div>
   </div>
 </section>
+
+<section id="reserva-3d">
+  <div class="wrap">
+    <div class="section-head" style="margin-bottom:26px;">
+      <div class="kicker">RESERVA TU MESA · 3D</div>
+      <h2>Recorre el bar y aparta tu mesa</h2>
+      <p>Arrastra para girar, acerca con la rueda o pellizca. Toca cualquier mesa para reservarla para la noche de open mic.</p>
+    </div>
+    <div class="bar3d-wrap">
+      <div id="bar3d" aria-label="Bar Moe Taberna en 3D interactivo"></div>
+      <div class="bar3d-hint">
+        <span><b>Arrastra</b> girar</span>
+        <span><b>Rueda / pellizca</b> zoom</span>
+        <span><b>Toca una mesa</b> reservar</span>
+      </div>
+    </div>
+  </div>
+</section>
+<script type="module" src="/bar3d.js"></script>
 
 <section class="section-tight" style="background:var(--surface);">
   <div class="wrap strip" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:32px;">

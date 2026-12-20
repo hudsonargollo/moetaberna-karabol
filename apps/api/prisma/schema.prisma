@@ -37,6 +37,15 @@ enum PerformanceMode {
   BATTLE
 }
 
+// Table reservations raised from the interactive 3D bar scene / landing.
+// A patron taps a table in the scene and books a slot; staff confirm in the panel.
+enum ReservationStatus {
+  REQUESTED
+  CONFIRMED
+  SEATED
+  CANCELLED
+}
+
 model User {
   id           String   @id @default(cuid())
   phone        String?  @unique
@@ -53,6 +62,7 @@ model User {
   rewardRedemptions RewardRedemption[]
   attendances       Attendance[]
   votesCast         PerformanceVote[]
+  reservations      Reservation[]
 
   @@index([venueId])
 }
@@ -75,6 +85,7 @@ model Venue {
   tables Table[]
   users  User[]
   songs  QueueEntry[]
+  reservations Reservation[]
 
   @@index([slug])
 }
@@ -90,6 +101,7 @@ model Table {
 
   queueEntries QueueEntry[]
   attendances  Attendance[]
+  reservations Reservation[]
 
   @@unique([venueId, label])
   @@index([venueId])
@@ -185,4 +197,28 @@ model Attendance {
 
   @@index([userId])
   @@index([tableId])
+}
+
+// A table booking raised from the interactive 3D scene. `userId` is optional so
+// walk-ins / landing visitors can reserve with just a name + phone; authed
+// patrons get linked automatically.
+model Reservation {
+  id        String            @id @default(cuid())
+  venueId   String
+  venue     Venue             @relation(fields: [venueId], references: [id])
+  tableId   String
+  table     Table             @relation(fields: [tableId], references: [id])
+  userId    String?
+  user      User?             @relation(fields: [userId], references: [id])
+  name      String
+  phone     String?
+  partySize Int               @default(2)
+  slot      String // ISO datetime string for the booked night/slot
+  status    ReservationStatus @default(REQUESTED)
+  note      String?
+  createdAt DateTime          @default(now())
+
+  @@index([venueId, tableId])
+  @@index([venueId, slot])
+  @@index([userId])
 }

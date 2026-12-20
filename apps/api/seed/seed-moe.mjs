@@ -18,6 +18,27 @@ const venue = await prisma.venue.upsert({
 });
 console.log(`[seed] venue ready: ${venue.name} (slug=${venue.slug}, id=${venue.id})`);
 
+// Seed the room's tables so the interactive 3D scene and QR flow have real
+// targets. Idempotent: upserts on the (venueId, label) unique pair.
+const TABLE_LABELS = [
+  'Mesa 1', 'Mesa 2', 'Mesa 3', 'Mesa 4', 'Mesa 5', 'Mesa 6',
+  'Mesa 7', 'Mesa 8', 'Barra 1', 'Barra 2',
+];
+for (const [i, label] of TABLE_LABELS.entries()) {
+  await prisma.table.upsert({
+    where: { venueId_label: { venueId: venue.id, label } },
+    update: {},
+    create: {
+      venueId: venue.id,
+      label,
+      pin: String(100000 + i * 7),
+      qrToken: `moe-${venue.slug}-${label.toLowerCase().replace(/\s+/g, '-')}`,
+    },
+  });
+}
+const tableCount = await prisma.table.count({ where: { venueId: venue.id } });
+console.log(`[seed] tables ready: ${tableCount}`);
+
 const email = process.env.ADMIN_EMAIL?.trim();
 const password = process.env.ADMIN_PASSWORD;
 if (email && password) {

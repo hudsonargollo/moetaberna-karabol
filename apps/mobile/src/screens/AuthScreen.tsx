@@ -143,9 +143,9 @@ export function AuthScreen({ navigation }: Props) {
       </Pressable>
 
       <View style={styles.mcRow}>
-        <MascotBlock label="RIFFA" accent={colors.gold} size={54} source={karabol.riffaHero} />
+        <MascotBlock label="ELIANA" accent={colors.magenta} size={54} source={karabol.elianaHero} />
         <Text style={styles.mcText}>
-          <Text style={styles.mcName}>RIFFA: </Text>
+          <Text style={styles.mcName}>ELIANA: </Text>
           Nada de reguetón. Solo rock, y tu voz en la lista. <Text style={styles.mcLink}>Términos</Text> ·{' '}
           <Text style={styles.mcLink}>Privacidad</Text>
         </Text>

@@ -45,10 +45,10 @@ export function YourTurnScreen({ route, navigation }: Props) {
 
       <View style={styles.mascotWrap}>
         <MascotBlock
-          label="SUPAY"
-          accent={colors.cyan}
+          label="ELIANA"
+          accent={colors.magenta}
           size={220}
-          source={karabol.furiaHero}
+          source={karabol.elianaHero}
           onTap={() => setLineIdx((n) => (n + 1) % HYPE_LINES.length)}
         />
         <View style={styles.otraTag}>

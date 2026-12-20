@@ -14,8 +14,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Winner'>;
 // names won — swap this for real per-round contestant data once battles
 // have a backend.
 const WINNER_ART: Record<string, { hero: number; badge: number; title: string }> = {
-  MARISOL: { hero: karabol.furiaHero, badge: karabol.logo, title: '¡CAMPEONA!' },
-  DIEGO: { hero: karabol.riffaHero, badge: karabol.logo, title: '¡CAMPEÓN!' },
+  MARISOL: { hero: karabol.elianaHero, badge: karabol.logo, title: '¡CAMPEONA!' },
+  DIEGO: { hero: karabol.elpirataHero, badge: karabol.logo, title: '¡CAMPEÓN!' },
 };
 
 // 06 Winner — reached from Battle once voting closes.

@@ -11,13 +11,12 @@ export type CrewMember = {
   line: string;
 };
 
-// Moe's Motte: three real Santa Cruz (Bolivia) rock 'n' roll characters. The
-// bust framing of each render doubles as the avatar crop, so no separate
-// `head` assets are needed.
+// Moe's Motte: the bar's real owners — Eliana and El Pirata, Santa Cruz
+// rock 'n' roll. The bust framing of each render doubles as the avatar crop,
+// so no separate `head` assets are needed.
 export const CREW: CrewMember[] = [
-  { id: 'riffa', name: 'RIFFA', img: karabol.riffaHero, accent: colors.gold, line: '¡Enciende el amplificador!' },
-  { id: 'furia', name: 'FURIA', img: karabol.furiaHero, accent: colors.magenta, line: 'Tu voz manda esta noche.' },
-  { id: 'turbo', name: 'TURBO', img: karabol.turboHero, accent: colors.cyan, line: 'El ritmo lo pongo yo.' },
+  { id: 'eliana', name: 'ELIANA', img: karabol.elianaHero, accent: colors.magenta, line: 'Tu voz manda esta noche.' },
+  { id: 'elpirata', name: 'EL PIRATA', img: karabol.elpirataHero, accent: colors.gold, line: '¡Enciende el amplificador!' },
 ];
 
 export function crewById(id: string | null): CrewMember {

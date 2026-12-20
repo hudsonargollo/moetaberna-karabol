@@ -36,6 +36,19 @@ export function requireAuth(req: Request, res: Response, next: NextFunction) {
   }
 }
 
+/** Populates req.auth when a valid bearer token is present; otherwise continues anonymously. */
+export function optionalAuth(req: Request, _res: Response, next: NextFunction) {
+  const header = req.headers.authorization;
+  if (header?.startsWith('Bearer ')) {
+    try {
+      req.auth = jwt.verify(header.slice('Bearer '.length), env.jwtSecret) as AuthPayload;
+    } catch {
+      // ignore invalid token on optional routes
+    }
+  }
+  return next();
+}
+
 /** RBAC gate — routes the request based on the roles allowed for that endpoint. */
 export function requireRole(...roles: Role[]) {
   return (req: Request, res: Response, next: NextFunction) => {

@@ -32,7 +32,7 @@ export function HomeScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [name, setName] = useState('');
   const [singerName, setSingerName] = useState('');
-  const [crewImg, setCrewImg] = useState<number>(karabol.riffaHero);
+  const [crewImg, setCrewImg] = useState<number>(karabol.elianaHero);
   const [myEntry, setMyEntry] = useState<{ position: number; entry: QueueEntry } | null>(null);
   const [myRank, setMyRank] = useState<{ points: number; place: number } | null>(null);
 
@@ -166,7 +166,7 @@ export function HomeScreen({ route, navigation }: Props) {
 
           {myEntry && (
             <Pressable style={styles.turnCard} onPress={() => navigation.navigate('Queue', { venueId, tableId })}>
-              <MascotBlock label="TURBO" accent={colors.cyan} size={52} source={karabol.turboHero} />
+              <MascotBlock label="EL PIRATA" accent={colors.gold} size={52} source={karabol.elpirataHero} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.turnLabel}>TU TURNO</Text>
                 <Text style={styles.turnTitle}>#{myEntry.position} en la lista</Text>

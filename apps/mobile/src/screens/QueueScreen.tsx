@@ -15,9 +15,9 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Queue'>;
 
-// La Paraba comments on the queue — tapping her cycles the line, matching
+// El Pirata comments on the queue — tapping him cycles the line, matching
 // the mockup's mascot commentary (no backend for this, just flavor text).
-const TURBO_LINES = [
+const ELPIRATA_LINES = [
   '¡Qué notón! Next up en la lista 🎤',
   'Nadie se salva de cantar esta noche.',
   '¡Ese aplauso se sintió hasta la barra!',
@@ -78,11 +78,11 @@ export function QueueScreen({ route, navigation }: Props) {
       {nowPlaying && (
         <View style={styles.nowCard}>
           <MascotBlock
-            label="TURBO"
-            accent={colors.cyan}
+            label="EL PIRATA"
+            accent={colors.gold}
             size={72}
-            source={karabol.turboHero}
-            onTap={() => setLineIdx((n) => (n + 1) % TURBO_LINES.length)}
+            source={karabol.elpirataHero}
+            onTap={() => setLineIdx((n) => (n + 1) % ELPIRATA_LINES.length)}
           />
           <View style={{ flex: 1 }}>
             <Text style={styles.nowLabel}>AHORA CANTA</Text>
@@ -100,8 +100,8 @@ export function QueueScreen({ route, navigation }: Props) {
             )}
           </View>
           <TypedBubble
-            accent={colors.cyan}
-            text={TURBO_LINES[lineIdx]}
+            accent={colors.gold}
+            text={ELPIRATA_LINES[lineIdx]}
             style={{ position: 'absolute', top: -14, right: 8 }}
           />
         </View>

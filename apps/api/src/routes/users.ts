@@ -33,9 +33,8 @@ usersRouter.get('/me/mascots', requireAuth, async (req, res) => {
   const goldCount = scores.filter((s) => s.tier === 'GOLD').length;
 
   const mascots = [
-    { id: 'riffa', name: 'RIFFA', role: 'El guitarra', unlocked: true, condition: 'Desbloqueado por defecto' },
-    { id: 'furia', name: 'FURIA', role: 'La voz', unlocked: songsCompleted >= 1, condition: 'Completa tu 1ª canción' },
-    { id: 'turbo', name: 'TURBO', role: 'El batería', unlocked: goldCount > 0, condition: 'Obtén una actuación GOLD' },
+    { id: 'eliana', name: 'ELIANA', role: 'La anfitriona · la voz de la casa', unlocked: true, condition: 'Desbloqueado por defecto' },
+    { id: 'elpirata', name: 'EL PIRATA', role: 'El anfitrión · el rock de la casa', unlocked: songsCompleted >= 1 || goldCount > 0, condition: 'Completa tu 1ª canción' },
   ];
 
   return res.json({ songsCompleted, scoresCount: scores.length, goldCount, mascots });

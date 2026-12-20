@@ -14,9 +14,8 @@ import { colors, spacing, type } from '../theme';
 type Props = NativeStackScreenProps<RootStackParamList, 'Profile'>;
 
 const CREW = [
-  { label: 'Riffa', accent: colors.gold, img: karabol.riffaHero },
-  { label: 'Furia', accent: colors.magenta, img: karabol.furiaHero },
-  { label: 'Turbo', accent: colors.cyan, img: karabol.turboHero },
+  { label: 'Eliana', accent: colors.magenta, img: karabol.elianaHero },
+  { label: 'El Pirata', accent: colors.gold, img: karabol.elpirataHero },
 ];
 
 // 08 Perfil — real display name from auth. CANCIONES/PROMEDIO come from
@@ -70,7 +69,7 @@ export function ProfileScreen({ route, navigation }: Props) {
             <Text style={styles.bio}>{bio}</Text>
           )}
         </View>
-        <MascotBlock label={name.slice(0, 2) || '?'} accent={colors.gold} size={56} source={karabol.riffaHero} />
+        <MascotBlock label={name.slice(0, 2) || '?'} accent={colors.gold} size={56} source={karabol.elianaHero} />
       </View>
 
       <View style={styles.statsGrid}>
