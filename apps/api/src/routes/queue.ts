@@ -324,7 +324,7 @@ queueRouter.get(
       });
     }
 
-    const joinUrl = `https://karabol.clubemkt.online/app?slug=${encodeURIComponent(venueId)}&qr=${primaryTable.qrToken}&pin=${primaryTable.pin}`;
+    const joinUrl = `${env.publicAppUrl}/app?slug=${encodeURIComponent(venueId)}&qr=${primaryTable.qrToken}&pin=${primaryTable.pin}`;
 
     let qrImageDataUrl: string | null = null;
     try {
@@ -416,7 +416,7 @@ queueRouter.get(
       });
     }
 
-    const joinUrl = `https://karabol.clubemkt.online/app?slug=${encodeURIComponent(venueId)}&qr=${primaryTable.qrToken}&pin=${primaryTable.pin}`;
+    const joinUrl = `${env.publicAppUrl}/app?slug=${encodeURIComponent(venueId)}&qr=${primaryTable.qrToken}&pin=${primaryTable.pin}`;
 
     let qrImageDataUrl: string | null = null;
     try {

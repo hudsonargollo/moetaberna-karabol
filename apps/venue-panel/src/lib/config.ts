@@ -19,7 +19,7 @@ function defaultApiBase(): string {
   if (typeof window !== 'undefined' && window.location.origin) {
     return `${window.location.origin}/api`;
   }
-  return 'https://karabol.clubemkt.online/api';
+  return 'https://moe.clubemkt.digital/api';
 }
 
 export const API_URL: string =

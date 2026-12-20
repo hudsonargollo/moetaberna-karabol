@@ -23,4 +23,8 @@ export const env = {
   // Web-type OAuth client from Google Cloud Console — see /auth/google.
   googleClientId: process.env.GOOGLE_CLIENT_ID,
   googleClientSecret: process.env.GOOGLE_CLIENT_SECRET,
+  // Public base URL used to build patron-facing links (QR join URL, TV-board
+  // join URL, /board redirect). Override per environment; defaults to the
+  // Moe Taberna Open Mic host.
+  publicAppUrl: process.env.PUBLIC_APP_URL ?? 'https://moe.clubemkt.digital',
 };

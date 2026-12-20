@@ -11,20 +11,13 @@ export type CrewMember = {
   line: string;
 };
 
-// Matches the mockup's 10-mascot crew grid. Capi/Sombrero/Perechola/Taitetú
-// come from a different (photoreal) art pass than the other six, so they
-// look visually distinct in this grid — see the "NEW CREW" art review.
+// Moe's Motte: three real Santa Cruz (Bolivia) rock 'n' roll characters. The
+// bust framing of each render doubles as the avatar crop, so no separate
+// `head` assets are needed.
 export const CREW: CrewMember[] = [
-  { id: 'karaboy', name: 'KARABOY', img: karabol.karaboyHero, head: karabol.karaboyFace, accent: colors.lime, line: '¡El show empieza contigo!' },
-  { id: 'sombrero', name: 'SOMBRERO', img: karabol.elsombreroHero, head: karabol.elsombreroHead, accent: colors.magenta, line: '¡Bienvenidos al show, mi gente!' },
-  { id: 'cambita', name: 'CAMBITA', img: karabol.cambitaHero, accent: colors.magenta, line: 'Tu voz, tu poder.' },
-  { id: 'alpacho', name: 'ALPACHO', img: karabol.alpachoHero, accent: colors.lime, line: 'Campeón desde el día uno.' },
-  { id: 'supay', name: 'SUPAY', img: karabol.diabladaHero, accent: colors.magenta, line: '¡Vamos a prender el bar!' },
-  { id: 'jucumari', name: 'JUCUMARI', img: karabol.bearHero, accent: colors.cyan, line: 'Tranqui. Puro flow.' },
-  { id: 'paraba', name: 'PARABA', img: karabol.parabaHero, accent: colors.cyan, line: '¡Yo te anuncio bien fuerte!' },
-  { id: 'taitetu', name: 'TAITETÚ', img: karabol.taitetuHero, head: karabol.taitetuHead, accent: colors.cyan, line: 'Tres, dos, uno… ¡dale!' },
-  { id: 'perechola', name: 'PERECHOLA', img: karabol.laperecholaHero, head: karabol.laperecholaHead, accent: colors.lime, line: 'Sin apuro, reina.' },
-  { id: 'capi', name: 'CAPI', img: karabol.capiHero, head: karabol.capiHead, accent: colors.purple, line: 'Karaoke es vida, bro.' },
+  { id: 'riffa', name: 'RIFFA', img: karabol.riffaHero, accent: colors.gold, line: '¡Enciende el amplificador!' },
+  { id: 'furia', name: 'FURIA', img: karabol.furiaHero, accent: colors.magenta, line: 'Tu voz manda esta noche.' },
+  { id: 'turbo', name: 'TURBO', img: karabol.turboHero, accent: colors.cyan, line: 'El ritmo lo pongo yo.' },
 ];
 
 export function crewById(id: string | null): CrewMember {

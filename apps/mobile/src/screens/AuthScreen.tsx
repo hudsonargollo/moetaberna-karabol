@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
@@ -27,14 +27,15 @@ const discovery = {
 
 const redirectUri = AuthSession.makeRedirectUri();
 
-// Google-only sign-in per product direction (no phone/password form, and
-// Apple Sign-In is on hold — it needs a paid Apple Developer account and
-// only verifies on a real iOS build, neither available here). Finds-or-
-// creates the patron server-side; CAPI's line below is the only copy this
-// screen needs since there's no separate signup step to explain.
+// Moe Taberna open-mic sign-in: the primary path is a name-only quick join
+// (bar-goers scan the table QR and type a name — no password, no email, no
+// Google). Google is kept only as an optional secondary for patrons who want
+// to carry their account across venues. The server mints a fresh name-only
+// PATRON and returns a token, so this screen never handles a secret.
 export function AuthScreen({ navigation }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState('');
 
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
@@ -78,72 +79,75 @@ export function AuthScreen({ navigation }: Props) {
       .finally(() => setSubmitting(false));
   }, [response, navigation]);
 
+  async function quickJoin() {
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setError('Escribe tu nombre para entrar');
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      const { token, user } = await api.quickJoin(trimmed);
+      await authStore.setToken(token);
+      await authStore.setUser(user);
+      navigation.replace('CrewPick');
+    } catch {
+      setError('No se pudo crear tu cuenta. Intenta de nuevo.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <Screen center>
-      <Image source={karabol.logo} style={styles.brand} resizeMode="contain" />
-      <Text style={styles.title}>Karaoke con{'\n'}sabor boliviano</Text>
-      <Text style={styles.sub}>Entra con Google — 5 segundos y estás en la lista.</Text>
-
-      {!GOOGLE_CLIENT_ID && (
-        <Text style={styles.warn}>
-          Falta configurar GOOGLE_CLIENT_ID en src/lib/config.ts para que este botón funcione.
-        </Text>
-      )}
+      <Image source={karabol.wordmark} style={styles.brand} resizeMode="contain" />
+      <Text style={styles.title}>Open Mic{'\n'}en vivo</Text>
+      <Text style={styles.sub}>Escanea el QR de tu mesa y entra con solo tu nombre. Sin contraseñas.</Text>
 
       {error && <Text style={styles.error}>{error}</Text>}
 
-      <Button
-        title="Continuar con Google"
-        onPress={() => promptAsync()}
-        loading={submitting}
-        disabled={!request || submitting || !GOOGLE_CLIENT_ID}
+      <TextInput
+        style={styles.input}
+        placeholder="Tu nombre"
+        placeholderTextColor={colors.inkFaint}
+        value={name}
+        onChangeText={setName}
+        autoCapitalize="words"
+        autoCorrect={false}
+        maxLength={40}
+        editable={!submitting}
+        onSubmitEditing={quickJoin}
+        returnKeyType="go"
       />
 
-      <View style={{ width: '100%', marginVertical: spacing.sm, alignItems: 'center' }}>
-        <Pressable
-          onPress={async () => {
-            setSubmitting(true);
-            setError(null);
-            try {
-              const guestEmail = `patron_${Date.now()}@karabol.club`;
-              const guestName = `Cantante ${Math.floor(Math.random() * 900 + 100)}`;
-              const { token, user } = await api.register(guestName, guestEmail, 'Karabol2026!');
-              await authStore.setToken(token);
-              await authStore.setUser(user);
-              navigation.replace('CrewPick');
-            } catch {
-              setError('No se pudo iniciar sesión de invitado');
-            } finally {
-              setSubmitting(false);
-            }
-          }}
-          disabled={submitting}
-          style={({ pressed }) => [
-            {
-              width: '100%',
-              paddingVertical: 12,
-              paddingHorizontal: 16,
-              backgroundColor: 'rgba(255, 255, 255, 0.08)',
-              borderRadius: 8,
-              borderWidth: 1,
-              borderColor: 'rgba(255, 255, 255, 0.2)',
-              alignItems: 'center',
-              opacity: pressed ? 0.7 : 1,
-            },
-          ]}
-        >
-          <Text style={{ color: colors.lime, fontWeight: '700', fontSize: 14 }}>
-            ⚡ Probar como Invitado / Demo Patron
-          </Text>
-        </Pressable>
+      <Button
+        title="Entrar al open mic"
+        onPress={quickJoin}
+        loading={submitting}
+        disabled={submitting || !name.trim()}
+      />
+
+      <View style={styles.orRow}>
+        <View style={styles.orLine} />
+        <Text style={styles.orText}>o</Text>
+        <View style={styles.orLine} />
       </View>
 
+      <Pressable
+        onPress={() => GOOGLE_CLIENT_ID && promptAsync()}
+        disabled={!request || submitting || !GOOGLE_CLIENT_ID}
+        style={({ pressed }) => [styles.googleBtn, { opacity: pressed || !GOOGLE_CLIENT_ID ? 0.6 : 1 }]}
+      >
+        <Text style={styles.googleText}>Continuar con Google</Text>
+      </Pressable>
+
       <View style={styles.mcRow}>
-        <MascotBlock label="CAPI" accent={colors.purple} size={54} source={karabol.capiHead} />
+        <MascotBlock label="RIFFA" accent={colors.gold} size={54} source={karabol.riffaHero} />
         <Text style={styles.mcText}>
-          <Text style={styles.mcName}>CAPI: </Text>
-          Tranqui, bro. Solo usamos tu cuenta de Google para avisarte cuando te toque.{' '}
-          <Text style={styles.mcLink}>Términos</Text> · <Text style={styles.mcLink}>Privacidad</Text>
+          <Text style={styles.mcName}>RIFFA: </Text>
+          Nada de reguetón. Solo rock, y tu voz en la lista. <Text style={styles.mcLink}>Términos</Text> ·{' '}
+          <Text style={styles.mcLink}>Privacidad</Text>
         </Text>
       </View>
     </Screen>
@@ -151,11 +155,32 @@ export function AuthScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  brand: { width: 180, height: 54, marginBottom: spacing.md },
+  brand: { width: 240, height: 150, marginBottom: spacing.md },
   title: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5, lineHeight: 30, textAlign: 'center' },
   sub: { color: colors.inkFaint, fontSize: 14, textAlign: 'center', marginTop: spacing.xs, marginBottom: spacing.lg },
-  warn: { color: colors.magenta, fontSize: 12, textAlign: 'center', marginBottom: spacing.sm },
   error: { color: colors.danger, fontSize: 13, marginBottom: spacing.sm },
+  input: {
+    width: '100%',
+    backgroundColor: colors.surface2,
+    color: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.line,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    fontSize: 16,
+    marginBottom: spacing.md,
+  },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, width: '100%', marginVertical: spacing.md },
+  orLine: { flex: 1, height: 1, backgroundColor: colors.line },
+  orText: { color: colors.inkFaint, fontSize: 12 },
+  googleBtn: {
+    width: '100%',
+    paddingVertical: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+  },
+  googleText: { color: colors.ink, fontWeight: '600', fontSize: 14 },
   mcRow: {
     position: 'absolute',
     bottom: spacing.xl,
@@ -166,6 +191,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   mcText: { flex: 1, color: colors.inkFaint, fontSize: 11, lineHeight: 16 },
-  mcName: { color: colors.purple, fontWeight: '700' },
+  mcName: { color: colors.gold, fontWeight: '700' },
   mcLink: { color: colors.ink, textDecorationLine: 'underline' },
 });

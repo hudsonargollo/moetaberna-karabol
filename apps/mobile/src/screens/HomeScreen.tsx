@@ -32,7 +32,7 @@ export function HomeScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [name, setName] = useState('');
   const [singerName, setSingerName] = useState('');
-  const [crewImg, setCrewImg] = useState<number>(karabol.karaboyFace);
+  const [crewImg, setCrewImg] = useState<number>(karabol.riffaHero);
   const [myEntry, setMyEntry] = useState<{ position: number; entry: QueueEntry } | null>(null);
   const [myRank, setMyRank] = useState<{ points: number; place: number } | null>(null);
 
@@ -166,7 +166,7 @@ export function HomeScreen({ route, navigation }: Props) {
 
           {myEntry && (
             <Pressable style={styles.turnCard} onPress={() => navigation.navigate('Queue', { venueId, tableId })}>
-              <MascotBlock label="LA PARABA" accent={colors.cyan} size={52} source={karabol.parabaHero} />
+              <MascotBlock label="TURBO" accent={colors.cyan} size={52} source={karabol.turboHero} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.turnLabel}>TU TURNO</Text>
                 <Text style={styles.turnTitle}>#{myEntry.position} en la lista</Text>
@@ -179,7 +179,7 @@ export function HomeScreen({ route, navigation }: Props) {
           )}
 
           <Pressable style={styles.pickCta} onPress={() => openPicker('solo')}>
-            <Image source={karabol.karaboyHero} style={styles.pickCtaImg} resizeMode="cover" />
+            <Image source={karabol.crewLineup} style={styles.pickCtaImg} resizeMode="cover" />
             <View style={{ flex: 1 }}>
               <Text style={styles.pickCtaTitle}>ELEGIR CANCIÓN</Text>
               <Text style={styles.pickCtaSub}>Busca · elige versión · entra a la lista</Text>
@@ -198,7 +198,7 @@ export function HomeScreen({ route, navigation }: Props) {
 
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionLabel}>HOT EN TU BAR</Text>
-            <Text style={styles.aiTag}>✦ KARABOL AI</Text>
+            <Text style={styles.aiTag}>✦ MOE AI</Text>
           </View>
           <FlatList
             horizontal
@@ -257,7 +257,7 @@ export function HomeScreen({ route, navigation }: Props) {
               </View>
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionLabel}>{query ? 'RESULTADOS' : 'TRENDING EN TU BAR'}</Text>
-                <Text style={styles.aiTag}>✦ ORDENADO POR KARABOL AI</Text>
+                <Text style={styles.aiTag}>✦ ORDENADO POR MOE AI</Text>
               </View>
               <FlatList
                 data={matches}

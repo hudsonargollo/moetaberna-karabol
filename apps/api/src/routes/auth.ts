@@ -31,6 +31,29 @@ authRouter.post('/register', async (req, res) => {
   return res.status(201).json({ token, user: { id: user.id, role: user.role, displayName: user.displayName } });
 });
 
+const quickJoinSchema = z.object({
+  displayName: z.string().min(1).max(40),
+});
+
+// Moe Taberna open-mic quick join: bar-goers scan the table QR and join with
+// just a name — no password, no Google, no email. Mints a fresh name-only
+// PATRON (no passwordHash) each time so two people who happen to share a name
+// never collide, and returns `isNewUser: true` so the client routes into the
+// crew picker on every visit.
+authRouter.post('/quick-join', async (req, res) => {
+  const parsed = quickJoinSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const displayName = parsed.data.displayName.trim();
+  if (!displayName) return res.status(400).json({ error: 'Name is required' });
+
+  const user = await prisma.user.create({
+    data: { displayName, role: 'PATRON' },
+  });
+
+  const token = signToken({ userId: user.id, role: user.role, venueId: user.venueId });
+  return res.status(201).json({ token, user: { id: user.id, role: user.role, displayName: user.displayName }, isNewUser: true });
+});
+
 const googleSchema = z.object({ code: z.string(), redirectUri: z.string() });
 
 // Patron sign-in via Google — the mobile app's only auth method (no

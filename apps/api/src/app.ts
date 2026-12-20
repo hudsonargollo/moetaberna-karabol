@@ -38,7 +38,7 @@ app.get('/venues/public', async (_req, res) => {
 
 app.get('/board', (req, res) => {
   const query = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
-  res.redirect(302, `https://karabol.clubemkt.online/board${query}`);
+  res.redirect(302, `${env.publicAppUrl}/board${query}`);
 });
 
 app.use('/auth', authRouter);

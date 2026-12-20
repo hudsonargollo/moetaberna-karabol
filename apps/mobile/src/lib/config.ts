@@ -1,6 +1,6 @@
-// TODO: move to app.config.js `extra` + expo-constants once we have real
-// per-environment (dev/staging/prod) API hosts to switch between.
-export const API_URL = 'https://karabol.clubemkt.online/api';
+// API base is environment-driven so one build can point at dev/staging/prod.
+// Defaults to the Moe Taberna Open Mic host; override with EXPO_PUBLIC_API_URL.
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'https://moe.clubemkt.digital/api';
 
 // "Web application" OAuth client from https://console.cloud.google.com/apis/credentials,
 // matching apps/api's GOOGLE_CLIENT_ID (same client, both sides check the same audience).

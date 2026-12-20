@@ -14,8 +14,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Winner'>;
 // names won — swap this for real per-round contestant data once battles
 // have a backend.
 const WINNER_ART: Record<string, { hero: number; badge: number; title: string }> = {
-  MARISOL: { hero: karabol.cambitaHero, badge: karabol.reinaDeLaNoche, title: '¡CAMPEONA!' },
-  DIEGO: { hero: karabol.alpachoHero, badge: karabol.reiDeLaNoche, title: '¡CAMPEÓN!' },
+  MARISOL: { hero: karabol.furiaHero, badge: karabol.logo, title: '¡CAMPEONA!' },
+  DIEGO: { hero: karabol.riffaHero, badge: karabol.logo, title: '¡CAMPEÓN!' },
 };
 
 // 06 Winner — reached from Battle once voting closes.
@@ -53,7 +53,7 @@ export function WinnerScreen({ route, navigation }: Props) {
       <View style={styles.buttons}>
         <Pressable
           style={styles.shareBtn}
-          onPress={() => Share.share({ message: `${winnerLabel} ganó la batalla en KARABOL con ${votes} votos 🏆` })}
+          onPress={() => Share.share({ message: `${winnerLabel} ganó la batalla en Moe Taberna con ${votes} votos 🏆` })}
         >
           <Text style={styles.shareBtnText}>COMPARTIR</Text>
         </Pressable>

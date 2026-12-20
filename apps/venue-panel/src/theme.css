@@ -1,17 +1,23 @@
 :root {
-  /* KARABOL App UI v1 palette — kept in sync with apps/mobile/src/theme.ts. */
-  --bg: #0c0e10;
-  --surface: #121416;
-  --surface-2: #1c1e20;
-  --surface-3: #0c0e10;
-  --ink: #e2e2e5;
-  --ink-soft: #b7b8ba;
-  --ink-faint: #898a8b;
-  --lime: #c7f300;
-  --lime-ink: #0c0e10;
-  --magenta: #ff2ea6;
-  --cyan: #2ee6ff;
-  --purple: #d8b9ff;
+  /* MOE TABERNA OPEN MIC palette — the bar's real branding (golden graffiti
+     script + hot-magenta rock lasers on near-black), kept in sync with
+     apps/mobile/src/theme.ts. */
+  --bg: #0d0d0f;
+  --surface: #141416;
+  --surface-2: #1d1d21;
+  --surface-3: #0d0d0f;
+  --ink: #f2f2f2;
+  --ink-soft: #b9b9bd;
+  --ink-faint: #87878c;
+  --gold: #ffd60a;
+  --gold-ink: #0d0d0f;
+  /* Legacy alias: many rules reference --lime as the primary accent. */
+  --lime: #ffd60a;
+  --lime-ink: #0d0d0f;
+  --magenta: #ff2e7e;
+  --cyan: #3e8bff;
+  --navy: #123a6b;
+  --purple: #b07cff;
   --bronze: #c17a3f;
   --silver: #c7ccd3;
   --danger: #ef4a5c;

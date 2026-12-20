@@ -48,7 +48,7 @@ export function YourTurnScreen({ route, navigation }: Props) {
           label="SUPAY"
           accent={colors.cyan}
           size={220}
-          source={karabol.diabladaHero}
+          source={karabol.furiaHero}
           onTap={() => setLineIdx((n) => (n + 1) % HYPE_LINES.length)}
         />
         <View style={styles.otraTag}>

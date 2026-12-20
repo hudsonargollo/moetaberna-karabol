@@ -17,7 +17,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
     if (this.state.hasError) {
       return (
         <div style={{ padding: 40, textAlign: 'center', color: '#fff', background: '#0c0e10', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <h1 style={{ color: 'var(--lime, #c7f300)', marginBottom: 16 }}>KARABOL</h1>
+          <h1 style={{ color: 'var(--gold, #ffd60a)', marginBottom: 16 }}>MOE TABERNA</h1>
           <p style={{ opacity: 0.8, marginBottom: 24 }}>Se produjo un error al cargar la vista.</p>
           <pre style={{ background: '#1c1e20', padding: '12px 20px', borderRadius: 8, fontSize: '0.85rem', color: 'var(--magenta, #ff2ea6)' }}>{this.state.error}</pre>
           <button onClick={() => window.location.reload()} style={{ marginTop: 24, padding: '10px 24px', background: 'var(--lime, #c7f300)', color: '#000', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: 'pointer' }}>

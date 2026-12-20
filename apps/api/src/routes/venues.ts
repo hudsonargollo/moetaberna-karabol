@@ -93,7 +93,7 @@ venuesRouter.get('/:id', requireAuth, async (req, res) => {
   });
   if (!venue) {
     venue = await prisma.venue.findFirst({
-      where: { OR: [{ slug: 'karabol' }] },
+      where: { OR: [{ slug: 'moetaberna' }] },
     }) || await prisma.venue.findFirst();
   }
   if (!venue) return res.status(404).json({ error: 'Venue not found' });
@@ -173,7 +173,7 @@ venuesRouter.post('/:id/tables', requireAuth, async (req, res) => {
 
   // Printable per-table QR — the mobile app's scanner parses this same
   // slug+qr query-param shape (see TableJoinScreen).
-  const joinUrl = `https://karabol.app/join?slug=${encodeURIComponent(venue.slug)}&qr=${qrToken}`;
+  const joinUrl = `${env.publicAppUrl}/join?slug=${encodeURIComponent(venue.slug)}&qr=${qrToken}`;
   const qrImageDataUrl = await generateQrDataUrl(joinUrl);
   return res.status(201).json({ ...table, joinUrl, qrImageDataUrl });
 });

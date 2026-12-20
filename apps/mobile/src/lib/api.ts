@@ -6,12 +6,13 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   let token = await authStore.getToken();
   if (!token && !path.startsWith('/auth/')) {
     try {
-      const guestEmail = `patron_${Date.now()}_${Math.floor(Math.random() * 1000)}@karabol.club`;
+      // Safety net for unauthenticated calls: mint a name-only guest via the
+      // open-mic quick-join endpoint (no password, no email).
       const guestName = `Cantante ${Math.floor(Math.random() * 900 + 100)}`;
-      const res = await fetch(`${API_URL}/auth/register`, {
+      const res = await fetch(`${API_URL}/auth/quick-join`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ displayName: guestName, email: guestEmail, password: 'Karabol2026!' }),
+        body: JSON.stringify({ displayName: guestName }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -94,6 +95,13 @@ export interface LeaderboardRow {
 }
 
 export const api = {
+  // Moe Taberna quick join: name-only patron signup (no password / Google).
+  quickJoin: (displayName: string) =>
+    request<{ token: string; user: AuthUser; isNewUser: boolean }>('/auth/quick-join', {
+      method: 'POST',
+      body: JSON.stringify({ displayName }),
+    }),
+
   google: (code: string, redirectUri: string) =>
     request<{ token: string; user: AuthUser; isNewUser: boolean }>('/auth/google', {
       method: 'POST',

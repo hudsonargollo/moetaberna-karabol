@@ -3,28 +3,33 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>KARABOL — El karaoke, organizado</title>
-<meta name="description" content="La lista de canciones del bar, en tu celular. Escaneas la mesa, eliges tu pista, sabes cuándo te toca y la noche se convierte en competencia. En el bar o en tu casa." />
-<meta property="og:title" content="KARABOL — El karaoke, organizado" />
-<meta property="og:description" content="La lista de canciones del bar, en tu celular. Escaneas la mesa, eliges tu pista, sabes cuándo te toca." />
+<title>Moe Taberna Open Mic — rock en vivo, Miér &amp; Jue</title>
+<meta name="description" content="El open mic de Moe Taberna, Santa Cruz. Miércoles y jueves: escaneas el QR de tu mesa, entras con tu nombre y cantas rock — el bar vota en vivo. Sin reguetón." />
+<meta property="og:title" content="Moe Taberna Open Mic — rock en vivo, Miér &amp; Jue" />
+<meta property="og:description" content="Escaneas el QR de tu mesa, entras con tu nombre y cantas rock. La lista en vivo y el público vota desde su celular." />
 <meta property="og:image" content="/assets/crew-lineup.webp" />
-<meta name="theme-color" content="#0c0e10" />
+<meta name="theme-color" content="#0d0d0f" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root{
-    --bg:#0c0e10;
-    --surface:#121416;
-    --surface-2:#1c1e20;
-    --ink:#e2e2e5;
-    --ink-soft:#b9b5ab;
-    --ink-faint:#898a8b;
-    --lime:#c7f300;
-    --lime-ink:#0c0e10;
-    --magenta:#ff2ea6;
-    --cyan:#2ee6ff;
-    --purple:#d8b9ff;
+    /* Moe Taberna palette — the bar's real branding: golden graffiti script +
+       hot-magenta rock lasers on near-black. */
+    --bg:#0d0d0f;
+    --surface:#141416;
+    --surface-2:#1d1d21;
+    --ink:#f2f2f2;
+    --ink-soft:#b9b9bd;
+    --ink-faint:#87878c;
+    --gold:#ffd60a;
+    --gold-ink:#0d0d0f;
+    /* legacy alias kept so the shared rules below resolve to brand gold */
+    --lime:#ffd60a;
+    --lime-ink:#0d0d0f;
+    --magenta:#ff2e7e;
+    --cyan:#3e8bff;
+    --purple:#b07cff;
     --line:rgba(255,255,255,0.1);
     --line-strong:rgba(255,255,255,0.25);
     --shadow: 0 30px 60px -28px rgba(0,0,0,0.75);
@@ -32,15 +37,15 @@
   *{ box-sizing:border-box; }
   html{ scroll-behavior:smooth; }
   body{ margin:0; background:var(--bg); color:var(--ink); font-family:'Geist',ui-sans-serif,system-ui,sans-serif; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
-  ::selection{ background:var(--lime); color:var(--lime-ink); }
+  ::selection{ background:var(--gold); color:var(--gold-ink); }
   img{ max-width:100%; display:block; }
-  a{ color:var(--lime); }
+  a{ color:var(--gold); }
   .wrap{ max-width:1180px; margin:0 auto; padding:0 6vw; }
   h1,h2,h3{ margin:0; font-family:'Sora',sans-serif; font-weight:800; letter-spacing:-0.02em; text-wrap:balance; }
   p{ margin:0; }
 
   @keyframes idleBob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-10px); } }
-  @keyframes glowPulse{ 0%,100%{ box-shadow:0 0 18px rgba(199,243,0,0.45); } 50%{ box-shadow:0 0 42px rgba(199,243,0,0.85); } }
+  @keyframes glowPulse{ 0%,100%{ box-shadow:0 0 18px rgba(255,214,10,0.45); } 50%{ box-shadow:0 0 42px rgba(255,214,10,0.85); } }
   @keyframes eqBar{ 0%,100%{ transform:scaleY(0.3); } 50%{ transform:scaleY(1); } }
   @keyframes pulse{ 0%,100%{ opacity:1; } 50%{ opacity:0.35; } }
   @media (prefers-reduced-motion: reduce){
@@ -58,13 +63,13 @@
 
   .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; cursor:pointer;
     font-family:'Sora',sans-serif; font-weight:700; font-size:0.92rem; padding:13px 22px; border:1px solid transparent; white-space:nowrap; }
-  .btn:focus-visible{ outline:2px solid var(--lime); outline-offset:2px; }
-  .btn-solid{ background:var(--lime); color:var(--lime-ink); animation:glowPulse 2.8s infinite; }
-  .btn-solid:hover{ background:#aed500; color:var(--lime-ink); }
-  .btn-ghost{ border-color:var(--line-strong); color:var(--ink); background:rgba(12,14,16,0.5); }
-  .btn-ghost:hover{ border-color:var(--lime); color:var(--lime); }
-  .btn-outline{ border-color:var(--lime); color:var(--lime); }
-  .btn-outline:hover{ background:rgba(199,243,0,0.1); }
+  .btn:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+  .btn-solid{ background:var(--gold); color:var(--gold-ink); animation:glowPulse 2.8s infinite; }
+  .btn-solid:hover{ background:#e6c200; color:var(--gold-ink); }
+  .btn-ghost{ border-color:var(--line-strong); color:var(--ink); background:rgba(13,13,15,0.5); }
+  .btn-ghost:hover{ border-color:var(--gold); color:var(--gold); }
+  .btn-outline{ border-color:var(--gold); color:var(--gold); }
+  .btn-outline:hover{ background:rgba(255,214,10,0.1); }
   .btn-sm{ padding:10px 18px; font-size:0.85rem; }
 
   .eyebrow{ font-size:0.78rem; letter-spacing:0.14em; text-transform:uppercase; font-weight:600; padding:6px 14px; border:1px solid var(--line-strong); display:inline-block; }
@@ -72,23 +77,20 @@
   /* ---- hero ---- */
   .hero{ position:relative; background:#000; display:flex; flex-direction:column; align-items:center; overflow:hidden; }
   .hero-copy{ position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px; padding:56px 6vw 40px; width:100%; }
-  .hero-copy .wordmark{ width:min(80%, 560px); filter:drop-shadow(0 0 40px rgba(255,46,166,0.35)); }
+  .hero-copy .wordmark{ width:min(80%, 560px); filter:drop-shadow(0 0 40px rgba(255,46,126,0.35)); }
   .hero h1{ font-size:clamp(1.9rem,4vw,3.4rem); line-height:1.05; max-width:20ch; }
-  .hero h1 .accent{ color:var(--lime); text-shadow:0 0 30px rgba(199,243,0,0.45); }
+  .hero h1 .accent{ color:var(--gold); text-shadow:0 0 30px rgba(255,214,10,0.45); }
   .hero .lede{ font-size:clamp(0.95rem,1.3vw,1.1rem); color:var(--ink-soft); max-width:54ch; line-height:1.55; text-shadow:0 2px 12px rgba(0,0,0,0.8); }
   .hero .ctas{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:6px; }
   .hero-scene{ position:relative; width:100%; overflow:hidden; padding:12px 0 6px; }
-  .hero-scene .stage-glow{ position:absolute; left:50%; bottom:-18%; width:135%; height:75%; transform:translateX(-50%); background:radial-gradient(ellipse at 50% 100%, rgba(255,46,166,0.20), rgba(46,230,255,0.09) 45%, transparent 72%); pointer-events:none; }
+  .hero-scene .stage-glow{ position:absolute; left:50%; bottom:-18%; width:135%; height:75%; transform:translateX(-50%); background:radial-gradient(ellipse at 50% 100%, rgba(255,46,126,0.20), rgba(62,139,255,0.09) 45%, transparent 72%); pointer-events:none; }
   .crew-row{ position:relative; display:flex; align-items:flex-end; justify-content:center; padding:0 1vw; }
   .crew-row .m{ flex:0 0 auto; margin:0 calc(-1 * clamp(3px, 1.4vw, 26px)); transform:translateY(var(--y, 0px)); }
   .crew-row .m img{ width:var(--w, clamp(56px, 11vw, 178px)); height:auto; filter:drop-shadow(0 16px 26px rgba(0,0,0,0.55)); }
   @keyframes heroBob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-9px); } }
-  .crew-row .m:nth-child(3) img{ animation:heroBob 4.2s ease-in-out infinite; }
-  .crew-row .m:nth-child(8) img{ animation:heroBob 5s ease-in-out infinite 0.4s; }
-  @media (max-width:760px){ .crew-row .m:nth-child(n+8){ display:none; } }
-  @media (max-width:520px){ .crew-row .m:nth-child(n+6){ display:none; } }
+  .crew-row .m:nth-child(2) img{ animation:heroBob 4.2s ease-in-out infinite; }
   .hero-pills{ position:relative; z-index:2; margin-top:-52px; padding:0 6vw 26px; display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
-  .hero-pill{ display:flex; gap:10px; align-items:center; background:rgba(12,14,16,0.85); backdrop-filter:blur(8px); border:1px solid var(--line-strong); padding:10px 16px; font-size:0.82rem; color:var(--ink-soft); }
+  .hero-pill{ display:flex; gap:10px; align-items:center; background:rgba(13,13,15,0.85); backdrop-filter:blur(8px); border:1px solid var(--line-strong); padding:10px 16px; font-size:0.82rem; color:var(--ink-soft); }
   .hero-pill .dot{ width:8px; height:8px; flex-shrink:0; }
   .hero-pill b{ color:var(--ink); }
 
@@ -105,7 +107,7 @@
   .step h3{ font-size:1.15rem; }
   .step p{ color:var(--ink-faint); font-size:0.9rem; line-height:1.55; }
 
-  /* ---- two-col feature layout (singers / venues / house party) ---- */
+  /* ---- two-col feature layout ---- */
   .split{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:48px; align-items:center; }
   .split-copy{ display:flex; flex-direction:column; gap:20px; align-items:flex-start; }
   .featlist{ display:flex; flex-direction:column; gap:16px; margin-top:4px; }
@@ -114,92 +116,69 @@
   .featlist .t{ font-weight:600; font-size:0.95rem; }
   .featlist .d{ color:var(--ink-faint); font-size:0.88rem; margin-top:2px; line-height:1.5; }
 
-  .venue-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(200px,1fr)); gap:14px; width:100%; margin-top:8px; }
-  .venue-card{ background:var(--bg); border:1px solid var(--line); padding:16px; }
-  .venue-card .t{ font-weight:700; font-size:0.95rem; color:var(--lime); }
-  .venue-card .d{ color:var(--ink-faint); font-size:0.82rem; margin-top:4px; line-height:1.5; }
-
   /* ---- phone mockups ---- */
   .phones{ display:flex; gap:16px; justify-content:center; align-items:flex-end; }
   .phone{ flex:1 1 0; min-width:0; max-width:220px; height:460px; background:var(--surface); border:1px solid var(--line-strong); overflow:hidden; display:flex; flex-direction:column; box-shadow:var(--shadow); }
   .phone .statusbar{ padding:10px 14px 0; display:flex; justify-content:space-between; font-size:9px; color:var(--ink-faint); }
   .phone-queue .title{ padding:12px 14px 4px; font-weight:700; font-size:15px; }
-  .phone-queue .now{ margin:4px 14px 0; background:var(--surface-2); border:1px solid rgba(46,230,255,0.3); padding:8px; display:flex; gap:8px; align-items:center; }
+  .phone-queue .now{ margin:4px 14px 0; background:var(--surface-2); border:1px solid rgba(62,139,255,0.3); padding:8px; display:flex; gap:8px; align-items:center; }
   .phone-queue .now img{ width:40px; height:40px; object-fit:cover; }
   .phone-queue .now .label{ font-size:8px; letter-spacing:0.1em; color:var(--cyan); }
   .phone-queue .now .name{ font-size:11px; font-weight:700; }
-  .phone-queue .vote-chip{ font-family:'Sora',sans-serif; font-weight:800; font-size:9px; color:var(--lime-ink); background:var(--lime); padding:5px 8px; white-space:nowrap; }
+  .phone-queue .vote-chip{ font-family:'Sora',sans-serif; font-weight:800; font-size:9px; color:var(--gold-ink); background:var(--gold); padding:5px 8px; white-space:nowrap; }
   .phone-queue .rows{ padding:8px 14px; display:flex; flex-direction:column; font-size:10px; }
   .phone-queue .rows .r{ display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--line); }
   .phone-queue .rows .r:last-child{ border-bottom:none; }
   .phone-queue .rows .pos{ font-weight:700; margin-right:4px; }
   .phone-queue .rows .eta{ color:var(--ink-faint); }
-  .phone-queue .cta{ margin:auto 14px 14px; background:var(--lime); color:var(--lime-ink); font-family:'Sora',sans-serif; font-weight:700; font-size:10px; text-align:center; padding:10px; }
+  .phone-queue .cta{ margin:auto 14px 14px; background:var(--gold); color:var(--gold-ink); font-family:'Sora',sans-serif; font-weight:700; font-size:10px; text-align:center; padding:10px; }
   .phone-turn{ align-items:center; background:#000; }
-  .phone-turn .cue{ margin-top:14px; font-family:'Sora',sans-serif; font-style:italic; font-size:22px; font-weight:800; color:var(--magenta); text-shadow:0 0 22px rgba(255,46,166,0.65); }
+  .phone-turn .cue{ margin-top:14px; font-family:'Sora',sans-serif; font-style:italic; font-size:22px; font-weight:800; color:var(--magenta); text-shadow:0 0 22px rgba(255,46,126,0.65); }
   .phone-turn img{ width:150px; height:150px; object-fit:cover; margin-top:6px; }
   .phone-turn .song{ font-size:12px; font-weight:700; margin-top:8px; }
   .phone-turn .artist{ font-size:9px; color:var(--ink-faint); }
-  .phone-turn .cta{ margin:auto 14px 14px; align-self:stretch; background:var(--lime); color:var(--lime-ink); font-family:'Sora',sans-serif; font-weight:800; font-size:11px; text-align:center; padding:11px; }
+  .phone-turn .cta{ margin:auto 14px 14px; align-self:stretch; background:var(--gold); color:var(--gold-ink); font-family:'Sora',sans-serif; font-weight:800; font-size:11px; text-align:center; padding:11px; }
 
   /* ---- TV mockup ---- */
   .tv-wrap{ position:relative; }
   .tv{ width:100%; aspect-ratio:16/9; background:var(--bg); border:1px solid var(--line-strong); display:flex; overflow:hidden; box-shadow:var(--shadow); }
   .tv-stage{ flex:1.2; position:relative; }
   .tv-stage img{ width:100%; height:100%; object-fit:cover; }
-  .tv-stage::after{ content:''; position:absolute; inset:0; background:linear-gradient(180deg, transparent 50%, rgba(12,14,16,0.95)); }
+  .tv-stage::after{ content:''; position:absolute; inset:0; background:linear-gradient(180deg, transparent 50%, rgba(13,13,15,0.95)); }
   .tv-stage .wordmark{ position:absolute; top:6%; left:5%; width:26%; height:auto; z-index:1; }
   .tv-stage .now{ position:absolute; bottom:8%; left:5%; z-index:1; }
   .tv-stage .now .label{ font-size:clamp(7px,0.7vw,11px); letter-spacing:0.12em; color:var(--cyan); }
   .tv-stage .now .name{ font-size:clamp(12px,1.4vw,22px); font-weight:800; font-family:'Sora',sans-serif; }
   .tv-eq{ display:flex; gap:3px; align-items:flex-end; height:14px; margin-top:4px; }
-  .tv-eq span{ width:4px; height:100%; background:var(--lime); animation:eqBar 0.75s infinite; transform-origin:bottom; }
+  .tv-eq span{ width:4px; height:100%; background:var(--gold); animation:eqBar 0.75s infinite; transform-origin:bottom; }
   .tv-eq span:nth-child(2){ background:var(--magenta); animation-duration:0.85s; }
   .tv-eq span:nth-child(3){ background:var(--cyan); animation-duration:0.6s; }
   .tv-votes{ display:flex; align-items:baseline; gap:8px; margin-top:6px; }
-  .tv-votes .avg{ font-family:'Sora',sans-serif; font-weight:800; font-size:clamp(12px,1.5vw,24px); color:var(--lime); }
+  .tv-votes .avg{ font-family:'Sora',sans-serif; font-weight:800; font-size:clamp(12px,1.5vw,24px); color:var(--gold); }
   .tv-votes .cnt{ font-size:clamp(7px,0.7vw,11px); color:var(--ink-faint); }
   .tv-list{ flex:1; border-left:1px solid var(--line-strong); padding:4%; display:flex; flex-direction:column; gap:6%; font-size:clamp(7px,0.75vw,12px); }
   .tv-list .title{ font-weight:700; font-size:clamp(9px,1vw,15px); font-family:'Sora',sans-serif; }
   .tv-list .r{ display:flex; justify-content:space-between; padding:4% 0; border-bottom:1px solid var(--line); }
-  .tv-list .r.next{ background:rgba(199,243,0,0.08); }
+  .tv-list .r.next{ background:rgba(255,214,10,0.08); }
   .tv-list .r .pos{ font-weight:700; }
   .tv-list .foot{ margin-top:auto; color:var(--ink-faint); }
-  .tv-tag{ position:absolute; bottom:-16px; right:4%; background:var(--lime); color:var(--lime-ink); font-family:'Sora',sans-serif; font-weight:800; font-size:0.75rem; padding:8px 14px; }
-
-  /* ---- house party ---- */
-  .hp{ position:relative; overflow:hidden; }
-  .hp-glow{ position:absolute; inset:0; background:radial-gradient(ellipse at 80% 50%, rgba(46,230,255,0.14), transparent 55%); pointer-events:none; }
-  .hp-art{ position:relative; display:flex; justify-content:center; align-items:center; min-height:360px; }
-  .hp-art img{ width:min(85%, 380px); animation:idleBob 3.6s ease-in-out infinite; filter:drop-shadow(0 30px 60px rgba(0,0,0,0.6)); }
-  .hp-code{ position:absolute; top:8%; right:4%; background:var(--bg); border:1px solid var(--cyan); padding:14px 16px; display:flex; flex-direction:column; gap:4px; box-shadow:var(--shadow); }
-  .hp-code .l{ font-size:10px; letter-spacing:0.12em; color:var(--ink-faint); }
-  .hp-code .v{ font-family:'Sora',sans-serif; font-size:1.7rem; font-weight:800; letter-spacing:0.08em; color:var(--cyan); }
-  .hp-code .n{ font-size:11px; color:var(--ink-faint); }
-  .hp-say{ position:absolute; bottom:6%; left:2%; background:var(--bg); border:1px solid var(--line-strong); padding:10px 12px; font-size:0.78rem; max-width:220px; }
-  .hp-say b{ color:var(--purple); }
-
-  /* ---- AI/battle/ranking strip ---- */
-  .strip{ display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:32px; }
-  .strip .card .tag{ font-size:0.78rem; letter-spacing:0.14em; }
-  .strip .card h3{ font-size:1.3rem; margin-top:10px; }
-  .strip .card p{ color:var(--ink-faint); font-size:0.9rem; line-height:1.55; margin-top:8px; }
+  .tv-tag{ position:absolute; bottom:-16px; right:4%; background:var(--gold); color:var(--gold-ink); font-family:'Sora',sans-serif; font-weight:800; font-size:0.75rem; padding:8px 14px; }
 
   /* ---- crew ---- */
   .crew-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:24px; flex-wrap:wrap; margin-bottom:28px; }
   .crew-lineup{ width:100%; border:1px solid var(--line); margin-bottom:16px; }
-  .crew-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(130px,1fr)); gap:12px; }
+  .crew-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:12px; }
   .crew-card{ background:var(--surface); border:1px solid var(--line); overflow:hidden; transition:border-color 0.15s ease; }
-  .crew-card:hover{ border-color:var(--accent, var(--lime)); }
+  .crew-card:hover{ border-color:var(--accent, var(--gold)); }
   .crew-card .ph{ width:100%; aspect-ratio:1; overflow:hidden; background:var(--bg); }
   .crew-card .ph img{ width:100%; height:100%; object-fit:cover; }
   .crew-card .meta{ padding:10px 12px; }
-  .crew-card .name{ font-family:'Sora',sans-serif; font-weight:700; font-size:0.85rem; color:var(--accent, var(--lime)); }
+  .crew-card .name{ font-family:'Sora',sans-serif; font-weight:700; font-size:0.85rem; color:var(--accent, var(--gold)); }
   .crew-card .role{ font-size:0.72rem; color:var(--ink-faint); margin-top:2px; }
 
   /* ---- download ---- */
   .download{ position:relative; text-align:center; display:flex; flex-direction:column; align-items:center; gap:20px; overflow:hidden; }
-  .download-glow{ position:absolute; inset:0; background:radial-gradient(ellipse at 50% 100%, rgba(199,243,0,0.16), transparent 60%); pointer-events:none; }
+  .download-glow{ position:absolute; inset:0; background:radial-gradient(ellipse at 50% 100%, rgba(255,214,10,0.16), transparent 60%); pointer-events:none; }
   .download > *{ position:relative; }
   .download h2{ font-size:clamp(2rem,4vw,3.4rem); }
   .download p{ color:var(--ink-soft); font-size:1.05rem; max-width:42ch; }
@@ -225,52 +204,42 @@
 
 <header>
   <div class="nav wrap">
-    <img class="wordmark" src="/assets/logo.webp" alt="KARABOL" />
+    <img class="wordmark" src="/assets/logo.webp" alt="MOE TABERNA" />
     <div class="navlist">
       <nav class="links">
-        <a href="/app">Patron App</a>
-        <a href="/panel">Panel Host</a>
-        <a href="/admin">Admin</a>
+        <a href="/app">App Cantante</a>
         <a href="/board">TV Board</a>
+        <a href="/panel">Panel</a>
         <a href="#como-funciona">Cómo funciona</a>
-        <a href="#bares">Bares</a>
-        <a href="#crew">Crew</a>
+        <a href="#crew">Moe's Motte</a>
       </nav>
-      <a class="btn btn-solid btn-sm" href="/panel">Entrar al Panel 🎤</a>
+      <a class="btn btn-solid btn-sm" href="/app">Entrar al Open Mic 🎤</a>
     </div>
   </div>
 </header>
 
 <section class="hero">
   <div class="hero-copy">
-    <img class="wordmark" src="/assets/wordmark-hero.webp" alt="KARABOL" />
-    <h1>El karaoke, <span class="accent">organizado.</span></h1>
-    <p class="lede">La lista de canciones del bar, en tu celular. Escaneas la mesa, eliges tu pista, sabes cuándo te toca y la noche se convierte en competencia. En el bar o en tu casa.</p>
+    <img class="wordmark" src="/assets/wordmark.webp" alt="Moe Taberna Open Mic" />
+    <h1>Rock en vivo, <span class="accent">miér y jue.</span></h1>
+    <p class="lede">Moe Taberna se convierte en escenario todos los miércoles y jueves. Escaneas el QR de tu mesa, entras con solo tu nombre y subes al mic — el bar vota tu canción en vivo. Nada de reguetón.</p>
     <div class="ctas">
       <a class="btn btn-solid" href="/app">Abrir App Web 📱</a>
-      <a class="btn btn-ghost" href="/panel">Panel Host 🎤</a>
       <a class="btn btn-ghost" href="/board">Ver TV Board →</a>
     </div>
   </div>
   <div class="hero-scene">
     <div class="stage-glow"></div>
-    <div class="crew-row" aria-label="La crew de KARABOL">
-      <span class="m" style="--w:clamp(56px, 8.6vw, 130px); --y:14px;"><img src="/assets/karaboy-hero.webp" alt="Karaboy, el anfitrión" loading="eager" /></span>
-      <span class="m" style="--w:clamp(64px, 10vw, 150px); --y:0px;"><img src="/assets/laperechola-hero.webp" alt="La Perechola, la reina" loading="lazy" /></span>
-      <span class="m" style="--w:clamp(88px, 14.5vw, 232px); --y:-16px;"><img src="/assets/elsombrero-hero.webp" alt="El Sombrero, el host" loading="eager" /></span>
-      <span class="m" style="--w:clamp(64px, 10vw, 150px); --y:6px;"><img src="/assets/cambita-hero.webp" alt="Cambita, la diva" loading="lazy" /></span>
-      <span class="m" style="--w:clamp(72px, 11.5vw, 176px); --y:-4px;"><img src="/assets/paraba-hero.webp" alt="La Paraba, la bocona" loading="eager" /></span>
-      <span class="m" style="--w:clamp(60px, 9.5vw, 145px); --y:10px;"><img src="/assets/capi-hero.webp" alt="Capi, el tranqui" loading="lazy" /></span>
-      <span class="m" style="--w:clamp(60px, 9.5vw, 145px); --y:8px;"><img src="/assets/alpacho-hero.webp" alt="Alpacho, el campeón" loading="lazy" /></span>
-      <span class="m" style="--w:clamp(64px, 10vw, 155px); --y:-8px;"><img src="/assets/taitetu-hero.webp" alt="Taitetú, el beat" loading="lazy" /></span>
-      <span class="m" style="--w:clamp(56px, 9vw, 140px); --y:2px;"><img src="/assets/diablada-hero.webp" alt="Supay, el hype" loading="lazy" /></span>
-      <span class="m" style="--w:clamp(56px, 9vw, 140px); --y:4px;"><img src="/assets/jucumari-hero.webp" alt="Jucumari, el vibe" loading="lazy" /></span>
+    <div class="crew-row" aria-label="Moe's Motte, la crew de Moe Taberna">
+      <span class="m" style="--w:clamp(88px, 14.5vw, 232px); --y:-16px;"><img src="/assets/riffa-hero.webp" alt="Riffa, el guitarra" loading="eager" /></span>
+      <span class="m" style="--w:clamp(96px, 15.5vw, 248px); --y:0px;"><img src="/assets/furia-hero.webp" alt="Furia, la voz" loading="eager" /></span>
+      <span class="m" style="--w:clamp(88px, 14.5vw, 232px); --y:-10px;"><img src="/assets/turbo-hero.webp" alt="Turbo, el batería" loading="eager" /></span>
     </div>
   </div>
   <div class="hero-pills">
-    <div class="hero-pill"><span class="dot" style="background:var(--lime); box-shadow:0 0 10px var(--lime);"></span><b>Lista en vivo</b>&nbsp;· sin papelitos</div>
+    <div class="hero-pill"><span class="dot" style="background:var(--gold); box-shadow:0 0 10px var(--gold);"></span><b>Miér &amp; Jue</b>&nbsp;· open mic en vivo</div>
     <div class="hero-pill"><span class="dot" style="background:var(--magenta); box-shadow:0 0 10px var(--magenta);"></span><b>El público vota</b>&nbsp;· cada canción, en vivo</div>
-    <div class="hero-pill"><span class="dot" style="background:var(--cyan); box-shadow:0 0 10px var(--cyan);"></span><b>House Party</b>&nbsp;· tu sala es el bar</div>
+    <div class="hero-pill"><span class="dot" style="background:var(--cyan); box-shadow:0 0 10px var(--cyan);"></span><b>Sin reguetón</b>&nbsp;· puro rock 🤘</div>
   </div>
 </section>
 
@@ -280,19 +249,19 @@
     <h2 style="margin-bottom:40px;">De la mesa al escenario en tres pasos</h2>
     <div class="steps">
       <div class="step">
-        <span class="idx" style="color:var(--lime);">01</span>
-        <h3>Escanea tu mesa</h3>
-        <p>El QR te conecta al bar y a la lista de esa noche. Cuenta en 10 segundos con tu celular.</p>
+        <span class="idx" style="color:var(--gold);">01</span>
+        <h3>Escanea el QR de tu mesa</h3>
+        <p>El QR te conecta a la lista de open mic de esa noche. Sin apps que instalar: abre en tu celular.</p>
       </div>
       <div class="step">
         <span class="idx" style="color:var(--magenta);">02</span>
-        <h3>Elige la versión perfecta</h3>
-        <p>Buscas la canción y KARABOL te muestra solo pistas karaoke de YouTube que sí se reproducen en la TV del bar. Eliges y entras a la lista.</p>
+        <h3>Entra con tu nombre</h3>
+        <p>Sin contraseñas ni correos. Escribes tu nombre, eliges a tu rockero de Moe's Motte y ya estás en la lista.</p>
       </div>
       <div class="step">
         <span class="idx" style="color:var(--cyan);">03</span>
-        <h3>Te toca. Canta. Reina.</h3>
-        <p>La pantalla del bar te anuncia, cantas, y todo el bar te puntúa de 1 a 5 desde su celular. Tu estrella sube al ranking del bar y de la ciudad — y si la clavas, ganas un descuento en la cuenta.</p>
+        <h3>Canta. El bar vota.</h3>
+        <p>La pantalla del bar te anuncia, eliges tu pista karaoke y cantas. Todo el bar te puntúa de 1 a 5 desde su celular.</p>
       </div>
     </div>
   </div>
@@ -301,26 +270,26 @@
 <section id="cantantes">
   <div class="wrap split">
     <div class="split-copy">
-      <span class="eyebrow" style="color:var(--magenta); border-color:rgba(255,46,166,0.4);">PARA CANTANTES</span>
+      <span class="eyebrow" style="color:var(--magenta); border-color:rgba(255,46,126,0.4);">PARA CANTANTES</span>
       <h2>Nunca más preguntar<br>"¿cuándo me toca?"</h2>
       <div class="featlist">
-        <div class="row"><span class="arrow" style="color:var(--lime);">→</span><div><div class="t">La lista en tu bolsillo</div><div class="d">Tu posición en vivo, tiempo estimado y aviso 2 turnos antes. Reordena o pasa tu turno sin hablar con nadie.</div></div></div>
-        <div class="row"><span class="arrow" style="color:var(--lime);">→</span><div><div class="t">Tu canción, tu versión</div><div class="d">Elige la pista de YouTube que te queda: tono original, más bajo, dúo con dos voces, remix party. La AI te recomienda la mejor.</div></div></div>
-        <div class="row"><span class="arrow" style="color:var(--lime);">→</span><div><div class="t">El bar es tu jurado</div><div class="d">Mientras cantas, la gente vota 1–5 desde su mesa. El promedio sale en vivo en la TV. Bronce, plata u oro = descuento real en tu cuenta.</div></div></div>
-        <div class="row"><span class="arrow" style="color:var(--lime);">→</span><div><div class="t">Tu perfil de cantante</div><div class="d">Puntos, rachas, victorias y canciones favoritas te siguen de bar en bar. Sube en el ranking de la ciudad.</div></div></div>
+        <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">Entras con tu nombre</div><div class="d">Sin contraseñas. Escaneas, escribes tu nombre y en 10 segundos estás en la lista de la noche.</div></div></div>
+        <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">La lista en tu bolsillo</div><div class="d">Tu posición en vivo, tiempo estimado y aviso 2 turnos antes. Reordena o pasa tu turno sin hablar con nadie.</div></div></div>
+        <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">El bar es tu jurado</div><div class="d">Mientras cantas, la gente vota 1–5 desde su mesa. El promedio sale en vivo en la TV del bar.</div></div></div>
+        <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">Puro rock, sin reguetón</div><div class="d">El catálogo de pistas está filtrado para las noches de rock de Moe Taberna. Sube al mic con actitud.</div></div></div>
       </div>
     </div>
     <div class="phones">
       <div class="phone phone-queue">
         <div class="statusbar"><span>9:41</span><span>▲ ▮ ■</span></div>
-        <div class="title">La Lista <span style="color:var(--lime);">· 6</span></div>
+        <div class="title">La Lista <span style="color:var(--gold);">· 6</span></div>
         <div class="now">
-          <img src="/assets/paraba-hero.webp" alt="" loading="lazy" />
+          <img src="/assets/turbo-hero.webp" alt="" loading="lazy" />
           <div style="flex:1;"><div class="label">AHORA CANTA</div><div class="name">Diego</div></div>
           <div class="vote-chip">★ VOTAR</div>
         </div>
         <div class="rows">
-          <div class="r"><span><span class="pos" style="color:var(--lime);">2</span> Marisol</span><span class="eta">~4 min</span></div>
+          <div class="r"><span><span class="pos" style="color:var(--gold);">2</span> Marisol</span><span class="eta">~4 min</span></div>
           <div class="r" style="color:var(--magenta); font-weight:700;"><span>3 Tú</span><span>~8 min</span></div>
           <div class="r"><span><span class="pos">4</span> Ana + Beto</span><span class="eta">~12 min</span></div>
         </div>
@@ -329,9 +298,9 @@
       <div class="phone phone-turn">
         <div class="statusbar" style="align-self:stretch;"><span>9:41</span><span>▲ ▮ ■</span></div>
         <div class="cue">¡TE TOCA!</div>
-        <img src="/assets/diablada-hero.webp" alt="" loading="lazy" />
-        <div class="song">"Llorando se fue"</div>
-        <div class="artist">Los Kjarkas · 3:42</div>
+        <img src="/assets/furia-hero.webp" alt="" loading="lazy" />
+        <div class="song">"School's Out"</div>
+        <div class="artist">Alice Cooper · 3:25</div>
         <div class="cta">SUBIR AL MIC 🎤</div>
       </div>
     </div>
@@ -343,8 +312,8 @@
     <div class="tv-wrap">
       <div class="tv">
         <div class="tv-stage">
-          <img src="/assets/houseparty.webp" alt="Pantalla del bar" loading="lazy" />
-          <img class="wordmark" src="/assets/wordmark-hero.webp" alt="" />
+          <img src="/assets/stage.webp" alt="Pantalla del bar" loading="lazy" />
+          <img class="wordmark" src="/assets/wordmark.webp" alt="" />
           <div class="now">
             <div class="label">AHORA EN EL ESCENARIO</div>
             <div class="name">Diego · "Bohemian Rhapsody"</div>
@@ -354,73 +323,24 @@
         </div>
         <div class="tv-list">
           <div class="title">La Lista</div>
-          <div class="r next"><span class="pos" style="color:var(--lime);">1 Marisol</span><span style="color:var(--lime);">SIGUIENTE</span></div>
+          <div class="r next"><span class="pos" style="color:var(--gold);">1 Marisol</span><span style="color:var(--gold);">SIGUIENTE</span></div>
           <div class="r"><span class="pos" style="color:var(--magenta);">2 Carlos</span><span style="color:var(--ink-faint);">~8 min</span></div>
           <div class="r"><span class="pos" style="color:var(--ink-faint);">3 Ana + Beto</span><span style="color:var(--ink-faint);">~12 min</span></div>
           <div class="r"><span class="pos" style="color:var(--ink-faint);">4 Vale</span><span style="color:var(--ink-faint);">~15 min</span></div>
-          <div class="foot">Escanea el QR de tu mesa · <span style="color:var(--lime);">karabol.app</span></div>
+          <div class="foot">Escanea el QR de tu mesa · <span style="color:var(--gold);">moe.clubemkt.digital</span></div>
         </div>
       </div>
       <div class="tv-tag">PANTALLA DEL BAR · TV</div>
     </div>
     <div class="split-copy">
-      <span class="eyebrow" style="color:var(--lime); border-color:rgba(199,243,0,0.4);">PARA BARES Y VENUES</span>
-      <h2>Tu noche de karaoke,<br>sin caos.</h2>
-      <p style="color:var(--ink-soft); font-size:1rem; line-height:1.55; max-width:48ch;">Un QR por mesa y una TV. La lista se arma sola, la pantalla anuncia, y tu equipo atiende mesas en vez de administrar papelitos y discusiones por el turno.</p>
-      <div class="venue-grid">
-        <div class="venue-card"><div class="t">Lista automática</div><div class="d">Orden justo, sin favoritos ni discusiones. Reglas configurables: máximo por mesa, tiempo por canción.</div></div>
-        <div class="venue-card"><div class="t">Pantalla de bar</div><div class="d">TV con la lista en vivo, el que canta y la crew animando. Se conecta a cualquier TV o proyector.</div></div>
-        <div class="venue-card"><div class="t">Battles y eventos</div><div class="d">Noches temáticas, torneos semanales, ranking del bar. La gente vuelve para defender su corona.</div></div>
-        <div class="venue-card"><div class="t">Recompensas que venden</div><div class="d">Un buen puntaje se convierte en un QR de descuento canjeable en tu caja (Loyverse). El cantante vuelve, la mesa consume más.</div></div>
-      </div>
-      <a class="btn btn-outline" style="margin-top:8px;" href="mailto:hola@karabol.app?subject=Registrar%20mi%20bar%20en%20Karabol">Registrar mi bar →</a>
-    </div>
-  </div>
-</section>
-
-<section id="houseparty" class="hp">
-  <div class="hp-glow"></div>
-  <div class="wrap split">
-    <div class="split-copy">
-      <span class="eyebrow" style="color:var(--cyan); border-color:rgba(46,230,255,0.4);">NUEVO · HOUSE PARTY</span>
-      <h2>Tu casa. Tu bar.<br><span style="color:var(--cyan); text-shadow:0 0 24px rgba(46,230,255,0.5);">Tu lista.</span></h2>
-      <p style="color:var(--ink-soft); font-size:1rem; line-height:1.55; max-width:48ch;">Crea una fiesta, comparte el código y tus amigos entran desde su celular. La TV de tu sala se convierte en la pantalla del bar — con la crew animando, votaciones y corona al final de la noche.</p>
+      <span class="eyebrow" style="color:var(--gold); border-color:rgba(255,214,10,0.4);">LA NOCHE EN EL BAR</span>
+      <h2>Tu open mic,<br>sin caos.</h2>
+      <p style="color:var(--ink-soft); font-size:1rem; line-height:1.55; max-width:48ch;">Un QR por mesa y una TV. La lista se arma sola, la pantalla anuncia quién sube, y el equipo atiende mesas en vez de administrar papelitos y discusiones por el turno.</p>
       <div class="featlist">
-        <div class="row"><span class="arrow" style="color:var(--cyan);">→</span><div style="font-size:0.9rem;"><b>Un código, todos adentro.</b> <span style="color:var(--ink-faint);">Sin instalar nada en la TV: abre karabol.app/tv y listo.</span></div></div>
-        <div class="row"><span class="arrow" style="color:var(--cyan);">→</span><div style="font-size:0.9rem;"><b>El anfitrión manda.</b> <span style="color:var(--ink-faint);">Reordena, salta, pausa, pone reglas (máx. 2 baladas seguidas).</span></div></div>
-        <div class="row"><span class="arrow" style="color:var(--cyan);">→</span><div style="font-size:0.9rem;"><b>Modos de fiesta.</b> <span style="color:var(--ink-faint);">Ruleta de canciones, dúos sorpresa, battle bracket, rey de la casa.</span></div></div>
-        <div class="row"><span class="arrow" style="color:var(--cyan);">→</span><div style="font-size:0.9rem;"><b>Tus puntos cuentan.</b> <span style="color:var(--ink-faint);">Lo que ganas en casa suma a tu ranking en los bares.</span></div></div>
+        <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">Lista automática</div><div class="d">Orden justo, sin favoritos ni discusiones. Máximo por mesa y tiempo por canción configurables.</div></div></div>
+        <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">Pantalla de bar</div><div class="d">TV con la lista en vivo, el que canta y la crew animando. Se conecta a cualquier TV o proyector.</div></div></div>
+        <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">Noches temáticas</div><div class="d">Emo night, rock night, battle de voces. La gente vuelve para defender su corona.</div></div></div>
       </div>
-      <a class="btn" style="background:var(--cyan); color:var(--lime-ink); margin-top:8px;" href="#descargar">Armar mi House Party →</a>
-    </div>
-    <div class="hp-art">
-      <img src="/assets/capi-hero.webp" alt="Capi en la sala" loading="lazy" />
-      <div class="hp-code">
-        <div class="l">CÓDIGO DE FIESTA</div>
-        <div class="v">CAPI-42</div>
-        <div class="n">8 amigos en la lista</div>
-      </div>
-      <div class="hp-say"><b>CAPI:</b> Karaoke en pijama es vida, bro.</div>
-    </div>
-  </div>
-</section>
-
-<section class="section-tight" style="background:var(--surface);">
-  <div class="wrap strip">
-    <div class="card">
-      <div class="tag" style="color:var(--purple);">🎁 RECOMPENSAS</div>
-      <h3>Cantar bien paga</h3>
-      <p>Bronce, plata u oro según lo que vote el bar. Cada nivel es un QR de descuento en tu billetera, canjeable en la caja esa misma noche. Sin puntos abstractos: plata de verdad.</p>
-    </div>
-    <div class="card">
-      <div class="tag" style="color:var(--magenta);">⚔ BATTLE MODE</div>
-      <h3>El público decide</h3>
-      <p>Dos voces, un trono. Todo el bar vota desde su celular mientras cantan. La corona de la noche para quien más estrellas junte.</p>
-    </div>
-    <div class="card">
-      <div class="tag" style="color:var(--lime);">👑 RANKING</div>
-      <h3>Tu corona viaja contigo</h3>
-      <p>Puntos por canción, votos y batallas. Ranking por noche, por bar y por ciudad. Rey o reina de la semana en Santa Cruz.</p>
     </div>
   </div>
 </section>
@@ -429,23 +349,36 @@
   <div class="wrap">
     <div class="crew-head">
       <div>
-        <div class="kicker">LA CREW</div>
-        <h2 style="max-width:22ch;">Una crew boliviana que anima la noche</h2>
+        <div class="kicker">MOE'S MOTTE</div>
+        <h2 style="max-width:22ch;">Tres rockeros cruceños que animan la noche</h2>
       </div>
-      <p style="color:var(--ink-faint); font-size:0.9rem; max-width:40ch;">Diez personajes de Santa Cruz y de todo el país. Te anuncian en la pantalla, te reciben cuando te toca y celebran tu corona. Elige el tuyo al crear tu cuenta.</p>
+      <p style="color:var(--ink-faint); font-size:0.9rem; max-width:40ch;">Riffa, Furia y Turbo son de Santa Cruz y viven el rock como tú. Te anuncian en la pantalla, te reciben cuando te toca y celebran tu corona. Elige al tuyo al entrar.</p>
     </div>
-    <img class="crew-lineup" src="/assets/crew-lineup.webp" alt="La crew completa de KARABOL" loading="lazy" />
+    <img class="crew-lineup" src="/assets/crew-lineup.webp" alt="Moe's Motte, la crew completa" loading="lazy" />
     <div class="crew-grid">
-      <div class="crew-card" style="--accent:var(--lime);"><div class="ph"><img src="/assets/karaboy-hero.webp" alt="Karaboy" loading="lazy" /></div><div class="meta"><div class="name">KARABOY</div><div class="role">El anfitrión</div></div></div>
-      <div class="crew-card" style="--accent:var(--magenta);"><div class="ph"><img src="/assets/elsombrero-hero.webp" alt="El Sombrero" loading="lazy" /></div><div class="meta"><div class="name">EL SOMBRERO</div><div class="role">El host</div></div></div>
-      <div class="crew-card" style="--accent:var(--magenta);"><div class="ph"><img src="/assets/cambita-hero.webp" alt="Cambita" loading="lazy" /></div><div class="meta"><div class="name">CAMBITA</div><div class="role">La diva</div></div></div>
-      <div class="crew-card" style="--accent:var(--lime);"><div class="ph"><img src="/assets/alpacho-hero.webp" alt="Alpacho" loading="lazy" /></div><div class="meta"><div class="name">ALPACHO</div><div class="role">El campeón</div></div></div>
-      <div class="crew-card" style="--accent:var(--magenta);"><div class="ph"><img src="/assets/diablada-hero.webp" alt="Supay" loading="lazy" /></div><div class="meta"><div class="name">SUPAY</div><div class="role">El hype</div></div></div>
-      <div class="crew-card" style="--accent:var(--cyan);"><div class="ph"><img src="/assets/jucumari-hero.webp" alt="Jucumari" loading="lazy" /></div><div class="meta"><div class="name">JUCUMARI</div><div class="role">El vibe</div></div></div>
-      <div class="crew-card" style="--accent:var(--cyan);"><div class="ph"><img src="/assets/paraba-hero.webp" alt="La Paraba" loading="lazy" /></div><div class="meta"><div class="name">LA PARABA</div><div class="role">La bocona</div></div></div>
-      <div class="crew-card" style="--accent:var(--cyan);"><div class="ph"><img src="/assets/taitetu-hero.webp" alt="Taitetú" loading="lazy" /></div><div class="meta"><div class="name">TAITETÚ</div><div class="role">El beat</div></div></div>
-      <div class="crew-card" style="--accent:var(--lime);"><div class="ph"><img src="/assets/laperechola-hero.webp" alt="La Perechola" loading="lazy" /></div><div class="meta"><div class="name">LA PERECHOLA</div><div class="role">La reina</div></div></div>
-      <div class="crew-card" style="--accent:var(--purple);"><div class="ph"><img src="/assets/capi-hero.webp" alt="Capi" loading="lazy" /></div><div class="meta"><div class="name">CAPI</div><div class="role">El tranqui</div></div></div>
+      <div class="crew-card" style="--accent:var(--gold);"><div class="ph"><img src="/assets/riffa-hero.webp" alt="Riffa" loading="lazy" /></div><div class="meta"><div class="name">RIFFA</div><div class="role">El guitarra</div></div></div>
+      <div class="crew-card" style="--accent:var(--magenta);"><div class="ph"><img src="/assets/furia-hero.webp" alt="Furia" loading="lazy" /></div><div class="meta"><div class="name">FURIA</div><div class="role">La voz</div></div></div>
+      <div class="crew-card" style="--accent:var(--cyan);"><div class="ph"><img src="/assets/turbo-hero.webp" alt="Turbo" loading="lazy" /></div><div class="meta"><div class="name">TURBO</div><div class="role">El batería</div></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section-tight" style="background:var(--surface);">
+  <div class="wrap strip" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:32px;">
+    <div class="card">
+      <div class="tag" style="color:var(--magenta);">🎤 OPEN MIC</div>
+      <h3>Miér &amp; Jue</h3>
+      <p>Todas las semanas Moe Taberna abre el mic. La lista arranca temprano y el que llega primero, canta mejor.</p>
+    </div>
+    <div class="card">
+      <div class="tag" style="color:var(--gold);">🤘 SIN REGUETÓN</div>
+      <h3>Rock, no más</h3>
+      <p>Rock, metal, pop rock y baladas de rock. El catálogo de pistas respeta la noche: aquí suena la guitarra.</p>
+    </div>
+    <div class="card">
+      <div class="tag" style="color:var(--cyan);">★ EL BAR VOTA</div>
+      <h3>Tu corona en vivo</h3>
+      <p>Puntos por canción y votos del público en la TV. La mejor voz de la noche se lleva la corona y el respeto.</p>
     </div>
   </div>
 </section>
@@ -453,22 +386,22 @@
 <section id="descargar" class="download">
   <div class="download-glow"></div>
   <h2>¿Te toca?</h2>
-  <p>Descarga KARABOL, escanea tu mesa o arma tu House Party. Gratis para cantantes.</p>
+  <p>Abre la app web, escanea el QR de tu mesa y sube al mic. Gratis para cantantes.</p>
   <div class="ctas">
-    <a class="btn" style="background:var(--ink); color:var(--bg);" href="#"> App Store</a>
-    <a class="btn" style="background:var(--ink); color:var(--bg);" href="#">▶ Google Play</a>
-    <a class="btn btn-outline" href="#bares">Soy un bar</a>
+    <a class="btn btn-solid" href="/app">Abrir App Web 📱</a>
+    <a class="btn btn-outline" href="/board">Ver TV Board →</a>
   </div>
 </section>
 
 <footer>
   <div class="wrap foot-top">
-    <img class="wordmark" src="/assets/logo.webp" alt="KARABOL" />
+    <img class="wordmark" src="/assets/logo.webp" alt="MOE TABERNA" />
     <div class="foot-links">
-      <a href="#">Términos</a><a href="#">Privacidad</a><a href="mailto:hola@karabol.app">Contacto</a><a href="#">Instagram</a>
+      <a href="https://www.instagram.com/moetaberna.sc/" target="_blank" rel="noreferrer">Instagram</a>
+      <a href="#">Términos</a><a href="#">Privacidad</a>
     </div>
   </div>
-  <div class="wrap foot-bottom">© 2026 KARABOL · Santa Cruz de la Sierra, Bolivia</div>
+  <div class="wrap foot-bottom">© 2026 Moe Taberna · Santa Cruz de la Sierra, Bolivia · Open Mic by Karabol</div>
 </footer>
 
 </body>

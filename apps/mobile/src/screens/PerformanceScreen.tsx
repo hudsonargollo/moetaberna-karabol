@@ -64,7 +64,7 @@ export function PerformanceScreen({ route, navigation }: Props) {
         label="TÚ"
         accent={colors.magenta}
         size={140}
-        source={karabol.karaboyHero}
+        source={karabol.furiaHero}
         style={{ marginVertical: spacing.lg }}
       />
       <Text style={styles.score}>{tally.averageVote !== null ? `★ ${tally.averageVote.toFixed(1)}` : '★ —'}</Text>

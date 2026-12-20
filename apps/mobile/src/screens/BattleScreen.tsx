@@ -47,7 +47,7 @@ export function BattleScreen({ route, navigation }: Props) {
         <Text style={styles.roundTagText}>{ROUND.label}</Text>
       </View>
 
-      <Image source={karabol.standoff} style={styles.duel} resizeMode="cover" />
+      <Image source={karabol.stage} style={styles.duel} resizeMode="cover" />
       <View style={styles.duelNames}>
         <Text style={[styles.sideName, { color: colors.magenta }]}>{ROUND.left}</Text>
         <Text style={[styles.sideName, { color: colors.lime }]}>{ROUND.right}</Text>
@@ -87,7 +87,7 @@ export function BattleScreen({ route, navigation }: Props) {
           label="JUCUMARI"
           accent={colors.cyan}
           size={56}
-          source={karabol.bearHero}
+          source={karabol.furiaHero}
           onTap={() => setLineIdx((n) => (n + 1) % MC_LINES.length)}
         />
         <TypedBubble

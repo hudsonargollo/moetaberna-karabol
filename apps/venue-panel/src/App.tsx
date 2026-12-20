@@ -50,7 +50,7 @@ export function App() {
     <div className="app-shell">
       <nav className="topbar">
         <span className="brand">
-          Kara<span className="dot">bol</span>
+          Moe<span className="dot">Taberna</span>
         </span>
         {isSuperAdmin && (
           <button className="tab-btn" onClick={() => setTab('admin')} disabled={tab === 'admin'}>

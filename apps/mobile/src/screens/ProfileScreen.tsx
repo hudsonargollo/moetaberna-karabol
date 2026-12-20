@@ -14,10 +14,9 @@ import { colors, spacing, type } from '../theme';
 type Props = NativeStackScreenProps<RootStackParamList, 'Profile'>;
 
 const CREW = [
-  { label: 'Diablada', accent: colors.magenta, img: karabol.diabladaHero },
-  { label: 'Alpacho', accent: colors.lime, img: karabol.alpachoHero },
-  { label: 'Jucumari', accent: colors.cyan, img: karabol.bearHero },
-  { label: 'Paraba', accent: colors.purple, img: karabol.parabaHero },
+  { label: 'Riffa', accent: colors.gold, img: karabol.riffaHero },
+  { label: 'Furia', accent: colors.magenta, img: karabol.furiaHero },
+  { label: 'Turbo', accent: colors.cyan, img: karabol.turboHero },
 ];
 
 // 08 Perfil — real display name from auth. CANCIONES/PROMEDIO come from
@@ -48,7 +47,7 @@ export function ProfileScreen({ route, navigation }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.banner}>
-        <Image source={karabol.houseparty} style={styles.bannerImg} resizeMode="cover" />
+        <Image source={karabol.bar} style={styles.bannerImg} resizeMode="cover" />
         <TypedBubble accent={colors.purple} text={bio} style={styles.bannerBubble} />
       </View>
 
@@ -71,7 +70,7 @@ export function ProfileScreen({ route, navigation }: Props) {
             <Text style={styles.bio}>{bio}</Text>
           )}
         </View>
-        <MascotBlock label={name.slice(0, 2) || '?'} accent={colors.purple} size={56} source={karabol.karaboyFace} />
+        <MascotBlock label={name.slice(0, 2) || '?'} accent={colors.gold} size={56} source={karabol.riffaHero} />
       </View>
 
       <View style={styles.statsGrid}>

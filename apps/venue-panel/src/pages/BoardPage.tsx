@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { cleanSongTitle } from '@karaokebo/shared';
-import stageWide from '../assets/stage-wide.webp';
+import stageWide from '../assets/stage.webp';
 import logo from '../assets/logo.webp';
-import wordmarkHero from '../assets/wordmark-hero.webp';
-import karaboyHero from '../assets/karaboy-hero.webp';
-import laperecholaHero from '../assets/laperechola-hero.webp';
-import capiHero from '../assets/capi-hero.webp';
+import wordmarkHero from '../assets/wordmark.webp';
+import riffaHero from '../assets/riffa-hero.webp';
+import furiaHero from '../assets/furia-hero.webp';
+import turboHero from '../assets/turbo-hero.webp';
 
 import { API_URL } from '../lib/config';
 
@@ -68,8 +68,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       initialVenueId ||
       queryParams.get('venue') ||
       queryParams.get('slug') ||
-      (typeof localStorage !== 'undefined' ? localStorage.getItem('karabol_board_venue') : null) ||
-      'karabol'
+      (typeof localStorage !== 'undefined' ? localStorage.getItem('moe_board_venue') : null) ||
+      'moetaberna'
     );
   });
   const [availableVenues, setAvailableVenues] = useState<{ id: string; name: string; slug: string }[]>([]);
@@ -105,17 +105,17 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           setAvailableVenues(venues);
           const currentValid = venues.some((v) => v.id === selectedVenue || v.slug === selectedVenue);
           if (!selectedVenue || !currentValid) {
-            const defaultV = venues.find((v) => v.slug === 'karabol') || venues[0];
+            const defaultV = venues.find((v) => v.slug === 'moetaberna') || venues[0];
             setSelectedVenue(defaultV.slug || defaultV.id);
           }
         } else {
-          // No venues returned — fall back to 'karabol' so the board always loads
-          setSelectedVenue('karabol');
+          // No venues returned — fall back to 'moetaberna' so the board always loads
+          setSelectedVenue('moetaberna');
         }
       })
       .catch(() => {
-        // CORS or network error — fall back to 'karabol' so the board always loads
-        if (!cancelled) setSelectedVenue('karabol');
+        // CORS or network error — fall back to 'moetaberna' so the board always loads
+        if (!cancelled) setSelectedVenue('moetaberna');
       });
     return () => {
       cancelled = true;
@@ -123,9 +123,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   }, [selectedVenue]);
 
   useEffect(() => {
-    const venueToPoll = selectedVenue || 'karabol';
+    const venueToPoll = selectedVenue || 'moetaberna';
     try {
-      localStorage.setItem('karabol_board_venue', venueToPoll);
+      localStorage.setItem('moe_board_venue', venueToPoll);
     } catch {}
     let cancelled = false;
 
@@ -315,8 +315,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const showList = !nowPlaying || upcoming.length > 0 || sidebarHovered || Boolean(playbackError);
 
   const fallbackJoinUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/app?slug=${encodeURIComponent(selectedVenue || 'karabol')}`
-    : `https://karabol.clubemkt.online/app?slug=${encodeURIComponent(selectedVenue || 'karabol')}`;
+    ? `${window.location.origin}/app?slug=${encodeURIComponent(selectedVenue || 'moetaberna')}`
+    : `https://moe.clubemkt.digital/app?slug=${encodeURIComponent(selectedVenue || 'moetaberna')}`;
   const joinUrl = data?.joinUrl || fallbackJoinUrl;
   const activeQr = data?.qrImageDataUrl || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=2&data=${encodeURIComponent(joinUrl)}`;
 
@@ -334,7 +334,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         {showSplash && splashSong && (
           <div className="board-splash">
             <div className="board-splash-bg-glow" />
-            <img src={data?.logoUrl || capiHero} alt="" className="board-splash-mascot" />
+            <img src={data?.logoUrl || turboHero} alt="" className="board-splash-mascot" />
             <div className="board-splash-tag">⚡ ¡AHORA EN EL ESCENARIO!</div>
             <div className="board-splash-title scroll-text-wrap">
               <span className="scroll-text">{splashSong.title}</span>
@@ -406,7 +406,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <div className="board-idle-splash">
               <div className="board-idle-bg-glow" />
               <div className="board-idle-header">
-                <img src={data?.logoUrl || wordmarkHero} alt="KARABOL" className="board-idle-logo" />
+                <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" className="board-idle-logo" />
                 <div className="board-idle-venue-pill">📍 {data?.venueName ?? 'ESCENARIO EN VIVO'}</div>
                 <h2>¡Es tu turno de brillar!</h2>
                 <p>Apunta la cámara de tu celular al código QR para entrar a <strong>La Lista</strong> y cantar en vivo</p>
@@ -415,7 +415,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               <div className="board-idle-stage-row">
                 {/* Main Male Character: Karaboy */}
                 <div className="board-idle-mascot mascot-male">
-                  <img src={karaboyHero} alt="Karaboy" className="board-mascot-img" />
+                  <img src={riffaHero} alt="Riffa" className="board-mascot-img" />
                   <span className="board-mascot-badge male">🎤 ¡A romperla!</span>
                 </div>
 
@@ -429,7 +429,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                       <div className="board-idle-qr-placeholder">Cargando código QR...</div>
                     )}
                     <div className="board-idle-qr-footer">
-                      <span className="board-idle-qr-url">karabol.app</span>
+                      <span className="board-idle-qr-url">moe.clubemkt.digital</span>
                       {data?.pin && (
                         <span className="board-idle-qr-pin">PIN DE MESA: <strong>{data.pin}</strong></span>
                       )}
@@ -463,7 +463,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
                 {/* Main Female Character: Reina / La Perechola */}
                 <div className="board-idle-mascot mascot-female">
-                  <img src={laperecholaHero} alt="Reina de la Noche" className="board-mascot-img" />
+                  <img src={furiaHero} alt="Furia" className="board-mascot-img" />
                   <span className="board-mascot-badge female">👑 ¡Canta con estilo!</span>
                 </div>
               </div>
@@ -505,7 +505,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         {nowPlaying && (
           <div className="board-bottom-bar">
             <div className="board-bottom-left">
-              <img src={data?.logoUrl || logo} alt="KARABOL" className="board-bottom-logo" />
+              <img src={data?.logoUrl || logo} alt="MOE TABERNA" className="board-bottom-logo" />
               <span className="board-bottom-tag">
                 {nowPlaying.tableLabel || (nowPlaying.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${nowPlaying.tableId}`)}
               </span>
@@ -562,7 +562,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         <div className="board-rows">
           {upcoming.length === 0 ? (
             <div className="board-empty-lista">
-              <img src={capiHero} alt="" className="board-empty-icon" />
+              <img src={turboHero} alt="" className="board-empty-icon" />
               <strong>La Lista está libre</strong>
               <p>Sé el primero en pedir canción y abrir el escenario</p>
             </div>
@@ -599,7 +599,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           {activeQr && <img src={activeQr} alt="QR" className="board-cta-qr-thumb" />}
           <div className="board-cta-text">
             <div>Escanea para entrar a <strong>La Lista</strong></div>
-            <span className="board-cta-brand">karabol.app</span>
+            <span className="board-cta-brand">moe.clubemkt.digital</span>
             {data?.pin && <span> · PIN: <strong>{data.pin}</strong></span>}
           </div>
         </div>

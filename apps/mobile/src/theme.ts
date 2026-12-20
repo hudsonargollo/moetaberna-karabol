@@ -1,20 +1,31 @@
-// KARABOL App UI v1 — dark stage, neon crew. RN can't load the display
-// webfonts (Sora/Geist) as cheaply as a browser can, so this leans on the
-// system font + heavy weights + letter-spacing instead, same tradeoff as
-// the previous palette made.
+// MOE TABERNA OPEN MIC app UI — real bar branding scraped from Instagram.
+// The brand is the golden graffiti "Moe" script on black with hot-magenta rock
+// lasers (see the bar's own posters), so the palette is gold + magenta +
+// near-black with an electric-blue tertiary. RN can't load the display webfonts
+// as cheaply as a browser can, so this leans on the system font + heavy weights
+// + letter-spacing, same tradeoff the previous palette made.
 export const colors = {
-  bg: '#0c0e10',
-  surface: '#121416',
-  surface2: '#1c1e20',
-  surface3: '#0c0e10',
-  ink: '#e2e2e5',
-  inkSoft: '#b7b8ba',
-  inkFaint: '#898a8b',
-  lime: '#c7f300',
-  limeInk: '#0c0e10',
-  magenta: '#ff2ea6',
-  cyan: '#2ee6ff',
-  purple: '#d8b9ff',
+  // Near-black stage backgrounds sampled from the bar's logo/posters (#0F0F0F).
+  bg: '#0d0d0f',
+  surface: '#141416',
+  surface2: '#1d1d21',
+  surface3: '#0d0d0f',
+  ink: '#f2f2f2',
+  inkSoft: '#b9b9bd',
+  inkFaint: '#87878c',
+  // Brand primary: the golden-yellow of the "Moe" script (#FEF91B -> #FFD60A).
+  gold: '#ffd60a',
+  goldInk: '#0d0d0f',
+  // Legacy alias: older screens reference `lime` as the primary accent; it now
+  // resolves to the brand gold so the whole app re-palettes at once.
+  lime: '#ffd60a',
+  limeInk: '#0d0d0f',
+  // Rock-laser hot pink/magenta from the bar's posters.
+  magenta: '#ff2e7e',
+  // Cool electric-blue tertiary (navy family from the poster gradient).
+  cyan: '#3e8bff',
+  navy: '#123a6b',
+  purple: '#b07cff',
   silver: '#c7ccd3',
   bronze: '#c17a3f',
   danger: '#ef4a5c',

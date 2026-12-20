@@ -6,7 +6,7 @@ export function getSocket(token: string): Socket {
   if (socket) return socket;
   const origin = typeof window !== 'undefined' && window.location.origin
     ? window.location.origin
-    : 'https://karabol.clubemkt.online';
+    : 'https://moe.clubemkt.digital';
   socket = io(origin, {
     path: '/api/socket.io',
     auth: { token },
