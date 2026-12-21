@@ -8,7 +8,7 @@
 //                red tufted banquette, then a run of red high-back booths
 //   · floor    → light tile grid of wooden X-leg trestle tables, each with a
 //                number tent, sanitiser bottle and black leather ottomans
-//   · ceiling  → black, white ceiling fans, light panels, stage truss
+//   · ceiling  → black, light panels, stage truss
 // Every table is a raycast target — tapping one opens the table-reservation
 // form, which posts to the API.
 //
@@ -211,14 +211,11 @@ export async function initBarScene(container) {
   const wainscot = place(box(0.12, 1.15, 10, M.woodDark), ROOM.halfW - 0.06, 0.58, 1.2);
   wainscot.material = M.woodDark;
 
-  // ceiling + beams
+  // ceiling
   const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.halfW * 2, depth), new THREE.MeshStandardMaterial({ color: 0x0f0f11, roughness: 1 }));
   ceiling.rotation.x = Math.PI / 2;
   ceiling.position.set(0, ROOM.height, (ROOM.zFront + ROOM.zBack) / 2);
   scene.add(ceiling);
-  for (let i = 0; i < 4; i++) {
-    place(box(ROOM.halfW * 2, 0.16, 0.16, M.black), 0, ROOM.height - 0.1, ROOM.zBack + 2 + i * 3.6);
-  }
   // recessed light panels
   const panelMat = glow(0xfff0cf, 0.3);
   [[-2.6, 1.4], [3.2, 2.6], [-1.4, 5.6], [3.4, 6.6]].forEach(([x, z]) => {
@@ -226,30 +223,6 @@ export async function initBarScene(container) {
     p.rotation.x = Math.PI / 2;
     p.position.set(x, ROOM.height - 0.06, z);
     scene.add(p);
-  });
-
-  // ceiling fans (blades spin in the render loop)
-  const fans = [];
-  const bladeMat = new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.75 });
-  [[-3.2, -1.0], [3.0, 2.0], [-2.8, 5.0]].forEach(([x, z]) => {
-    const g = new THREE.Group();
-    g.position.set(x, ROOM.height - 0.04, z);
-    const rod = cyl(0.04, 0.04, 0.4, M.chrome, 10); rod.position.y = -0.2; g.add(rod);
-    const motor = cyl(0.14, 0.12, 0.12, M.chrome, 16); motor.position.y = -0.44; g.add(motor);
-    const hub = cyl(0.06, 0.06, 0.05, M.chrome, 12); hub.position.y = -0.52; g.add(hub);
-    const blades = new THREE.Group();
-    blades.position.y = -0.5;
-    for (let i = 0; i < 4; i++) {
-      const b = box(0.86, 0.025, 0.17, bladeMat);
-      b.position.x = 0.55;
-      const arm = new THREE.Group();
-      arm.rotation.y = (i * Math.PI) / 2;
-      arm.add(b);
-      blades.add(arm);
-    }
-    g.add(blades);
-    fans.push(blades);
-    scene.add(g);
   });
 
   // ---- STAGE (far end) ----
@@ -751,13 +724,12 @@ export async function initBarScene(container) {
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {
     const t = clock.getElapsedTime();
-    // stage rig breathes, neon flickers, fans spin
+    // stage rig breathes, neon flickers
     stageSpot.intensity = 130 + Math.sin(t * 2.2) * 30;
     stageGlowLight.intensity = 40 + Math.sin(t * 1.4 + 1) * 10;
     neon.material.opacity = 0.85 + Math.sin(t * 3.1) * 0.15;
     cheers.material.opacity = 0.75 + Math.sin(t * 4.3) * 0.12;
     ledStrip.material.opacity = 0.65 + Math.sin(t * 1.8) * 0.2;
-    fans.forEach((f, i) => { f.rotation.y += 0.02 + i * 0.004; });
     // idle: slow drift so the room feels alive on first load
     if (!down && performance.now() - lastInput > 6000) {
       orbit.theta += 0.0007;
