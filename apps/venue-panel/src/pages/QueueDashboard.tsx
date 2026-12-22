@@ -54,6 +54,14 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
 
   const listRef = useRef<HTMLDivElement>(null);
   const noticeTimer = useRef<number | null>(null);
+  // What a drag started from, and where the row last previewed. Both are refs on
+  // purpose: a fast flick fires the last pointermove and the pointerup in the same
+  // task, so the `order` captured in this render's closure is still one slot behind
+  // and the drop lands short of where the host lifted their finger.
+  const dragStart = useRef<string[]>([]);
+  const dragPreview = useRef<number | null>(null);
+  const dragLastY = useRef<number | null>(null);
+  const dragging = useRef(false);
 
   const flash = useCallback((message: string) => {
     setNotice(message);
@@ -161,35 +169,83 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
   }
 
   // --- drag and drop (pointer events: mouse, pen and touch alike) ---
+
+  /** Which slot the pointer at `y` sits over, measured from the rows as they are now. */
+  function slotAt(y: number) {
+    const nodes = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-row]') ?? []);
+    if (!nodes.length) return -1;
+    for (let i = 0; i < nodes.length; i++) {
+      const rect = nodes[i].getBoundingClientRect();
+      if (y < rect.top + rect.height / 2) return i;
+    }
+    return nodes.length - 1;
+  }
+
   function gripDown(e: React.PointerEvent, id: string) {
     if (e.button !== undefined && e.button !== 0) return;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    dragging.current = true;
+    dragStart.current = [...order];
+    dragPreview.current = order.indexOf(id);
+    dragLastY.current = e.clientY;
     setDragId(id);
     setError(null);
   }
 
   function listMove(e: React.PointerEvent) {
-    if (!dragId) return;
-    const nodes = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-row]') ?? []);
-    if (!nodes.length) return;
-    const from = nodes.findIndex((n) => n.dataset.row === dragId);
-    let to = nodes.length - 1;
-    for (let i = 0; i < nodes.length; i++) {
-      const rect = nodes[i].getBoundingClientRect();
-      if (e.clientY < rect.top + rect.height / 2) {
-        to = i;
-        break;
-      }
-    }
-    if (to !== from) setOrder((cur) => moveId(cur, dragId, to));
+    if (!dragging.current || !dragId) return;
+    dragLastY.current = e.clientY;
+    const to = slotAt(e.clientY);
+    if (to === -1 || to === dragPreview.current) return;
+    dragPreview.current = to;
+    const base = dragStart.current.length ? dragStart.current : order;
+    setOrder(moveId(base, dragId, to));
   }
 
-  function listUp() {
-    if (!dragId) return;
+  /**
+   * Commits the drag. The release coordinate wins over the last preview: Chrome
+   * coalesces pointermove events, so on a fast flick the preview still on screen
+   * when the finger lifts can be a slot short of where the host meant it to land.
+   */
+  function finishDrag(clientY?: number) {
+    if (!dragging.current || !dragId) return;
+    dragging.current = false;
     const dropped = dragId;
+    // Prefer the release coordinate; fall back to the last position the pointer was
+    // actually seen at, which is what a cancelled gesture (lost capture, scroll
+    // takeover) leaves us with. Neither may be the slot the preview last painted.
+    const y = typeof clientY === 'number' ? clientY : dragLastY.current ?? undefined;
+    let to = dragPreview.current ?? -1;
+    if (typeof y === 'number') {
+      const at = slotAt(y);
+      if (at !== -1) to = at;
+    }
+    const base = dragStart.current.length ? dragStart.current : order;
+    const next = to === -1 ? order : moveId(base, dropped, to);
+    dragStart.current = [];
+    dragPreview.current = null;
+    dragLastY.current = null;
     setDragId(null);
-    commitOrder(order, order.indexOf(dropped) === -1);
+    void commitOrder(next, !next.includes(dropped));
   }
+
+  // Listening on the window, not on the list: the pointer can leave the list's box
+  // mid-drag, and ending the drag there used to freeze it a slot early. Capture on
+  // the grip guarantees the up event arrives; if a browser doesn't support capture,
+  // the window still hears it.
+  useEffect(() => {
+    if (!dragId) return;
+    const up = (e: PointerEvent) => finishDrag(e.clientY);
+    const cancel = () => finishDrag();
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
+    return () => {
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+    };
+    // finishDrag reads refs and the current render's dragId, never the preview state.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dragId]);
 
   const singerOptions = singers.map((s) => s.displayName);
 
@@ -289,9 +345,6 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
               className="queue-list"
               ref={listRef}
               onPointerMove={listMove}
-              onPointerUp={listUp}
-              onPointerCancel={listUp}
-              onPointerLeave={() => dragId && listUp()}
             >
               {rows.map((entry, i) => (
                 <div key={entry.id} className={`queue-row ${dragId === entry.id ? 'dragging' : ''}`} data-row={entry.id}>

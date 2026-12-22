@@ -19,6 +19,14 @@ PUBLIC_APP_URL=https://moe.clubemkt.digital
 ADMIN_EMAIL=
 ADMIN_PASSWORD=
 
+# Required for song search and the pre-flight embeddability check. Without it
+# /youtube/search answers an empty list for hosts AND patrons, and every video
+# plays unchecked (checkPlayability fails open) — nothing errors, so it reads as
+# "YouTube has no version of that song". Keys: Google Cloud Console > the
+# project's API credentials, with the YouTube Data API v3 enabled.
+YOUTUBE_API_KEY=
+YOUTUBE_REGION_CODE=BO
+
 # Optional — Google sign-in stays hidden in the app/panel when unset.
 # GOOGLE_CLIENT_ID=
 # GOOGLE_CLIENT_SECRET=
