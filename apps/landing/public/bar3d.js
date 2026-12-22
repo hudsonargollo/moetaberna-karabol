@@ -1,14 +1,24 @@
 // Interactive 3D recreation of Moe Taberna for the landing page.
 // Built on the vendored three.js module (./vendor/three.module.min.js) and
-// modelled on the walkthrough video of the real bar (moe3d.mov):
-//   · far end  → low stage, magenta-lit drum kit, yellow "Moe" neon, PAR truss
-//   · right    → long bar counter with green under-glow, chrome stools with red
-//                cushions, back bar with glowing beer coolers and neon signs
-//   · left     → entrance partition (wood mural + brick + "CHEERS!" neon),
-//                red tufted banquette, then a run of red high-back booths
-//   · floor    → light tile grid of wooden X-leg trestle tables, each with a
-//                number tent, sanitiser bottle and black leather ottomans
-//   · ceiling  → black, light panels, stage truss
+// laid out to the owner's floor plan of the real bar:
+//
+//        back wall (z-)  ┌ office ┬──────── BAR WALL ────────┐
+//                        │        │  L-shaped counter + stools│
+//        left wall (x-)  │ STAGE  │  (back-bar, coolers, neon)│
+//                        │ (kit + │   ○ ○ ○ ○ ○ ○  ← barrow   │
+//                        │  neon) │                           │
+//                        ├────────┤        ▣ ▣  ← high tables │
+//                        │ W.C    │  ▣ ▣                      │
+//        front (z+)      └ W.C ───┴──── COUCH ────┬ TV ───────┘
+//
+//   · left  → raised stage with the magenta-lit drum kit and the yellow
+//             "Moe" neon on the wall behind it
+//   · back  → bar wall: shelves, glowing beer coolers, neon signs, and the
+//             L-shaped counter with its row of chrome stools
+//   · front → long red couch against the wall; entrance / W.C block with the
+//             beer-mug mural and the "CHEERS!" neon on the left
+//   · floor → light tile, X-leg trestle tables with number tents, sanitiser
+//             bottles and black leather ottomans
 // Every table is a raycast target — tapping one opens the table-reservation
 // form, which posts to the API.
 //
@@ -27,45 +37,42 @@ const FALLBACK_TABLES = [
   { id: 'local-3', label: 'Mesa 3' }, { id: 'local-4', label: 'Mesa 4' },
   { id: 'local-5', label: 'Mesa 5' }, { id: 'local-6', label: 'Mesa 6' },
   { id: 'local-7', label: 'Mesa 7' }, { id: 'local-8', label: 'Mesa 8' },
-  { id: 'local-9', label: 'Mesa 9' }, { id: 'local-10', label: 'Mesa 10' },
-  { id: 'local-11', label: 'Barra 1' }, { id: 'local-12', label: 'Barra 2' },
+  { id: 'local-9', label: 'Barra 1' }, { id: 'local-10', label: 'Barra 2' },
 ];
 
 const PALETTE = {
   bg: 0x0a0a0c,
   wall: 0x1b1a1c,
   brick: 0x55291f,
-  brickDark: 0x3d1d17,
   wood: 0x8a5c2e,        // table tops
   woodWarm: 0x9c6a34,    // trestle legs
   woodDark: 0x4a3220,    // bar top / wainscot
-  plank: 0x6e4a28,       // entrance partition panelling
+  plank: 0x6e4a28,       // entrance / W.C panelling
   tile: 0xbdbab2,
   tileLine: 0x8d8a83,
   black: 0x101012,
   chrome: 0xc9ccd2,
-  red: 0xa32233,         // leather banquettes / stool cushions
+  red: 0xa32233,         // leather couch / stools / banquettes
   redDeep: 0x7d1a28,
   gold: 0xffd60a,        // Moe neon
   amber: 0xffb43c,
   magenta: 0xff2e7e,
   violet: 0x9a3cff,
   green: 0x2bd66b,       // bar under-glow / coolers
-  blue: 0x3e8bff,
   cream: 0xf3e6c8,
 };
 
-// Room footprint (metres-ish). Depth runs from the entrance (z = +9) to the
-// stage wall (z = -7.5).
-const ROOM = { halfW: 7.5, zFront: 9.2, zBack: -7.8, height: 4.25 };
+// Room footprint (metres-ish): 16 wide × 12 deep, matching the plan's ratio.
+const ROOM = { halfW: 8, zFront: 6.2, zBack: -6.2, height: 4.1 };
 
-// Twelve floor positions following the real arrangement: three columns
-// (left / centre / right) staggered from the stage down to the entrance.
+// Table positions taken from the plan: a 2×2 block in front of the stage, two
+// high tables on the right, one by the couch, one round table, and the two
+// "Barra" spots at the end of the counter.
 const TABLE_SPOTS = [
-  [-4.2, 0.8], [-0.6, 0.8], [2.6, 0.8],
-  [-4.2, 2.8], [-0.6, 2.8], [2.6, 2.8],
-  [-4.2, 4.8], [-0.6, 4.8], [2.6, 4.8],
-  [-4.2, 6.8], [-0.6, 6.8], [2.6, 6.8],
+  [-4.4, -2.2], [-2.0, -2.2], [-4.4, 0.2], [-2.0, 0.2],
+  [1.4, 0.4], [4.4, 0.4],
+  [-0.6, 3.4], [-3.6, 3.6],
+  [0.2, -1.4], [3.2, -1.6],
 ];
 
 export async function initBarScene(container) {
@@ -81,17 +88,16 @@ export async function initBarScene(container) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(PALETTE.bg);
-  scene.fog = new THREE.Fog(PALETTE.bg, 16, 40);
+  scene.fog = new THREE.Fog(PALETTE.bg, 15, 38);
 
   const camera = new THREE.PerspectiveCamera(55, container.clientWidth / container.clientHeight, 0.1, 120);
 
   // ---- spherical orbit camera ----
-  // The camera is kept *inside* the room (below the ceiling, away from the
-  // walls) so orbiting never shows the black void outside the shell.
-  const target = new THREE.Vector3(0.1, 1.25, -1.4);
-  const orbit = { theta: -0.12, phi: 1.30, radius: 10.5 };
-  const LIMITS = { phiMin: 0.55, phiMax: 1.45, rMin: 4.5, rMax: 15 };
-  const INSIDE = { x: ROOM.halfW - 0.7, zFront: ROOM.zFront - 0.7, zBack: ROOM.zBack + 0.7, yMin: 1.0, yMax: ROOM.height - 0.35 };
+  // Kept inside the room shell so orbiting never shows the black void outside.
+  const target = new THREE.Vector3(-0.6, 1.2, -0.8);
+  const orbit = { theta: 0.42, phi: 1.28, radius: 9.4 };
+  const LIMITS = { phiMin: 0.55, phiMax: 1.45, rMin: 4.5, rMax: 14 };
+  const INSIDE = { x: ROOM.halfW - 0.8, zFront: ROOM.zFront - 0.8, zBack: ROOM.zBack + 0.9, yMin: 1.0, yMax: ROOM.height - 0.4 };
   function applyCamera() {
     orbit.phi = Math.min(LIMITS.phiMax, Math.max(LIMITS.phiMin, orbit.phi));
     orbit.radius = Math.min(LIMITS.rMax, Math.max(LIMITS.rMin, orbit.radius));
@@ -108,11 +114,10 @@ export async function initBarScene(container) {
   }
   applyCamera();
 
-  // ---- shared materials ----
+  // ---- shared materials + helpers ----
   const M = {
     wall: new THREE.MeshStandardMaterial({ color: PALETTE.wall, roughness: 0.95 }),
     brick: new THREE.MeshStandardMaterial({ color: PALETTE.brick, roughness: 0.95 }),
-    brickDark: new THREE.MeshStandardMaterial({ color: PALETTE.brickDark, roughness: 0.95 }),
     plank: new THREE.MeshStandardMaterial({ color: PALETTE.plank, roughness: 0.85 }),
     wood: new THREE.MeshStandardMaterial({ color: PALETTE.wood, roughness: 0.5 }),
     woodWarm: new THREE.MeshStandardMaterial({ color: PALETTE.woodWarm, roughness: 0.65 }),
@@ -128,282 +133,233 @@ export async function initBarScene(container) {
   const glow = (hex, opacity = 0.9) => new THREE.MeshBasicMaterial({
     color: hex, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false,
   });
-  const emissive = (hex, intensity = 1.4) => new THREE.MeshStandardMaterial({
-    color: 0x0e0e10, emissive: hex, emissiveIntensity: intensity, roughness: 0.6,
-  });
-
   const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
   const cyl = (rt, rb, h, mat, seg = 20) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), mat);
-  const place = (mesh, x, y, z) => { mesh.position.set(x, y, z); scene.add(mesh); return mesh; };
+  const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); scene.add(mesh); return mesh; };
 
   // ---- lighting ----
-  scene.add(new THREE.AmbientLight(0x50505a, 0.55));
+  scene.add(new THREE.AmbientLight(0x50505a, 0.6));
   scene.add(new THREE.HemisphereLight(0x3a3a4a, 0x1a1208, 0.45));
 
-  const key = new THREE.DirectionalLight(0xffe3b8, 0.55);
-  key.position.set(-4, 8, 9);
+  const key = new THREE.DirectionalLight(0xffe3b8, 0.5);
+  key.position.set(6, 8, 9);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.left = -12; key.shadow.camera.right = 12;
   key.shadow.camera.top = 12; key.shadow.camera.bottom = -12;
   scene.add(key);
 
-  // stage: magenta wash + a purple spot on the kit
-  const stageSpot = new THREE.SpotLight(PALETTE.magenta, 140, 18, Math.PI / 5.5, 0.45, 1.6);
-  stageSpot.position.set(0, 3.9, -3.4);
-  stageSpot.target.position.set(0, 0.7, -6.2);
+  // stage: magenta wash from the room side + a purple pool on the kit
+  const stageSpot = new THREE.SpotLight(PALETTE.magenta, 150, 16, Math.PI / 5, 0.5, 1.6);
+  stageSpot.position.set(-3.2, 3.7, -0.6);
+  stageSpot.target.position.set(-6.9, 0.7, -0.7);
   scene.add(stageSpot, stageSpot.target);
-  const stageGlowLight = new THREE.PointLight(PALETTE.violet, 45, 14, 2);
-  stageGlowLight.position.set(0, 1.7, -5.9);
+  const stageGlowLight = new THREE.PointLight(PALETTE.violet, 45, 12, 2);
+  stageGlowLight.position.set(-6.4, 1.7, -0.7);
   scene.add(stageGlowLight);
 
   // bar: warm ceiling wash + green under-counter spill
-  const barLight = new THREE.PointLight(PALETTE.amber, 55, 16, 2);
-  barLight.position.set(5.4, 3.2, 3.4);
+  const barLight = new THREE.PointLight(PALETTE.amber, 55, 15, 2);
+  barLight.position.set(4.6, 3.1, -3.0);
   scene.add(barLight);
-  const barGreen = new THREE.PointLight(PALETTE.green, 22, 9, 2);
-  barGreen.position.set(4.7, 0.55, 4.2);
+  const barGreen = new THREE.PointLight(PALETTE.green, 20, 8, 2);
+  barGreen.position.set(4.4, 0.6, -3.2);
   scene.add(barGreen);
 
-  // entrance: amber glow off the "CHEERS!" neon
-  const entranceLight = new THREE.PointLight(0xff8a3c, 30, 13, 2);
-  entranceLight.position.set(-5.2, 2.9, 6.4);
+  // entrance / W.C block: amber glow off the "CHEERS!" neon
+  const entranceLight = new THREE.PointLight(0xff8a3c, 28, 12, 2);
+  entranceLight.position.set(-4.2, 2.8, 4.4);
   scene.add(entranceLight);
 
+  const width = ROOM.halfW * 2, depth = ROOM.zFront - ROOM.zBack;
+  const zMid = (ROOM.zFront + ROOM.zBack) / 2;
+
   // ---- floor: light tile with a grout grid ----
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.halfW * 2, ROOM.zFront - ROOM.zBack), M.tile);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), M.tile);
   floor.rotation.x = -Math.PI / 2;
-  floor.position.z = (ROOM.zFront + ROOM.zBack) / 2;
+  floor.position.z = zMid;
   floor.receiveShadow = true;
   scene.add(floor);
-
   const groutMat = new THREE.MeshStandardMaterial({ color: PALETTE.tileLine, roughness: 0.8 });
-  const depth = ROOM.zFront - ROOM.zBack;
-  for (let i = 0; i <= 14; i++) {
+  for (let i = 0; i <= 15; i++) {
     const strip = box(0.05, 0.012, depth, groutMat);
-    strip.position.set(-ROOM.halfW + (i * ROOM.halfW * 2) / 14, 0.006, (ROOM.zFront + ROOM.zBack) / 2);
+    strip.position.set(-ROOM.halfW + (i * width) / 15, 0.006, zMid);
     scene.add(strip);
   }
-  for (let i = 0; i <= 19; i++) {
-    const strip = box(ROOM.halfW * 2, 0.012, 0.05, groutMat);
-    strip.position.set(0, 0.006, ROOM.zBack + (i * depth) / 19);
+  for (let i = 0; i <= 11; i++) {
+    const strip = box(width, 0.012, 0.05, groutMat);
+    strip.position.set(0, 0.006, ROOM.zBack + (i * depth) / 11);
     scene.add(strip);
   }
 
-  // ---- shell: walls, ceiling, wainscot ----
-  place(box(ROOM.halfW * 2, ROOM.height, 0.4, M.wall), 0, ROOM.height / 2, ROOM.zBack);
-  const leftWall = place(box(0.4, ROOM.height, depth, M.wall), -ROOM.halfW - 0.2, ROOM.height / 2, (ROOM.zFront + ROOM.zBack) / 2);
-  place(box(0.4, ROOM.height, depth, M.wall), ROOM.halfW + 0.2, ROOM.height / 2, (ROOM.zFront + ROOM.zBack) / 2);
-  leftWall.visible = true;
+  // ---- shell ----
+  add(box(width, ROOM.height, 0.4, M.wall), 0, ROOM.height / 2, ROOM.zBack);      // back (bar wall)
+  add(box(width, ROOM.height, 0.4, M.wall), 0, ROOM.height / 2, ROOM.zFront);      // front (couch wall)
+  add(box(0.4, ROOM.height, depth, M.wall), -ROOM.halfW, ROOM.height / 2, zMid);   // left (stage wall)
+  add(box(0.4, ROOM.height, depth, M.wall), ROOM.halfW, ROOM.height / 2, zMid);    // right
 
-  // front (entrance) wall with a doorway, plus the brick pier seen at the door
-  place(box(4.2, ROOM.height, 0.4, M.wall), -5.4, ROOM.height / 2, ROOM.zFront);
-  place(box(7.8, ROOM.height, 0.4, M.wall), 3.6, ROOM.height / 2, ROOM.zFront);
-  place(box(3.0, 1.1, 0.4, M.wall), -1.5, ROOM.height - 0.55, ROOM.zFront);
-  const brickCol = place(box(1.4, ROOM.height, 0.35, M.brick), -6.8, ROOM.height / 2, ROOM.zFront - 0.45);
-  for (let i = 0; i < 9; i++) {
-    const course = box(1.4, 0.06, 0.06, new THREE.MeshStandardMaterial({ color: 0x2a1410, roughness: 1 }));
-    course.position.set(-6.8, 0.35 + i * 0.44, ROOM.zFront - 0.65);
-    scene.add(course);
-  }
-
-  // dark wood wainscot along the right wall (behind the booths)
-  const wainscot = place(box(0.12, 1.15, 10, M.woodDark), ROOM.halfW - 0.06, 0.58, 1.2);
-  wainscot.material = M.woodDark;
-
-  // ceiling
-  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(ROOM.halfW * 2, depth), new THREE.MeshStandardMaterial({ color: 0x0f0f11, roughness: 1 }));
+  const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), new THREE.MeshStandardMaterial({ color: 0x0f0f11, roughness: 1 }));
   ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.set(0, ROOM.height, (ROOM.zFront + ROOM.zBack) / 2);
+  ceiling.position.set(0, ROOM.height, zMid);
   scene.add(ceiling);
-  // recessed light panels
   const panelMat = glow(0xfff0cf, 0.3);
-  [[-2.6, 1.4], [3.2, 2.6], [-1.4, 5.6], [3.4, 6.6]].forEach(([x, z]) => {
+  [[-3.4, -1.4], [3.0, -0.4], [-1.0, 3.0], [5.0, 2.6]].forEach(([x, z]) => {
     const p = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), panelMat);
     p.rotation.x = Math.PI / 2;
     p.position.set(x, ROOM.height - 0.06, z);
     scene.add(p);
   });
 
-  // ---- STAGE (far end) ----
-  const stage = place(box(6.4, 0.4, 3.4, new THREE.MeshStandardMaterial({ color: 0x1d1712, roughness: 0.8 })), 0, 0.2, -6.0);
+  // ---- STAGE along the left wall ----
+  const stage = add(box(2.1, 0.4, 6.0, new THREE.MeshStandardMaterial({ color: 0x1d1712, roughness: 0.8 })), -6.95, 0.2, -0.7);
   stage.receiveShadow = true;
-  // magenta lip light along the stage edge
-  const stageLip = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.1, 0.06), glow(PALETTE.magenta, 0.85));
-  place(stageLip, 0, 0.42, -4.32);
+  const stageLip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 6.0), glow(PALETTE.magenta, 0.85));
+  add(stageLip, -5.9, 0.42, -0.7);
 
-  // yellow "Moe" neon above the kit (additive wordmark: dark bg drops out)
+  // yellow "Moe" neon on the stage wall (additive wordmark: dark bg drops out)
   const wordmarkTex = await new Promise((resolve) => {
     new THREE.TextureLoader().load('/assets/wordmark.webp?v=3', (tex) => { tex.colorSpace = THREE.SRGBColorSpace; resolve(tex); }, undefined, () => resolve(null));
   });
-  const neonMat = new THREE.MeshBasicMaterial({ map: wordmarkTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   const neonAspect = 970 / 1600;
-  const neon = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6 * neonAspect), neonMat);
-  neon.position.set(0, 3.0, ROOM.zBack + 0.28);
+  const neonMat = new THREE.MeshBasicMaterial({ map: wordmarkTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  const neon = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3.4 * neonAspect), neonMat);
+  neon.rotation.y = Math.PI / 2;
+  neon.position.set(-7.62, 2.85, -0.7);
   scene.add(neon);
-  // drum kit
+
+  // drum kit, facing into the room (+X)
   const shellMat = new THREE.MeshStandardMaterial({ color: 0x6d1233, roughness: 0.35, metalness: 0.35, emissive: 0x4a0c34, emissiveIntensity: 1.1 });
   const brass = new THREE.MeshStandardMaterial({ color: 0xd9b44a, roughness: 0.32, metalness: 0.85 });
   const stick = new THREE.MeshStandardMaterial({ color: 0x1a1a1d, roughness: 0.6, metalness: 0.4 });
   const standOf = (x, y, z, h) => { const s = cyl(0.028, 0.045, h, stick, 8); s.position.set(x, y, z); scene.add(s); return s; };
 
   const kick = cyl(0.56, 0.56, 0.52, shellMat, 28);
-  kick.rotation.x = Math.PI / 2;
-  kick.position.set(0, 0.98, -5.5);
+  kick.rotation.z = Math.PI / 2;
+  kick.position.set(-7.1, 1.0, -0.7);
   kick.castShadow = true;
   scene.add(kick);
   const kickHead = new THREE.Mesh(new THREE.CircleGeometry(0.53, 28), new THREE.MeshStandardMaterial({
     color: 0xf1e6d8, roughness: 0.7, emissive: 0x5a1a44, emissiveIntensity: 0.7,
   }));
-  kickHead.position.set(0, 0.98, -5.23);
+  kickHead.rotation.y = Math.PI / 2;
+  kickHead.position.set(-6.83, 1.0, -0.7);
   scene.add(kickHead);
 
   const tomGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.34, 22);
-  [[-0.44, 1.55, -5.62], [0.44, 1.55, -5.62]].forEach(([x, y, z]) => {
+  [[-7.2, 1.56, -1.3], [-7.2, 1.56, -0.1]].forEach(([x, y, z]) => {
     const tom = new THREE.Mesh(tomGeo, shellMat);
     tom.position.set(x, y, z);
-    tom.rotation.x = -0.22;
-    tom.rotation.z = x < 0 ? 0.12 : -0.12;
+    tom.rotation.x = 0.2;
+    tom.rotation.z = -0.18;
     scene.add(tom);
   });
   const floorTom = cyl(0.32, 0.32, 0.44, shellMat, 22);
-  floorTom.position.set(1.15, 0.92, -5.15);
+  floorTom.position.set(-6.75, 0.94, 0.6);
   scene.add(floorTom);
   const snare = cyl(0.24, 0.24, 0.22, new THREE.MeshStandardMaterial({ color: 0xb9bec6, roughness: 0.3, metalness: 0.8 }), 22);
-  snare.position.set(-0.95, 0.92, -5.05);
+  snare.position.set(-6.6, 0.94, -1.75);
   scene.add(snare);
   const throne = cyl(0.24, 0.22, 0.14, M.ottoman, 18);
-  throne.position.set(0, 0.62, -4.7);
+  throne.position.set(-7.5, 0.62, -0.7);
   scene.add(throne);
-  standOf(0, 0.31, -4.7, 0.62);
+  standOf(-7.5, 0.31, -0.7, 0.62);
 
   const cymGeo = new THREE.CylinderGeometry(0.44, 0.44, 0.025, 26);
-  [[-1.45, 1.72, -5.5, 1.0], [1.5, 1.62, -5.7, 0.85]].forEach(([x, y, z, h]) => {
+  [[-7.35, 1.7, -2.3, 1.0], [-7.35, 1.6, 0.95, 0.85]].forEach(([x, y, z, h]) => {
     const c = new THREE.Mesh(cymGeo, brass);
     c.position.set(x, y, z);
-    c.rotation.z = x < 0 ? 0.16 : -0.16;
+    c.rotation.x = 0.16;
     scene.add(c);
     standOf(x, 0.4 + h / 2 + 0.2, z, h + 0.4);
   });
-  // hi-hat pair
-  [-1.05, -0.98].forEach((y, i) => {
-    const hh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 22), brass);
-    hh.position.set(-1.5, y, -4.95);
-    hh.rotation.z = 0.08;
-    scene.add(hh);
-    if (i === 0) standOf(-1.5, 0.65, -4.95, 1.3);
-  });
+  const hh = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 22), brass);
+  hh.position.set(-6.85, 1.05, -2.0);
+  hh.rotation.x = 0.08;
+  scene.add(hh);
+  standOf(-6.85, 0.65, -2.0, 1.3);
 
-  // mic stand at the front of the stage
-  standOf(0.1, 0.9, -4.55, 1.4);
+  // mic stand at the stage edge
+  standOf(-6.1, 0.95, -0.7, 1.4);
   const mic = new THREE.Mesh(new THREE.SphereGeometry(0.07, 12, 10), stick);
-  mic.position.set(0.1, 1.62, -4.5);
+  mic.position.set(-6.05, 1.68, -0.7);
   scene.add(mic);
 
-  // PA stacks + amp rack
+  // PA stacks at both ends of the stage + amp rack
   const paMat = new THREE.MeshStandardMaterial({ color: 0x121214, roughness: 0.9 });
-  [[-3.5, -6.4], [-3.5, -5.4]].forEach(([x, z]) => { const s = box(0.8, 1.1, 0.6, paMat); s.position.set(x, 0.95, z); scene.add(s); });
-  place(box(0.8, 0.5, 0.6, paMat), -3.5, 1.75, -5.9);
-  const amp = place(box(0.9, 0.6, 0.5, paMat), 3.3, 0.7, -6.3);
-  amp.castShadow = true;
-
-  // lighting truss over the stage with coloured PAR cans
-  const trussMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.6, metalness: 0.6 });
-  const truss = new THREE.Group();
-  truss.position.set(0, 3.65, -3.9);
-  truss.add(box(6.8, 0.1, 0.1, trussMat));
-  const trussBack = box(6.8, 0.1, 0.1, trussMat); trussBack.position.z = -0.7; truss.add(trussBack);
-  [-3.35, 3.35].forEach((x) => {
-    const upright = box(0.1, 0.1, 0.8, trussMat);
-    upright.position.set(x, 0, -0.35);
-    upright.rotation.x = Math.PI / 2;
-    truss.add(upright);
-    const diag = box(0.06, 0.06, 0.9, trussMat);
-    diag.position.set(x, 0, -0.35);
-    diag.rotation.x = Math.PI / 2 - 0.5;
-    truss.add(diag);
+  [[-6.4, -3.4], [-6.4, 2.0]].forEach(([x, z]) => {
+    const s = box(0.7, 1.15, 0.85, paMat); s.position.set(x, 0.98, z); s.castShadow = true; scene.add(s);
+    const t = box(0.7, 0.45, 0.85, paMat); t.position.set(x, 1.78, z); scene.add(t);
   });
-  const parColors = [PALETTE.magenta, PALETTE.blue, PALETTE.amber, PALETTE.green, PALETTE.violet, PALETTE.magenta];
-  parColors.forEach((c, i) => {
-    const x = -2.8 + i * 1.12;
-    const body = cyl(0.12, 0.14, 0.28, trussMat, 12);
-    body.position.set(x, -0.2, -0.35);
-    body.rotation.x = 0.5;
-    truss.add(body);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.11, 16), glow(c, 0.95));
-    lens.position.set(x, -0.31, -0.27);
-    lens.rotation.x = Math.PI - 0.5;
-    truss.add(lens);
-  });
-  scene.add(truss);
+  add(box(0.8, 0.55, 0.6, paMat), -6.6, 0.68, 3.0);
 
-  // ---- BAR (right side) ----
-  const barFront = place(box(0.95, 1.12, 6.6, new THREE.MeshStandardMaterial({ color: 0x1e2a22, roughness: 0.7 })), 5.5, 0.56, 4.2);
-  barFront.castShadow = true;
-  const barTop = place(box(1.25, 0.1, 6.8, M.woodDark), 5.45, 1.13, 4.2);
-  // green LED under the lip
-  const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 6.6), glow(PALETTE.green, 0.45));
-  place(ledStrip, 5.42, 1.04, 4.2);
-  // chrome foot rail
-  const footRail = cyl(0.04, 0.04, 6.6, M.chrome, 12);
-  footRail.rotation.x = Math.PI / 2;
-  footRail.position.set(4.92, 0.28, 4.2);
-  scene.add(footRail);
+  // ---- BAR WALL (back, right half): back bar, coolers, neon ----
+  const barX0 = 0.6, barX1 = 7.7, barCX = (barX0 + barX1) / 2, barW = barX1 - barX0;
+  add(box(barW, 0.9, 0.9, M.woodDark), barCX, 0.45, -5.6);                 // back bar counter
+  add(box(barW + 0.2, 0.08, 1.0, M.woodWarm), barCX, 0.92, -5.6);          // its top
+  add(box(barW, 0.06, 0.4, M.woodWarm), barCX, 1.8, -5.75);                // shelf 1
+  add(box(barW, 0.06, 0.4, M.woodWarm), barCX, 2.4, -5.75);                // shelf 2
 
-  // back bar: counter, shelves, glowing coolers, neon
-  place(box(1.0, 0.9, 6.4, M.woodDark), 6.9, 0.45, 4.2);
-  place(box(1.05, 0.08, 6.4, M.woodWarm), 6.9, 0.92, 4.2);
-  const shelf1 = place(box(0.5, 0.06, 5.4, M.woodWarm), 7.15, 1.75, 4.2);
-  const shelf2 = place(box(0.5, 0.06, 5.4, M.woodWarm), 7.15, 2.35, 4.2);
-  // bottles on the shelves
+  // "BAR WALL" panel behind the shelves
+  add(box(barW, 1.5, 0.12, M.brick), barCX, 2.6, -5.94);
+
   const bottleColors = [0x2f7d3a, 0x7a3b12, 0x1f4f8c, 0x8c1f2f, 0xb98a2a];
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < 22; i++) {
     const b = cyl(0.05, 0.06, 0.3, new THREE.MeshStandardMaterial({
       color: bottleColors[i % bottleColors.length], roughness: 0.25, metalness: 0.2,
     }), 10);
-    b.position.set(7.12, (i % 2 ? 1.93 : 2.53), 1.8 + Math.floor(i / 2) * 0.42);
+    b.position.set(barX0 + 0.5 + (i % 11) * 0.62, (i % 2 ? 1.98 : 2.58), -5.72);
     scene.add(b);
   }
-  // beer coolers (glowing fronts)
-  [[0x1f7a3d, 1.6], [0xd8e6ea, 3.3], [0x1f7a3d, 5.0], [0xd8e6ea, 6.6]].forEach(([c, z]) => {
-    const fridge = place(box(0.9, 2.0, 1.15, M.black), 6.95, 1.0, z);
-    fridge.castShadow = false;
-    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.02, 1.85), glow(c, 0.55));
-    door.rotation.y = -Math.PI / 2;
-    door.position.set(6.48, 1.05, z);
+
+  // glowing beer coolers along the bar wall
+  [[0x1f7a3d, 1.6], [0xd8e6ea, 3.4], [0x1f7a3d, 5.2], [0xd8e6ea, 6.9]].forEach(([c, x]) => {
+    add(box(1.35, 2.0, 0.7, M.black), x, 1.0, -5.65);
+    const door = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 1.8), glow(c, 0.5));
+    door.position.set(x, 1.05, -5.28);
     scene.add(door);
   });
-  // "BEER IS THE ANSWER" style neon + small "YES" sign on the back wall
-  const neonSign = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), glow(PALETTE.amber, 0.75));
-  neonSign.rotation.y = -Math.PI / 2;
-  neonSign.position.set(7.28, 2.95, 2.4);
-  scene.add(neonSign);
-  const neonSign2 = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.42), glow(0xff7a1a, 0.7));
-  neonSign2.rotation.y = -Math.PI / 2;
-  neonSign2.position.set(7.28, 2.9, 5.4);
-  scene.add(neonSign2);
-  // bar-side Moe neon (smaller, above the coolers)
+
+  // neon signs above the back bar
+  const sign1 = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.75), glow(PALETTE.amber, 0.7));
+  sign1.position.set(2.6, 3.5, -5.9);
+  scene.add(sign1);
+  const sign2 = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), glow(0xff7a1a, 0.65));
+  sign2.position.set(6.4, 3.5, -5.9);
+  scene.add(sign2);
   const barNeon = new THREE.Mesh(
-    new THREE.PlaneGeometry(1.9, 1.9 * neonAspect),
+    new THREE.PlaneGeometry(2.0, 2.0 * neonAspect),
     new THREE.MeshBasicMaterial({ map: wordmarkTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }),
   );
-  barNeon.rotation.y = -Math.PI / 2;
-  barNeon.position.set(7.26, 3.55, 4.1);
+  barNeon.position.set(4.6, 3.6, -5.88);
   scene.add(barNeon);
 
-  // bar tools on the counter
+  // ---- the counter itself: L-shaped, front row of stools ----
+  const counterFront = new THREE.MeshStandardMaterial({ color: 0x1e2a22, roughness: 0.7 });
+  const run = add(box(6.6, 1.12, 1.0, counterFront), 4.5, 0.56, -4.2);      // main run
+  run.castShadow = true;
+  add(box(1.0, 1.12, 1.7, counterFront), 1.5, 0.56, -3.0);                  // return stub
+  add(box(6.8, 0.1, 1.2, M.woodDark), 4.5, 1.13, -4.2);                     // tops
+  add(box(1.2, 0.1, 1.8, M.woodDark), 1.5, 1.13, -3.0);
+  add(box(0.9, 0.06, 0.05, glow(PALETTE.green, 0.45)), 4.5, 1.04, -3.66);   // green under-glow
+  add(box(0.05, 0.06, 1.6, glow(PALETTE.green, 0.45)), 1.02, 1.04, -3.0);
+  const footRail = cyl(0.04, 0.04, 6.4, M.chrome, 12);
+  footRail.rotation.z = Math.PI / 2;
+  footRail.position.set(4.5, 0.3, -3.55);
+  scene.add(footRail);
+
+  // bar tools
   const tap = cyl(0.06, 0.08, 0.45, M.chrome, 12);
-  tap.position.set(5.5, 1.4, 3.1);
+  tap.position.set(4.2, 1.4, -4.3);
   scene.add(tap);
   const tapArm = cyl(0.03, 0.03, 0.3, M.chrome, 10);
-  tapArm.rotation.z = Math.PI / 2.6;
-  tapArm.position.set(5.42, 1.6, 3.1);
+  tapArm.rotation.x = Math.PI / 2.6;
+  tapArm.position.set(4.2, 1.6, -4.2);
   scene.add(tapArm);
   const glass = cyl(0.09, 0.07, 0.22, new THREE.MeshStandardMaterial({ color: 0xf6f2e6, roughness: 0.15, transparent: true, opacity: 0.55 }), 14);
-  glass.position.set(5.2, 1.28, 4.9);
+  glass.position.set(5.6, 1.28, -4.1);
   scene.add(glass);
 
-  // ---- stools: chrome bar stools at the counter, leather ottomans at tables ----
+  // ---- seating primitives ----
   function barStool(x, z) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
@@ -420,129 +376,126 @@ export async function initBarScene(container) {
     scene.add(g);
     return g;
   }
-  [-1.4, -0.2, 1.0, 2.2, 3.4, 4.6, 5.8].forEach((z) => barStool(4.42, z));
+  // the plan's row of six along the counter + one at the stub corner
+  [2.6, 3.6, 4.6, 5.6, 6.6, 7.4].forEach((x) => barStool(x, -3.3));
+  barStool(0.85, -2.2);
 
-  function ottoman(x, z, ry = 0) {
+  function ottoman(x, z) {
     const o = cyl(0.29, 0.31, 0.46, M.ottoman, 18);
     o.position.set(x, 0.23, z);
-    o.rotation.y = ry;
+    o.rotation.y = Math.random();
     o.castShadow = true;
     scene.add(o);
     return o;
   }
 
-  // ---- RED BOOTHS (right wall, front half) ----
-  function booth(z) {
-    const g = new THREE.Group();
-    g.position.set(6.55, 0, z);
-    const base = box(1.7, 0.45, 1.5, M.woodDark); base.position.set(0, 0.23, 0); g.add(base);
-    const seat = box(1.6, 0.16, 1.42, M.leather); seat.position.set(0, 0.53, 0); g.add(seat);
-    const back = box(0.22, 1.35, 1.45, M.leather); back.position.set(0.72, 1.2, 0); g.add(back);
-    // tufting ribs
-    for (let i = 0; i < 3; i++) {
-      const rib = box(0.06, 1.2, 0.05, M.leatherDeep);
-      rib.position.set(0.6, 1.2, -0.45 + i * 0.45);
-      g.add(rib);
-    }
-    const wing = box(1.5, 1.15, 0.2, M.leather); wing.position.set(-0.05, 1.05, -0.78); g.add(wing);
-    const wing2 = wing.clone(); wing2.position.z = 0.78; g.add(wing2);
-    // table
-    const top = box(1.3, 0.09, 1.15, M.wood); top.position.set(-1.35, 0.74, 0); top.castShadow = true; g.add(top);
-    const legA = box(0.1, 0.72, 0.1, M.woodWarm); legA.position.set(-1.35, 0.36, -0.4); legA.rotation.z = 0.18; g.add(legA);
-    const legB = legA.clone(); legB.position.z = 0.4; legB.rotation.z = -0.18; g.add(legB);
-    scene.add(g);
-    return g;
+  // ---- COUCH on the front wall ----
+  const couch = new THREE.Group();
+  couch.position.set(1.0, 0, 5.5);
+  const cBase = box(7.0, 0.45, 1.15, M.woodDark); cBase.position.y = 0.22; couch.add(cBase);
+  const cSeat = box(6.9, 0.22, 1.1, M.leather); cSeat.position.y = 0.55; couch.add(cSeat);
+  const cBack = box(6.9, 0.75, 0.28, M.leather); cBack.position.set(0, 1.0, 0.42); couch.add(cBack);
+  for (let i = 0; i < 5; i++) {
+    const rib = box(1.25, 0.62, 0.06, M.leatherDeep);
+    rib.position.set(-2.75 + i * 1.38, 1.0, 0.26);
+    couch.add(rib);
   }
-  [-2.3, -0.6, 1.1].forEach(booth);
+  [-3.6, 3.6].forEach((x) => { const arm = box(0.3, 0.62, 1.15, M.leather); arm.position.set(x, 0.85, 0); couch.add(arm); });
+  couch.children.forEach((c) => { c.castShadow = true; });
+  scene.add(couch);
+  // low table in front of the couch
+  add(box(1.6, 0.08, 0.8, M.wood), 1.0, 0.45, 4.2);
+  [[0.4, 4.2], [1.6, 4.2]].forEach(([x, z]) => { const l = cyl(0.06, 0.06, 0.44, M.woodWarm, 10); l.position.set(x, 0.22, z); scene.add(l); });
+  ottoman(-0.4, 4.6); ottoman(2.4, 4.6);
 
-  // ---- ENTRANCE PARTITION (left) : wood mural + brick + CHEERS neon ----
-  const partX = -5.7;
-  place(box(0.35, 2.5, 5.6, M.plank), partX, 1.25, 6.1);
-  place(box(0.4, 1.5, 5.6, M.brick), partX, 3.25, 6.1);
-  place(box(0.52, 0.14, 5.7, M.goldTrim), partX, 2.55, 6.1);
+  // ---- ENTRANCE / W.C block (front-left) with the CHEERS mural ----
+  const partX = -4.75;
+  add(box(0.3, 2.6, 3.0, M.plank), partX, 1.3, 4.6);          // room-facing wall
+  add(box(0.34, 1.1, 3.0, M.brick), partX, 3.2, 4.6);         // brick above
+  add(box(0.44, 0.14, 3.1, M.goldTrim), partX, 2.65, 4.6);    // gold cap
+  add(box(3.6, 2.6, 0.3, M.plank), -6.4, 1.3, 3.05);          // W.C wall with doors
+  [[-7.2, 'W.C'], [-5.6, 'W.C']].forEach(([x]) => {
+    const door = box(1.0, 2.1, 0.08, new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: 0.7 }));
+    door.position.set(x, 1.05, 3.24);
+    scene.add(door);
+    const knob = cyl(0.04, 0.04, 0.12, M.chrome, 8);
+    knob.rotation.x = Math.PI / 2;
+    knob.position.set(x + 0.35, 1.05, 3.16);
+    scene.add(knob);
+  });
   // plank seams on the room-facing side
-  for (let i = 0; i < 9; i++) {
-    const seam = box(0.02, 2.4, 0.05, new THREE.MeshStandardMaterial({ color: 0x3a2413, roughness: 1 }));
-    seam.position.set(partX + 0.19, 1.25, 3.6 + i * 0.62);
+  for (let i = 0; i < 5; i++) {
+    const seam = box(0.02, 2.5, 0.05, new THREE.MeshStandardMaterial({ color: 0x3a2413, roughness: 1 }));
+    seam.position.set(partX + 0.17, 1.3, 3.35 + i * 0.6);
     scene.add(seam);
   }
   // mural: two clinking beer mugs + ribbon banner
   const mugMat = new THREE.MeshStandardMaterial({ color: 0xe8c46a, roughness: 0.5, emissive: 0x3a2400, emissiveIntensity: 0.5 });
   const foamMat = new THREE.MeshStandardMaterial({ color: 0xfff6e2, roughness: 0.8, emissive: 0x2a2418, emissiveIntensity: 0.4 });
-  [[-0.42, -0.2], [0.42, 0.2]].forEach(([dz, rot]) => {
-    const mug = cyl(0.34, 0.28, 0.9, mugMat, 18);
-    mug.position.set(partX + 0.2, 1.75, 6.1 + dz * 2.2);
+  [[-0.55, -0.22], [0.55, 0.22]].forEach(([dz, rot]) => {
+    const mug = cyl(0.3, 0.25, 0.8, mugMat, 18);
+    mug.position.set(partX + 0.19, 1.85, 4.6 + dz);
     mug.rotation.x = rot;
     scene.add(mug);
-    const splash = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 12), foamMat);
-    splash.position.set(partX + 0.2, 2.28, 6.1 + dz * 2.2);
+    const splash = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), foamMat);
+    splash.position.set(partX + 0.19, 2.32, 4.6 + dz);
     splash.scale.set(1.1, 0.7, 1.1);
     scene.add(splash);
   });
-  const banner = box(0.06, 0.5, 2.4, new THREE.MeshStandardMaterial({ color: PALETTE.cream, roughness: 0.8 }));
-  banner.position.set(partX + 0.2, 1.1, 6.1);
-  scene.add(banner);
-  // "CHEERS!" neon above the partition
-  const cheers = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.46), glow(0xff5a2a, 0.85));
+  add(box(0.06, 0.42, 1.9, new THREE.MeshStandardMaterial({ color: PALETTE.cream, roughness: 0.8 })), partX + 0.19, 1.25, 4.6);
+  const cheers = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.42), glow(0xff5a2a, 0.85));
   cheers.rotation.y = Math.PI / 2;
-  cheers.position.set(partX + 0.23, 3.5, 6.1);
+  cheers.position.set(partX + 0.22, 3.35, 4.6);
   scene.add(cheers);
-  const cheersHalo = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 1.2), glow(0xff7a3c, 0.2));
-  cheersHalo.rotation.y = Math.PI / 2;
-  cheersHalo.position.set(partX + 0.22, 3.5, 6.1);
-  scene.add(cheersHalo);
-  // red tufted banquette in front of the partition
-  const entranceBan = place(box(1.15, 0.5, 2.6, M.leather), partX + 1.0, 0.25, 5.4);
-  entranceBan.castShadow = true;
-  const entranceBack = place(box(0.22, 1.25, 2.6, M.leather), partX + 0.42, 1.05, 5.4);
-  for (let i = 0; i < 4; i++) {
-    const rib = box(0.05, 1.1, 0.05, M.leatherDeep);
-    rib.position.set(partX + 0.3, 1.05, 4.4 + i * 0.66);
-    scene.add(rib);
-  }
-  // warm "exit" lamp on the partition edge
-  const exitLamp = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.26), glow(0xff4a2a, 0.9));
+  const exitLamp = new THREE.Mesh(new THREE.PlaneGeometry(0.45, 0.24), glow(0xff4a2a, 0.9));
   exitLamp.rotation.y = Math.PI / 2;
-  exitLamp.position.set(partX + 0.2, 2.15, 3.45);
+  exitLamp.position.set(partX + 0.22, 2.15, 3.35);
   scene.add(exitLamp);
+  // red banquette in front of the mural wall
+  add(box(1.05, 0.5, 2.2, M.leather), partX + 0.9, 0.25, 4.7);
+  add(box(0.2, 1.2, 2.2, M.leather), partX + 0.35, 1.05, 4.7);
 
-  // ---- WALL DECOR: crew posters + a glowing TV ----
+  // office partition in the back-left corner
+  add(box(0.25, 2.6, 1.9, M.wall), -5.7, 1.3, -5.1);
+  add(box(2.3, 2.6, 0.25, M.wall), -6.85, 1.3, -4.2);
+
+  // ---- WALL DECOR: crew posters, TV, open-mic banner ----
   const posterTex = new THREE.TextureLoader();
-  function poster(file, w, h, x, y, z, ry) {
+  function poster(file, w, h, x, y, z) {
     const g = new THREE.Group();
     g.position.set(x, y, z);
-    g.rotation.y = ry;
+    g.rotation.y = -Math.PI / 2;
     const card = box(0.06, h + 0.16, w + 0.16, M.black);
     g.add(card);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ transparent: true }));
-    face.rotation.y = -Math.PI / 2;
     face.position.x = -0.05;
     posterTex.load(`/assets/crew/${file}`, (tex) => { tex.colorSpace = THREE.SRGBColorSpace; face.material.map = tex; face.material.needsUpdate = true; });
     g.add(face);
     scene.add(g);
     return g;
   }
-  poster('eliana-06.webp', 0.9, 1.25, ROOM.halfW - 0.12, 2.45, -0.9, Math.PI / 2);
-  poster('elpirata-07.webp', 0.9, 1.25, ROOM.halfW - 0.12, 2.45, -2.9, Math.PI / 2);
-  poster('eliana-02.webp', 0.85, 1.2, ROOM.halfW - 0.12, 2.5, 6.9, Math.PI / 2);
-  // open-mic banner near the stage
+  poster('eliana-06.webp', 0.9, 1.25, ROOM.halfW - 0.12, 2.5, -1.6);
+  poster('elpirata-07.webp', 0.9, 1.25, ROOM.halfW - 0.12, 2.5, 0.6);
+  poster('eliana-02.webp', 0.85, 1.2, ROOM.halfW - 0.12, 2.5, 2.6);
+
+  // TV on the right wall near the couch (the plan's corner label)
+  const tvFrame = box(0.1, 1.0, 1.65, M.black);
+  tvFrame.position.set(ROOM.halfW - 0.14, 2.6, 4.6);
+  scene.add(tvFrame);
+  const tv = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.88), glow(0xbfd8ff, 0.55));
+  tv.rotation.y = -Math.PI / 2;
+  tv.position.set(ROOM.halfW - 0.22, 2.6, 4.6);
+  scene.add(tv);
+
+  // open-mic banner on the back wall, left of the bar
   const omMat = new THREE.MeshBasicMaterial({ transparent: true });
   posterTex.load('/assets/openmic-night.webp?v=3', (tex) => { tex.colorSpace = THREE.SRGBColorSpace; omMat.map = tex; omMat.needsUpdate = true; });
-  const om = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6 * (439 / 1200)), omMat);
-  om.rotation.y = -Math.PI / 2;
-  om.position.set(ROOM.halfW - 0.14, 2.9, -4.9);
+  const om = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.8 * (439 / 1200)), omMat);
+  om.position.set(-2.6, 3.0, -5.9);
   scene.add(om);
-  // TV screen high on the right wall
-  const tv = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.85), glow(0xbfd8ff, 0.6));
-  tv.rotation.y = -Math.PI / 2;
-  tv.position.set(ROOM.halfW - 0.14, 3.15, 0.6);
-  scene.add(tv);
-  const tvFrame = box(0.08, 0.95, 1.6, M.black);
-  tvFrame.position.set(ROOM.halfW - 0.1, 3.15, 0.6);
-  scene.add(tvFrame);
-  // round wall lamp
+
   const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 12), glow(0xfff2d0, 0.8));
-  lamp.position.set(ROOM.halfW - 0.25, 2.6, 4.9);
+  lamp.position.set(ROOM.halfW - 0.3, 2.2, -2.4);
   scene.add(lamp);
 
   // ---- CLICKABLE TABLES (X-leg trestles + number tents) ----
@@ -577,7 +530,7 @@ export async function initBarScene(container) {
     top.castShadow = true;
     g.add(top);
 
-    // X trestle legs (two crossing pairs along the depth)
+    // X trestle legs
     const legMat = new THREE.MeshStandardMaterial({ color: PALETTE.woodWarm, roughness: 0.6 });
     [-0.36, 0.36].forEach((lz) => {
       [0.34, -0.34].forEach((rot) => {
@@ -595,7 +548,7 @@ export async function initBarScene(container) {
     stretcher.position.set(0, 0.26, 0);
     g.add(stretcher);
 
-    // two leather ottomans per table, alternating ends
+    // ottomans on both ends, alternating sides
     const flip = i % 2 === 0 ? 1 : -1;
     [-1.0 * flip, 1.0 * flip].forEach((sx) => {
       const st = cyl(0.29, 0.31, 0.46, M.ottoman, 18);
@@ -615,7 +568,7 @@ export async function initBarScene(container) {
     tentFoot.position.set(0.28, 1.01, -0.18);
     g.add(tentFoot);
 
-    // sanitiser bottle + purple ashtray (details seen on every real table)
+    // sanitiser bottle + ashtray (seen on every real table)
     const san = cyl(0.055, 0.06, 0.2, new THREE.MeshStandardMaterial({
       color: 0x9fd8e8, roughness: 0.2, transparent: true, opacity: 0.7,
     }), 12);
@@ -635,9 +588,6 @@ export async function initBarScene(container) {
     clickTargets.push(top, tent);
     scene.add(g);
   });
-
-  // spare ottomans along the aisles, like the real floor
-  [[-2.4, 1.8], [1.0, 1.8], [-2.4, 3.8], [1.0, 3.8], [-2.4, 5.8], [1.0, 5.8]].forEach(([x, z]) => ottoman(x, z, Math.random()));
 
   // ---- pointer interaction (orbit + tap-to-reserve) ----
   const ray = new THREE.Raycaster();
@@ -713,6 +663,8 @@ export async function initBarScene(container) {
     if (!w || !h) return;               // hidden / not laid out yet — keep last size
     renderer.setSize(w, h);
     camera.aspect = w / h;
+    // portrait phones see the room sideways otherwise: open the lens up
+    camera.fov = THREE.MathUtils.clamp(55 / Math.max(camera.aspect, 0.62), 55, 78);
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
@@ -725,12 +677,10 @@ export async function initBarScene(container) {
   renderer.setAnimationLoop(() => {
     const t = clock.getElapsedTime();
     // stage rig breathes, neon flickers
-    stageSpot.intensity = 130 + Math.sin(t * 2.2) * 30;
+    stageSpot.intensity = 140 + Math.sin(t * 2.2) * 32;
     stageGlowLight.intensity = 40 + Math.sin(t * 1.4 + 1) * 10;
     neon.material.opacity = 0.85 + Math.sin(t * 3.1) * 0.15;
     cheers.material.opacity = 0.75 + Math.sin(t * 4.3) * 0.12;
-    ledStrip.material.opacity = 0.65 + Math.sin(t * 1.8) * 0.2;
-    // idle: slow drift so the room feels alive on first load
     if (!down && performance.now() - lastInput > 6000) {
       orbit.theta += 0.0007;
       applyCamera();
