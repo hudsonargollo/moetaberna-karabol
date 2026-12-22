@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
   },
   duel: {
     width: '100%',
-    height: 210,
+    height: 258,
     marginTop: spacing.md,
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     overflow: 'hidden',
   },
-  duelImg: { width: 96, height: '92%' },
+  duelImg: { width: 148, height: '100%' },
   duelVs: {
     color: colors.purple,
     fontSize: 22,

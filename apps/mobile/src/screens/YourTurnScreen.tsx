@@ -47,7 +47,9 @@ export function YourTurnScreen({ route, navigation }: Props) {
         <MascotBlock
           label="ELIANA"
           accent={colors.magenta}
-          size={220}
+          variant="figure"
+          size={330}
+          aspect={karabol.crewAspect.eliana[5]}
           source={karabol.crew.eliana[5]}
           onTap={() => setLineIdx((n) => (n + 1) % HYPE_LINES.length)}
         />
@@ -94,18 +96,26 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 0 },
     ...type.displayItalic,
   },
-  mascotWrap: { marginTop: spacing.md, position: 'relative' },
+  mascotWrap: {
+    marginTop: spacing.md,
+    position: 'relative',
+    alignSelf: 'stretch',
+    height: 344,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
   otraTag: {
     position: 'absolute',
-    bottom: 2,
-    left: -12,
+    bottom: 6,
+    left: spacing.xs,
+    zIndex: 2,
     backgroundColor: colors.cyan,
     transform: [{ rotate: '-8deg' }],
     paddingVertical: 6,
     paddingHorizontal: 12,
   },
   otraTagText: { color: colors.limeInk, fontSize: 15, fontWeight: '800', fontStyle: 'italic' },
-  bubble: { position: 'absolute', top: 4, right: -16 },
+  bubble: { position: 'absolute', top: 8, right: spacing.xs, maxWidth: '54%', zIndex: 2 },
   songInfo: { alignItems: 'center', marginTop: spacing.lg },
   songLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2 },
   songTitle: { color: colors.ink, fontSize: 22, fontWeight: '700', textAlign: 'center', marginTop: 2 },

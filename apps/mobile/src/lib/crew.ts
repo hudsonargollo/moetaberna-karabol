@@ -7,6 +7,8 @@ export type CrewMember = {
   img: number;
   /** Tighter face crop for small avatars — falls back to `img` when absent. */
   head?: number;
+  /** width ÷ height of `img`, so a figure-sized MascotBlock can reserve the right column. */
+  aspect: number;
   accent: string;
   line: string;
 };
@@ -15,8 +17,8 @@ export type CrewMember = {
 // rock 'n' roll. Illustrated poses from the shared crew cutout set; the
 // singing pose (index 1) doubles as the avatar crop.
 export const CREW: CrewMember[] = [
-  { id: 'eliana', name: 'ELIANA', img: karabol.crew.eliana[1], accent: colors.magenta, line: 'Tu voz manda esta noche.' },
-  { id: 'elpirata', name: 'EL PIRATA', img: karabol.crew.elpirata[1], accent: colors.gold, line: '¡Enciende el amplificador!' },
+  { id: 'eliana', name: 'ELIANA', img: karabol.crew.eliana[1], aspect: karabol.crewAspect.eliana[1], accent: colors.magenta, line: 'Tu voz manda esta noche.' },
+  { id: 'elpirata', name: 'EL PIRATA', img: karabol.crew.elpirata[1], aspect: karabol.crewAspect.elpirata[1], accent: colors.gold, line: '¡Enciende el amplificador!' },
 ];
 
 export function crewById(id: string | null): CrewMember {

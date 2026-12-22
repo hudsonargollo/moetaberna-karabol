@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { api, type LeaderboardRow } from '../lib/api';
@@ -29,6 +29,11 @@ export function LeaderboardScreen({ route }: Props) {
 
   return (
     <View style={styles.screen}>
+      {/* El Pirata waits at the podium behind the standings. */}
+      <View pointerEvents="none" style={styles.hostBackdrop}>
+        <Image source={karabol.crew.elpirata[2]} style={styles.hostFigure} resizeMode="contain" />
+      </View>
+      <View style={styles.layerContent}>
       <View style={styles.header}>
         <Text style={styles.title}>Ranking</Text>
         <Text style={styles.pill}>ESTA NOCHE</Text>
@@ -72,8 +77,9 @@ export function LeaderboardScreen({ route }: Props) {
       )}
 
       <View style={styles.mcRow}>
-        <MascotBlock label="EL PIRATA" accent={colors.gold} size={64} source={karabol.crew.elpirata[3]} />
+        <MascotBlock label="EL PIRATA" accent={colors.gold} variant="figure" size={148} aspect={karabol.crewAspect.elpirata[3]} source={karabol.crew.elpirata[3]} />
         <TypedBubble accent={colors.cyan} text="¿Quién se anima a subir al trono esta noche?" style={{ flex: 1, maxWidth: undefined }} />
+      </View>
       </View>
     </View>
   );
@@ -81,6 +87,9 @@ export function LeaderboardScreen({ route }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
+  hostBackdrop: { position: 'absolute', right: -6, bottom: 210, width: 168, height: 384, opacity: 0.2, zIndex: 0 },
+  hostFigure: { width: '100%', height: '100%' },
+  layerContent: { flex: 1, position: 'relative', zIndex: 1 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', padding: spacing.xl, paddingBottom: spacing.sm },
   title: { color: colors.ink, fontSize: 24, ...type.heading },
   pill: { color: colors.purple, fontSize: 12, borderWidth: 1, borderColor: 'rgba(216,185,255,0.5)', paddingVertical: 3, paddingHorizontal: 10 },
@@ -115,8 +124,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'center',
-    margin: spacing.xl,
-    marginTop: spacing.sm,
+    // The MC block belongs on the floor of the screen; the standings scroll into
+    // the slack above it instead of leaving a hole under the card.
+    marginHorizontal: spacing.xl,
+    marginTop: 'auto',
+    marginBottom: spacing.xl,
     backgroundColor: colors.surface2,
     borderWidth: 1,
     borderColor: colors.line,

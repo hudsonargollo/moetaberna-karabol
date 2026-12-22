@@ -4,11 +4,11 @@ import { z } from 'zod';
 import jwt from 'jsonwebtoken';
 import { SocketEvent, cleanSongTitle } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
-import { tenantMiddleware, withTenantScope } from '../middleware/tenant.js';
+import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middleware/tenant.js';
 import { tenantRedis } from '../services/tenantRedis.js';
 import { env } from '../config/env.js';
 import { redis, RedisKeys } from '../config/redis.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requireRole, signBoardToken } from '../middleware/auth.js';
 import { QueueEngine } from '../services/queueEngine.js';
 import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke } from '../services/youtubeClient.js';
 import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose } from '../services/votingEngine.js';
@@ -233,9 +233,7 @@ const reportErrorSchema = z.object({
 
 queueRouter.post(
   '/:tenantId/report-playback-error',
-  requireAuth,
-  tenantMiddleware,
-  withTenantScope,
+  requireBoardAccess,
   async (req, res) => {
     const { queueEntryId, errorCode } = req.body;
     const venueId = req.tenantId!;
@@ -378,6 +376,8 @@ queueRouter.get(
       voting,
       qrImageDataUrl,
       joinUrl,
+      // Lets the screen advance its own queue without a staff login.
+      boardToken: signBoardToken(venueId),
     });
   },
 );
@@ -472,6 +472,8 @@ queueRouter.get(
       voting,
       qrImageDataUrl,
       joinUrl,
+      // Lets the screen advance its own queue without a staff login.
+      boardToken: signBoardToken(venueId),
     });
   },
 );
@@ -505,15 +507,22 @@ queueRouter.get(
 
 queueRouter.post(
   '/:tenantId/board-advance',
-  requireAuth,
-  tenantMiddleware,
-  withTenantScope,
+  requireBoardAccess,
   async (req, res) => {
     const venueId = req.tenantId!;
 
     const currentPlaying = await prisma.queueEntry.findFirst({
       where: { venueId, status: 'PLAYING' },
     });
+
+    // The board's own token may only close a song that really started, so holding
+    // the public board payload is not a licence to walk the queue skip-by-skip.
+    if (currentPlaying && req.boardScreen) {
+      const playedMs = currentPlaying.startedAt ? Date.now() - currentPlaying.startedAt.getTime() : 0;
+      if (playedMs < 20_000) {
+        return res.status(429).json({ error: 'La canción apenas empezó — espera un poco.' });
+      }
+    }
 
     if (currentPlaying) {
       const completed = await prisma.queueEntry.update({

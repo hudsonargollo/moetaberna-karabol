@@ -579,7 +579,7 @@ table.data-table tr:hover td { background: var(--surface-2); }
   animation: splashBounce 1s infinite alternate;
 }
 
-/* 3-second Splash Screen */
+/* Hero cards: the 7-second title card and the 7-second handover card */
 .board-splash {
   position: absolute;
   inset: 0;
@@ -588,10 +588,42 @@ table.data-table tr:hover td { background: var(--surface-2); }
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 14px;
   background: radial-gradient(circle at center, color-mix(in srgb, var(--purple) 22%, var(--bg)) 0%, var(--bg) 100%);
   color: #fff;
   padding: 40px;
   animation: splashFadeIn 0.35s ease-out;
+}
+
+/* The handover reads as a change of singer, not a repeat of the last song. */
+.board-splash--next {
+  background: radial-gradient(circle at center, color-mix(in srgb, var(--magenta) 20%, var(--bg)) 0%, var(--bg) 100%);
+}
+
+.board-splash--next .board-splash-tag {
+  background: var(--magenta);
+  color: #fff;
+}
+
+.board-splash-singer {
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 3.2vw, 2.8rem);
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.board-splash--next .board-splash-title {
+  font-size: clamp(1.3rem, 2.4vw, 2.1rem);
+  color: color-mix(in srgb, var(--ink) 78%, transparent);
+  margin-bottom: 0;
+}
+
+.board-splash-note {
+  font-family: var(--font-mono);
+  font-size: clamp(0.8rem, 1.1vw, 1rem);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--gold) 80%, var(--ink));
 }
 
 .board-splash-bg-glow {
@@ -606,10 +638,10 @@ table.data-table tr:hover td { background: var(--surface-2); }
 }
 
 .board-splash-mascot {
-  width: clamp(140px, 18vw, 220px);
+  width: clamp(200px, 26vw, 380px);
   height: auto;
   margin-bottom: 16px;
-  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.6));
+  filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 26px color-mix(in srgb, var(--gold) 22%, transparent));
   animation: splashBounce 1s ease-out;
 }
 
@@ -659,7 +691,7 @@ table.data-table tr:hover td { background: var(--surface-2); }
   background: linear-gradient(90deg, var(--magenta), var(--cyan), var(--lime));
   width: 100%;
   transform-origin: left;
-  animation: splashTimer 3s linear forwards;
+  animation: splashTimer 7s linear forwards;
 }
 
 @keyframes splashTimer {
@@ -1075,11 +1107,11 @@ table.data-table tr:hover td { background: var(--surface-2); }
   inset: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
   background: radial-gradient(circle at center, color-mix(in srgb, var(--purple) 18%, var(--bg)) 0%, var(--bg) 100%);
   color: #fff;
-  text-align: left;
+  text-align: center;
   padding: clamp(20px, 4vw, 60px);
   z-index: 10;
   overflow-y: auto;
@@ -1169,6 +1201,7 @@ table.data-table tr:hover td { background: var(--surface-2); }
   min-width: 0;
   max-width: 32%;
   position: relative;
+  z-index: 1;
 }
 
 .board-idle-mascot.mascot-male {
@@ -1190,10 +1223,45 @@ table.data-table tr:hover td { background: var(--surface-2); }
 }
 
 .board-mascot-img {
-  height: clamp(170px, 22vw, 310px);
+  height: clamp(220px, 28vw, 400px);
   width: auto;
   object-fit: contain;
   filter: drop-shadow(0 15px 35px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 25px color-mix(in srgb, var(--gold) 20%, transparent));
+}
+
+/* On a real TV the hosts are the stage, not a thumbnail: pin them to the floor at
+   either edge and let the QR card sit in front of them. */
+@media (min-width: 900px) {
+  .board-idle-stage-row {
+    max-width: none;
+    min-height: min(62vh, 620px);
+    align-items: flex-end;
+  }
+
+  .board-idle-mascot {
+    position: absolute;
+    bottom: 0;
+    max-width: none;
+    z-index: 1;
+    pointer-events: none;
+  }
+
+  .board-idle-mascot.mascot-male {
+    left: clamp(-10px, 1vw, 24px);
+  }
+
+  .board-idle-mascot.mascot-female {
+    right: clamp(-10px, 1vw, 24px);
+  }
+
+  .board-mascot-img {
+    height: min(56vh, 560px);
+  }
+
+  .board-idle-qr-container {
+    position: relative;
+    z-index: 2;
+  }
 }
 
 .board-mascot-badge {
@@ -1312,8 +1380,8 @@ table.data-table tr:hover td { background: var(--surface-2); }
   display: flex;
   align-items: center;
   gap: 14px;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(11, 12, 16, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(8px);
   padding: 12px 16px;
   border-radius: 12px;

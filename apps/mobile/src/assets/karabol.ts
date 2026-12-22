@@ -34,4 +34,11 @@ export const karabol = {
   },
   // Venue scenes.
   bar: require('../../assets/karabol/bar.webp'),
+  // Width ÷ height of each cutout above, measured from the files. react-native-web
+  // has no Image.resolveAssetSource, and an <Image> with no width collapses, so a
+  // figure that should fill its column needs its proportions stated up front.
+  crewAspect: {
+    eliana: [0.49, 0.438, 0.438, 0.422, 0.36, 0.467, 0.457, 0.367],
+    elpirata: [0.587, 0.491, 0.479, 0.479, 0.368, 0.422, 0.489, 0.444],
+  } as Record<string, number[]>,
 };

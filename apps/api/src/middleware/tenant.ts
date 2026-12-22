@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { prisma } from '../config/db.js';
+import { readBoardToken, requireAuth } from '../middleware/auth.js';
 
 export interface AuthPayload {
   userId: string;
@@ -14,6 +15,8 @@ declare global {
       tenantId: string;
       /** Route param used by SUPER_ADMIN to target an explicit tenant. */
       routeTenant?: string;
+      /** True when the caller authenticated as the venue's own screen. */
+      boardScreen?: boolean;
     }
   }
 }
@@ -150,4 +153,41 @@ export function withTenantScope(req: Request, res: Response, next: NextFunction)
     return;
   }
   next();
+}
+
+/**
+ * Gate for the calls a venue's own screen has to make on its own — the board has
+ * no staff login, so it presents the token that came with its public payload. The
+ * token only ever unlocks the board it was minted for; every other caller falls
+ * through the normal auth → tenant → scope chain.
+ */
+export async function requireBoardAccess(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const header = req.headers.authorization;
+  const bearer = header?.startsWith('Bearer ')
+    ? header.slice('Bearer '.length)
+    : typeof req.query.token === 'string'
+      ? req.query.token
+      : '';
+  const param = req.params?.tenantId;
+
+  if (bearer && param) {
+    const boardFor = readBoardToken(bearer);
+    if (boardFor) {
+      const venue = await prisma.venue.findFirst({ where: venueWhere(param), select: { id: true } });
+      if (!venue || venue.id !== boardFor) {
+        res.status(403).json({ error: 'Not this board' });
+        return;
+      }
+      req.tenantId = venue.id;
+      req.boardScreen = true;
+      next();
+      return;
+    }
+  }
+
+  requireAuth(req, res, () => {
+    tenantMiddleware(req, res, () => {
+      withTenantScope(req, res, next);
+    });
+  });
 }

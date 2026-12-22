@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, type ImageSourcePropType } from 'react-native';
 import { colors } from '../theme';
 
@@ -9,12 +9,20 @@ type Props = {
   source?: ImageSourcePropType;
   onTap?: () => void;
   style?: object;
+  /**
+   * `tile` (default) is a framed square avatar, good for small row icons.
+   * `figure` drops the frame and follows the cutout's own proportions, so the
+   * host reads as a person standing on the screen instead of a thumbnail in a box.
+   */
+  variant?: 'tile' | 'figure';
+  /** width ÷ height of `source` — required for `figure` to reserve the right column. */
+  aspect?: number;
 };
 
 // Moe's Motte mascot art (falls back to a lettered placeholder box if no
 // `source` is given). Idle-bobs continuously; tapping fires a quick pop +
 // the caller's onTap (used to cycle "poses").
-export function MascotBlock({ label, accent, size = 96, source, onTap, style }: Props) {
+export function MascotBlock({ label, accent, size = 96, source, onTap, style, variant = 'tile', aspect = 0.45 }: Props) {
   const bob = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(1)).current;
 
@@ -37,16 +45,41 @@ export function MascotBlock({ label, accent, size = 96, source, onTap, style }: 
     onTap?.();
   }
 
+  // The cutout's real proportions come from `aspect`; the decode only refines them
+  // for a caller that never passed one.
+  const [ratio, setRatio] = useState(aspect);
+  useEffect(() => setRatio(aspect || 0.45), [aspect]);
+  const isFigure = variant === 'figure' && Boolean(source);
+
   const content = (
     <Animated.View
       style={[
         styles.box,
-        { width: size, height: size, borderColor: accent, transform: [{ translateY: bob }, { scale: pop }] },
+        isFigure
+          ? {
+              width: Math.round(size * ratio),
+              height: size,
+              backgroundColor: 'transparent',
+              borderWidth: 0,
+              overflow: 'visible',
+            }
+          : { width: size, height: size, borderColor: accent },
+        { transform: [{ translateY: bob }, { scale: pop }] },
         style,
       ]}
     >
       {source ? (
-        <Image source={source} style={styles.image} resizeMode="contain" />
+        <Image
+          source={source}
+          style={styles.image}
+          resizeMode="contain"
+          onLoad={(e) => {
+            // The typings stop at `source`, but both RNW and native hand the decoded
+            // pixel size through here — that is the whole cutout's proportions.
+            const { width, height } = (e.nativeEvent ?? {}) as { width?: number; height?: number };
+            if (width && height) setRatio(width / height);
+          }}
+        />
       ) : (
         <Text style={[styles.label, { color: accent }]} numberOfLines={1}>
           {label}

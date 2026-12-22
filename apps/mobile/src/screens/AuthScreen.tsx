@@ -112,7 +112,7 @@ export function AuthScreen({ navigation }: Props) {
       <Text style={styles.sub}>Escanea el QR de tu mesa y entra con solo tu nombre. Sin contraseñas.</Text>
 
       <View style={styles.hostWrap}>
-        <MascotBlock label={host.name} accent={host.accent} size={150} source={host.img} />
+        <MascotBlock label={host.name} accent={host.accent} variant="figure" size={228} aspect={host.aspect} source={host.img} />
         <Text style={[styles.hostLine, { color: host.accent }]}>
           {host.name}: {host.line}
         </Text>

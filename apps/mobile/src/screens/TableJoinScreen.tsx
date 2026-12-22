@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import jsQR from 'jsqr';
 import type { RootStackParamList } from '../../App';
 import { api, type TableSummary } from '../lib/api';
+import { authStore } from '../lib/authStore';
 import { crewById, pickHost, type CrewMember } from '../lib/crew';
 import { VENUE_SLUG } from '../lib/config';
 import { Screen } from '../components/Screen';
+import { Button } from '../components/Button';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { karabol } from '../assets/karabol';
@@ -16,7 +18,29 @@ import { colors, spacing } from '../theme';
 type Props = NativeStackScreenProps<RootStackParamList, 'TableJoin'>;
 
 /** One owner greets you, then you take one path. Never both at once. */
-type Step = 'welcome' | 'pick' | 'scan';
+type Step = 'welcome' | 'pick' | 'scan' | 'name';
+
+type Credentials = { qrToken: string } | { tableId: string } | { pin: string };
+
+/**
+ * How the visit arrived decides how many steps the wizard has: a printed table
+ * QR or a PIN already knows the seat, the TV board's QR names the bar only, and
+ * someone who typed the link walks the whole way.
+ */
+type Arrival = { kind: 'manual' | 'picker' | 'seat'; slug: string | null; credentials: Credentials | null };
+
+function readArrival(): Arrival {
+  if (typeof window === 'undefined' || !window.location) return { kind: 'manual', slug: null, credentials: null };
+  const search = window.location.search || '';
+  const slug = search.match(/[?&]slug=([^&]+)/)?.[1];
+  if (!slug) return { kind: 'manual', slug: null, credentials: null };
+  const clean = decodeURIComponent(slug);
+  const qr = search.match(/[?&]qr=([^&]+)/)?.[1];
+  if (qr) return { kind: 'seat', slug: clean, credentials: { qrToken: decodeURIComponent(qr) } };
+  const pin = search.match(/[?&]pin=([^&]+)/)?.[1];
+  if (pin) return { kind: 'seat', slug: clean, credentials: { pin: decodeURIComponent(pin) } };
+  return { kind: 'picker', slug: clean, credentials: null };
+}
 
 const CORNER = 34;
 
@@ -44,6 +68,7 @@ const WELCOME_LINE: Record<string, string> = {
 
 const PICK_LINE = '¿Ya está tu gente? Toca tu mesa y entras.';
 const SCAN_LINE = 'Apunta al QR de la mesa, del TV o del cartel… ¡ya casi!';
+const NAME_LINE = 'Con este nombre te presentamos en el escenario. Puedes cambiarlo cuando quieras.';
 
 // A printed table QR encodes https://moe.clubemkt.digital/join?slug=<venueSlug>&qr=<qrToken>
 // (see POST /venues/:id/tables on the API) — parsed by hand rather than via
@@ -164,14 +189,19 @@ function nightLabel(night: string): string {
 
 /**
  * 3.1 Table Association, walked one decision at a time:
- *   step 1 — an owner (Eliana or El Pirata, handed over by the api's shared
- *            counter so the room sees them in turn) welcomes the visitor and
- *            asks how they want to join;
- *   step 2 — only the path they chose: the tappable table list, or the camera.
- * A QR / board deep link skips the whole wizard and goes straight in.
+ *   welcome — an owner (Eliana or El Pirata, handed over by the api's shared
+ *             counter so the room sees them in turn) asks how they want to join;
+ *   pick / scan — only the path they chose;
+ *   name — the last thing asked, because this is the name the TV board prints
+ *          when their song comes up, and the account is created here rather than
+ *          silently by whichever call happened to need a session first.
+ * A table QR arrives with its seat already chosen, so it opens on the name step.
  */
 export function TableJoinScreen({ navigation }: Props) {
-  const [step, setStep] = useState<Step>('welcome');
+  const [arrival] = useState(readArrival);
+  const [step, setStep] = useState<Step>(
+    arrival.kind === 'manual' ? 'welcome' : arrival.kind === 'picker' ? 'pick' : 'name',
+  );
   const [host, setHost] = useState<CrewMember>(pickHost);
   const [pose, setPose] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -179,6 +209,13 @@ export function TableJoinScreen({ navigation }: Props) {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const scannedRef = useRef(false);
+  const [name, setName] = useState('');
+  const [storedName, setStoredName] = useState<string | null>(null);
+  const [suggestion] = useState(() => `Cantante ${Math.floor(Math.random() * 900 + 100)}`);
+  // Where the patron is about to be sat, held until the name step confirms it.
+  const pendingRef = useRef<Credentials | null>(arrival.credentials);
+  // Which rung the name step hands them back to; null when a QR linked them in.
+  const fromRef = useRef<'pick' | 'scan' | null>(null);
 
   const [tables, setTables] = useState<TableSummary[] | null>(null);
   const [night, setNight] = useState<string>('');
@@ -188,7 +225,7 @@ export function TableJoinScreen({ navigation }: Props) {
   // Guards against a slow response for a previous venue overwriting the new one.
   const listSeq = useRef(0);
   // This bar only — the slug comes from the QR/deep link, never from a field.
-  const slugRef = useRef(VENUE_SLUG);
+  const slugRef = useRef(arrival.slug || VENUE_SLUG);
 
   const loadTables = useCallback(async (rawSlug: string) => {
     const clean = (rawSlug || VENUE_SLUG).trim() || VENUE_SLUG;
@@ -237,23 +274,21 @@ export function TableJoinScreen({ navigation }: Props) {
     }
   }
 
-  // A table QR or PIN says exactly where this person sits, so join and get out of
-  // the way. The TV board's QR names the bar only — there the seat is still the
-  // patron's choice, so it opens the picker instead of guessing a table.
+  // A phone that has been here before owns an account already: prefill the name
+  // it chose and keep that account, rather than mint a stranger for the board.
   useEffect(() => {
-    if (typeof window === 'undefined' || !window.location) return;
-    const search = window.location.search || '';
-    const slugMatch = search.match(/[?&]slug=([^&]+)/)?.[1];
-    const pinMatch = search.match(/[?&]pin=([^&]+)/)?.[1];
-    const qrMatch = search.match(/[?&]qr=([^&]+)/)?.[1];
-    if (!slugMatch || scannedRef.current) return;
-    scannedRef.current = true;
-    slugRef.current = decodeURIComponent(slugMatch);
-
-    if (qrMatch) join({ qrToken: decodeURIComponent(qrMatch) });
-    else if (pinMatch) join({ pin: decodeURIComponent(pinMatch) });
-    else openPicker();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let alive = true;
+    authStore
+      .getUser()
+      .then((u) => {
+        if (!alive || !u?.displayName) return;
+        setStoredName(u.displayName);
+        setName(u.displayName);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, []);
 
   // The table list is needed for the welcome card's count as well as step 2.
@@ -276,15 +311,64 @@ export function TableJoinScreen({ navigation }: Props) {
     };
   }, []);
 
+  // The name is the last thing asked, and the account is created here — never by
+  // whichever call happened to need a session first.
+  async function confirmName() {
+    const clean = name.trim();
+    if (submitting) return;
+    if (!clean) {
+      setError('Escribe tu nombre para entrar');
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      if (storedName && clean === storedName) {
+        // Returning phone, same name: keep the account, call nothing.
+      } else if (storedName) {
+        try {
+          const { user } = await api.rename(clean);
+          await authStore.setUser(user);
+          setStoredName(user.displayName ?? clean);
+        } catch (err: any) {
+          if (!String(err?.message).startsWith('401')) throw err;
+          // The stored token outlived its user row, so there is nothing to rename.
+          const { token, user } = await api.quickJoin(clean);
+          await authStore.setToken(token);
+          await authStore.setUser(user);
+          setStoredName(user.displayName);
+        }
+      } else {
+        const { token, user } = await api.quickJoin(clean);
+        await authStore.setToken(token);
+        await authStore.setUser(user);
+        setStoredName(user.displayName);
+      }
+    } catch {
+      setSubmitting(false);
+      setError('No pudimos guardar tu nombre. Revisa el internet e inténtalo otra vez.');
+      return;
+    }
+    setSubmitting(false);
+    const credentials = pendingRef.current;
+    if (!credentials) {
+      setStep('pick');
+      return;
+    }
+    await join(credentials);
+  }
+
+  function askName(credentials: Credentials, from: 'pick' | 'scan') {
+    pendingRef.current = credentials;
+    fromRef.current = from;
+    setError(null);
+    setStep('name');
+  }
+
   function pickTable(t: TableSummary) {
     if (submitting) return;
     setPickedId(t.id);
-    join({ tableId: t.id });
-  }
-
-  function openPicker() {
-    loadTables(slugRef.current);
-    setStep('pick');
+    askName({ tableId: t.id }, 'pick');
   }
 
   function handleRawScan(rawData: string) {
@@ -293,7 +377,7 @@ export function TableJoinScreen({ navigation }: Props) {
     if (parsed) {
       scannedRef.current = true;
       slugRef.current = parsed.slug;
-      join({ qrToken: parsed.qr });
+      askName({ qrToken: parsed.qr }, 'scan');
       return;
     }
     if (rawData.includes('slug=')) {
@@ -303,13 +387,16 @@ export function TableJoinScreen({ navigation }: Props) {
       if (!slugMatch) return;
       scannedRef.current = true;
       slugRef.current = decodeURIComponent(slugMatch);
-      if (qrMatch) join({ qrToken: decodeURIComponent(qrMatch) });
-      else if (pinMatch) join({ pin: decodeURIComponent(pinMatch) });
-      else openPicker();
+      if (qrMatch) askName({ qrToken: decodeURIComponent(qrMatch) }, 'scan');
+      else if (pinMatch) askName({ pin: decodeURIComponent(pinMatch) }, 'scan');
+      else {
+        if (!tables) loadTables(slugRef.current);
+        setStep('pick');
+      }
       return;
     }
     scannedRef.current = true;
-    join({ qrToken: rawData });
+    askName({ qrToken: rawData }, 'scan');
   }
 
   function onScan(result: BarcodeScanningResult) {
@@ -323,11 +410,26 @@ export function TableJoinScreen({ navigation }: Props) {
     scannedRef.current = false;
   }
 
+  function backFromName() {
+    setError(null);
+    setPickedId(null);
+    pendingRef.current = null;
+    scannedRef.current = false;
+    setStep(fromRef.current === 'scan' ? 'scan' : 'pick');
+  }
+
   const canUseNativeCamera = Platform.OS !== 'web' && permission?.granted;
   const list = tables ?? [];
-  const stepNo = step === 'welcome' ? 1 : 2;
+  // The wizard is three rungs when the patron chooses everything, two when the TV
+  // board's QR already named the bar, one when a printed QR brought them to a seat.
+  const total = arrival.kind === 'manual' ? 3 : arrival.kind === 'picker' ? 2 : 1;
+  const firstStep: Step = arrival.kind === 'manual' ? 'welcome' : arrival.kind === 'picker' ? 'pick' : 'name';
+  const stepNo = step === 'welcome' ? 1 : step === 'name' ? total : arrival.kind === 'manual' ? 2 : 1;
+  const seatLabel = pickedId ? list.find((t) => t.id === pickedId)?.label ?? null : null;
   const poses = POSES[host.id] ?? [];
   const hostPose = poses.length ? poses[pose % poses.length] : host.img;
+  const aspects = karabol.crewAspect[host.id] ?? [];
+  const hostAspect = aspects[pose % (aspects.length || 1)] ?? host.aspect;
 
   return (
     <Screen>
@@ -337,18 +439,19 @@ export function TableJoinScreen({ navigation }: Props) {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.rail}>
-          {stepNo === 2 ? (
-            <Pressable onPress={backToWelcome} hitSlop={8}>
+          {step !== firstStep ? (
+            <Pressable onPress={step === 'name' ? backFromName : backToWelcome} hitSlop={8}>
               <Text style={styles.backText}>← VOLVER</Text>
             </Pressable>
           ) : (
             <View />
           )}
           <View style={styles.railBars}>
-            <View style={[styles.railBar, styles.railBarOn]} />
-            <View style={[styles.railBar, stepNo === 2 && styles.railBarOn]} />
+            {Array.from({ length: total }, (_, i) => (
+              <View key={i} style={[styles.railBar, i < stepNo && styles.railBarOn]} />
+            ))}
           </View>
-          <Text style={styles.railText}>PASO {stepNo} DE 2</Text>
+          <Text style={styles.railText}>PASO {stepNo} DE {total}</Text>
         </View>
 
         {step === 'welcome' && (
@@ -362,7 +465,9 @@ export function TableJoinScreen({ navigation }: Props) {
               <MascotBlock
                 label={host.name}
                 accent={host.accent}
-                size={168}
+                variant="figure"
+                size={268}
+                aspect={hostAspect}
                 source={hostPose}
                 onTap={() => setPose((p) => p + 1)}
               />
@@ -509,18 +614,67 @@ export function TableJoinScreen({ navigation }: Props) {
           </>
         )}
 
+        {step === 'name' && (
+          <>
+            <Text style={styles.title}>¿Cómo te{'\n'}llamas?</Text>
+            <Text style={styles.sub}>
+              Es el nombre que aparece en la pantalla del bar cuando subes a cantar.
+            </Text>
+
+            <TextInput
+              style={styles.nameInput}
+              value={name}
+              onChangeText={setName}
+              placeholder={suggestion}
+              placeholderTextColor={colors.inkFaint}
+              maxLength={40}
+              autoCapitalize="words"
+              autoCorrect={false}
+              returnKeyType="done"
+              enablesReturnKeyAutomatically
+              onSubmitEditing={confirmName}
+            />
+
+            <View style={styles.nameRow}>
+              <Text style={styles.hint}>
+                {storedName
+                  ? `Volviste como ${storedName}: tu cuenta y tus puntos siguen ahí.`
+                  : 'Escribe el tuyo, o toca la ruleta y te ponemos uno.'}
+              </Text>
+              <Pressable
+                onPress={() => setName(`Cantante ${Math.floor(Math.random() * 900 + 100)}`)}
+                style={styles.reroll}
+                hitSlop={8}
+              >
+                <Text style={styles.rerollText}>↻ RULETA</Text>
+              </Pressable>
+            </View>
+
+            {seatLabel && <Text style={styles.seatLine}>Te sentamos en {seatLabel}</Text>}
+
+            <Button
+              title={submitting ? 'ENTRANDO…' : 'ENTRAR AL SHOW'}
+              onPress={confirmName}
+              disabled={submitting || !name.trim()}
+              loading={submitting}
+            />
+          </>
+        )}
+
         {step !== 'welcome' && (
           <View style={styles.hostWrap}>
             <MascotBlock
               label={host.name}
               accent={host.accent}
-              size={120}
+              variant="figure"
+              size={196}
+              aspect={hostAspect}
               source={hostPose}
               onTap={() => setPose((p) => p + 1)}
             />
             <TypedBubble
               accent={colors.cyan}
-              text={step === 'pick' ? PICK_LINE : SCAN_LINE}
+              text={step === 'pick' ? PICK_LINE : step === 'scan' ? SCAN_LINE : NAME_LINE}
               style={styles.welcomeBubble}
             />
           </View>
@@ -562,7 +716,21 @@ const styles = StyleSheet.create({
   choiceFlag: { width: 26, height: 4, marginBottom: 4 },
   choiceTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
   choiceSub: { color: colors.inkSoft, fontSize: 12 },
-  hint: { color: colors.inkFaint, fontSize: 11 },
+  hint: { color: colors.inkFaint, fontSize: 11, flex: 1 },
+  nameInput: {
+    backgroundColor: colors.surface2,
+    color: colors.ink,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    fontSize: 20,
+    fontWeight: '700',
+  },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  reroll: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface2, paddingVertical: 10, paddingHorizontal: 12 },
+  rerollText: { color: colors.gold, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  seatLine: { color: colors.gold, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 },
   venueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   venueLine: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.5 },
   refreshBtn: {

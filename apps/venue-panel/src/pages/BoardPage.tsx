@@ -42,6 +42,7 @@ interface BoardData {
   voting: BoardVoting | null;
   qrImageDataUrl?: string;
   joinUrl?: string;
+  boardToken?: string;
 }
 
 // IFrame Player API error codes that mean "this video will not play here".
@@ -55,6 +56,11 @@ const YT_FATAL_ERRORS: Record<number, string> = {
 
 function ytCommand(win: Window | null | undefined, func: string, args: unknown[] = []) {
   win?.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN);
+}
+
+/** What the cards call the seat a song came from. */
+function seatOf(e: BoardEntry): string {
+  return e.tableLabel || (e.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${e.tableId}`);
 }
 
 export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
@@ -75,9 +81,17 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const [soundOn, setSoundOn] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
 
-  // Splash screen state (3 seconds on song change)
+  // Splash screen state (7 seconds on song change)
   const [splashSong, setSplashSong] = useState<BoardEntry | null>(null);
   const [showSplash, setShowSplash] = useState<boolean>(false);
+
+  // Who is up next, held on screen for 7 seconds the moment the video ends, so
+  // the room reads the next name instead of YouTube's suggested-videos wall.
+  const [endCard, setEndCard] = useState<BoardEntry | null>(null);
+
+  // The api hands a board-scoped token with the public payload so the screen can
+  // advance its own queue; a ?token= in the URL still wins when staff open it.
+  const [issuedToken, setIssuedToken] = useState<string | null>(null);
 
   // Video playback timing & state
   const [currentTime, setCurrentTime] = useState<number>(0);
@@ -87,10 +101,18 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
+  // The player-event listener is mounted once, so the token its callbacks need is
+  // read through a ref rather than captured from the render that created them.
+  const advanceTokenRef = useRef<string | null>(boardToken);
+  advanceTokenRef.current = boardToken || issuedToken;
   const playerRef = useRef<HTMLIFrameElement | null>(null);
   const nowPlayingRef = useRef<BoardEntry | null>(null);
   const lastPlayedSongIdRef = useRef<string | null>(null);
   const isAdvancingRef = useRef<boolean>(false);
+  const endCardRef = useRef<BoardEntry | null>(null);
+  // The player-event listener is mounted once, so it reads the queue through a
+  // ref rather than closing over the list from the render it was created in.
+  const upcomingRef = useRef<BoardEntry[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -133,6 +155,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         const json = (await res.json()) as BoardData;
         if (!cancelled) {
           setData(json);
+          setIssuedToken(json.boardToken ?? null);
           setError(null);
         }
       } catch {
@@ -151,8 +174,10 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const nowPlaying = data?.entries.find((e) => e.status === 'PLAYING') ?? null;
   nowPlayingRef.current = nowPlaying;
   const upcoming = data?.entries.filter((e) => e.status === 'PENDING') ?? [];
+  upcomingRef.current = upcoming;
 
-  // Trigger 3-second splash screen whenever a new song starts playing
+  // Hold the title card on screen for 7 seconds while the track stays paused, so
+  // the singer hears their song from the first note rather than from note seven.
   useEffect(() => {
     if (nowPlaying && nowPlaying.id !== lastPlayedSongIdRef.current) {
       lastPlayedSongIdRef.current = nowPlaying.id;
@@ -165,7 +190,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
       const splashTimer = setTimeout(() => {
         setShowSplash(false);
-      }, 3000);
+        ytCommand(playerRef.current?.contentWindow, 'playVideo');
+      }, 7000);
 
       return () => clearTimeout(splashTimer);
     }
@@ -191,7 +217,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
     try {
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (boardToken) headers.Authorization = `Bearer ${boardToken}`;
+      const token = advanceTokenRef.current;
+      if (token) headers.Authorization = `Bearer ${token}`;
 
       const res = await fetch(`${API_URL}/queue/${selectedVenue}/report-playback-error`, {
         method: 'POST',
@@ -235,15 +262,22 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     if (isAdvancingRef.current || !selectedVenue) return;
     isAdvancingRef.current = true;
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      // Without this the queue only ever moved on through the 10-minute stale
+      // cleanup, and the TV sat on YouTube's own end screen.
+      const token = advanceTokenRef.current;
+      if (token) headers.Authorization = `Bearer ${token}`;
+
       await fetch(`${API_URL}/queue/${selectedVenue}/board-advance`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
       });
       // Trigger an immediate poll
       const res = await fetch(`${API_URL}/queue/${selectedVenue}/board`);
       if (res.ok) {
         const json = (await res.json()) as BoardData;
         setData(json);
+        setIssuedToken(json.boardToken ?? null);
       }
     } catch (err) {
       console.error('Error auto-advancing:', err);
@@ -252,6 +286,28 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         isAdvancingRef.current = false;
       }, 3500);
     }
+  };
+
+  /**
+   * The video ended. Cover the player with the next singer for 7 seconds before
+   * asking the bar to move on, so YouTube's suggested-videos wall never reaches
+   * the TV; with nobody queued the screen falls back to the idle QR splash.
+   */
+  const handleSongEnded = () => {
+    if (endCardRef.current || isAdvancingRef.current) return;
+    const next = upcomingRef.current[0] ?? null;
+    if (!next) {
+      triggerAutoAdvance();
+      return;
+    }
+    endCardRef.current = next;
+    setEndCard(next);
+    ytCommand(playerRef.current?.contentWindow, 'pauseVideo');
+    setTimeout(() => {
+      endCardRef.current = null;
+      setEndCard(null);
+      triggerAutoAdvance();
+    }, 7000);
   };
 
   // YouTube player event handling (auto-skip unplayable, time sync, auto-advance on ended)
@@ -270,12 +326,12 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           }
           if (msg.info.playerState === 0) {
             // Player state 0 = ENDED
-            triggerAutoAdvance();
+            handleSongEnded();
           }
         } else if (msg.event === 'onStateChange') {
           if (msg.info === 0) {
             // State 0 = ENDED
-            triggerAutoAdvance();
+            handleSongEnded();
           }
         } else if (msg.event === 'onError' && typeof msg.info === 'number') {
           handlePlaybackIssue(msg.info);
@@ -299,6 +355,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     setPlaybackError(null);
     const win = playerRef.current?.contentWindow;
     win?.postMessage(JSON.stringify({ event: 'listening', id: 'board' }), YT_ORIGIN);
+    // The title card is still up: hold the track until it clears, then it plays
+    // from the first note instead of from note seven.
+    if (showSplash) ytCommand(win, 'pauseVideo');
     if (soundOnRef.current) {
       ytCommand(win, 'unMute');
       ytCommand(win, 'setVolume', [100]);
@@ -327,7 +386,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       onMouseLeave={() => setSidebarHovered(false)}
     >
       <div className="board-stage">
-        {/* 3-second Hero Splash Screen */}
+        {/* Title card: 7 seconds on the song that is about to start */}
         {showSplash && splashSong && (
           <div className="board-splash">
             <div className="board-splash-bg-glow" />
@@ -337,8 +396,25 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               <span className="scroll-text">{splashSong.title}</span>
             </div>
             <div className="board-splash-performer">
-              🎤 {splashSong.singerName || 'Cantante'} · {splashSong.tableLabel || (splashSong.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${splashSong.tableId}`)}
+              🎤 {splashSong.singerName || 'Cantante'} · {seatOf(splashSong)}
             </div>
+            <div className="board-splash-progress" />
+          </div>
+        )}
+
+        {/* Handover card: 7 seconds on the next singer while the queue moves on */}
+        {endCard && !showSplash && (
+          <div className="board-splash board-splash--next">
+            <div className="board-splash-bg-glow" />
+            <img src={data?.logoUrl || elpirataPose} alt="" className="board-splash-mascot" />
+            <div className="board-splash-tag">🔥 EL PRÓXIMO TURNO</div>
+            <div className="board-splash-performer board-splash-singer">
+              🎤 {endCard.singerName || 'Cantante'} · {seatOf(endCard)}
+            </div>
+            <div className="board-splash-title scroll-text-wrap">
+              <span className="scroll-text">{endCard.title}</span>
+            </div>
+            <div className="board-splash-note">Prepárate — sube al escenario</div>
             <div className="board-splash-progress" />
           </div>
         )}

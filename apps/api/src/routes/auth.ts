@@ -54,6 +54,25 @@ authRouter.post('/quick-join', async (req, res) => {
   return res.status(201).json({ token, user: { id: user.id, role: user.role, displayName: user.displayName }, isNewUser: true });
 });
 
+// A returning phone keeps its own account — and the name the board prints is
+// theirs, not the random one the silent guest mint used to hand them. Same
+// user row, so points and history stay put.
+const renameSchema = z.object({ displayName: z.string().min(1).max(40) });
+
+authRouter.patch('/name', requireAuth, async (req, res) => {
+  const parsed = renameSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const displayName = parsed.data.displayName.trim();
+  if (!displayName) return res.status(400).json({ error: 'Name is required' });
+
+  const user = await prisma.user.update({
+    where: { id: req.auth!.userId },
+    data: { displayName },
+    select: { id: true, role: true, displayName: true },
+  });
+  return res.json({ user });
+});
+
 const googleSchema = z.object({ code: z.string(), redirectUri: z.string() });
 
 // Patron sign-in via Google — the mobile app's only auth method (no

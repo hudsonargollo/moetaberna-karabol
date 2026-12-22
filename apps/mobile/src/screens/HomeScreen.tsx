@@ -138,7 +138,11 @@ export function HomeScreen({ route, navigation }: Props) {
   return (
     <View style={styles.screen}>
       {step === 0 && (
-        <>
+        <View style={styles.layer}>
+          <View pointerEvents="none" style={styles.hostBackdrop}>
+            <Image source={crewImg} style={styles.hostFigure} resizeMode="contain" />
+          </View>
+          <View style={styles.layerContent}>
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <MascotBlock label={name.slice(0, 2)} accent={colors.lime} size={48} source={crewImg} />
@@ -196,12 +200,17 @@ export function HomeScreen({ route, navigation }: Props) {
             </Pressable>
           </View>
 
+          {/* The host stands in this slack: the rail drops to the bar's floor and
+              Eliana fills the middle of the screen behind the cards. */}
+          <View style={styles.spacer} />
+
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionLabel}>HOT EN TU BAR</Text>
             <Text style={styles.aiTag}>✦ MOE AI</Text>
           </View>
           <FlatList
             horizontal
+            style={styles.hotScroll}
             data={TRENDING}
             keyExtractor={(item) => item.n}
             contentContainerStyle={styles.hotList}
@@ -216,7 +225,8 @@ export function HomeScreen({ route, navigation }: Props) {
           />
 
           <BottomNav active="Home" navigation={navigation} venueId={venueId} tableId={tableId} />
-        </>
+          </View>
+        </View>
       )}
 
       {step > 0 && (
@@ -360,6 +370,14 @@ export function HomeScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
+  // The host stands in the room behind the dashboard instead of only as a header
+  // chip: same cutout, scaled up, dimmed so the cards and text stay readable.
+  layer: { flex: 1, position: 'relative' },
+  // Full-bleed host: head in the open band above the HOT rail, legs behind it.
+  hostBackdrop: { position: 'absolute', right: -12, bottom: 52, width: 232, height: 528, opacity: 0.26, zIndex: 0 },
+  hostFigure: { width: '100%', height: '100%' },
+  layerContent: { flex: 1, position: 'relative', zIndex: 1 },
+  spacer: { flexGrow: 1, minHeight: spacing.lg },
   header: { paddingTop: spacing.xl, paddingHorizontal: spacing.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerLeft: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
   eyebrow: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1.2, fontWeight: '600' },
@@ -402,6 +420,9 @@ const styles = StyleSheet.create({
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: spacing.xl, marginTop: spacing.lg },
   sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2 },
   aiTag: { color: colors.purple, fontSize: 10, letterSpacing: 0.5 },
+  // flexGrow: 0 keeps the rail the height of its cards — otherwise the horizontal
+  // list eats the leftover screen and every card stretches into an empty column.
+  hotScroll: { flexGrow: 0 },
   hotList: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.sm },
   hotCard: { width: 140, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line, padding: spacing.sm },
   hotTag: { fontSize: 10, borderWidth: 1, alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 6 },

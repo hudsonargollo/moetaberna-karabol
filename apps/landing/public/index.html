@@ -189,6 +189,8 @@
   .pose-thumbs button img{ height:58px; width:auto; max-width:100%; object-fit:contain; }
   .pose-thumbs button[aria-pressed="true"]{ border-color:var(--accent, var(--gold)); box-shadow:0 0 0 1px var(--accent, var(--gold)); }
   @media (max-width:640px){ .pose-thumbs{ grid-template-columns:repeat(4, 1fr); } .pose-view{ height:300px; } }
+  /* The hosts are the section — let them stand full-height instead of a thumbnail in a card. */
+  @media (min-width:900px){ .pose-view{ height:460px; } .pose-thumbs button img{ height:72px; } }
 
   /* ---- interactive 3D bar ---- */
   .bar3d-wrap{ position:relative; }
@@ -250,7 +252,7 @@
     <div class="navlist">
       <nav class="links">
         <a href="/app">App Cantante</a>
-        <a href="/board">TV Board</a>
+        <a href="/board">Tablero TV</a>
         <a href="/panel">Panel</a>
         <a href="#como-funciona">Cómo funciona</a>
         <a href="#crew">Moe's Motte</a>
@@ -268,7 +270,7 @@
     <p class="lede">Moe Taberna se convierte en escenario todos los miércoles y jueves. Escaneas el QR de tu mesa, entras con solo tu nombre y subes al mic — el bar vota tu canción en vivo. Nada de reguetón.</p>
     <div class="ctas">
       <a class="btn btn-solid" href="/app">Abrir App Web 📱</a>
-      <a class="btn btn-ghost" href="/board">Ver TV Board →</a>
+      <a class="btn btn-ghost" href="/board">Ver el tablero →</a>
     </div>
   </div>
   <div class="hero-pills">
@@ -480,7 +482,7 @@
   <p>Abre la app web, escanea el QR de tu mesa y sube al mic. Gratis para cantantes.</p>
   <div class="ctas">
     <a class="btn btn-solid" href="/app">Abrir App Web 📱</a>
-    <a class="btn btn-outline" href="/board">Ver TV Board →</a>
+    <a class="btn btn-outline" href="/board">Ver el tablero →</a>
   </div>
 </section>
 

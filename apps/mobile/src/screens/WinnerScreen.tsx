@@ -13,9 +13,9 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Winner'>;
 // today, so the champion art/badge/title just switches on which of the two
 // names won — swap this for real per-round contestant data once battles
 // have a backend.
-const WINNER_ART: Record<string, { hero: number; badge: number; title: string }> = {
-  MARISOL: { hero: karabol.crew.eliana[7], badge: karabol.logo, title: '¡CAMPEONA!' },
-  DIEGO: { hero: karabol.crew.elpirata[3], badge: karabol.logo, title: '¡CAMPEÓN!' },
+const WINNER_ART: Record<string, { hero: number; aspect: number; badge: number; title: string }> = {
+  MARISOL: { hero: karabol.crew.eliana[7], aspect: karabol.crewAspect.eliana[7], badge: karabol.logo, title: '¡CAMPEONA!' },
+  DIEGO: { hero: karabol.crew.elpirata[3], aspect: karabol.crewAspect.elpirata[3], badge: karabol.logo, title: '¡CAMPEÓN!' },
 };
 
 // 06 Winner — reached from Battle once voting closes.
@@ -30,7 +30,7 @@ export function WinnerScreen({ route, navigation }: Props) {
       <Image source={art.badge} style={styles.badge} resizeMode="contain" />
       <Text style={styles.title}>{art.title}</Text>
       <View style={styles.heroWrap}>
-        <MascotBlock label={winnerLabel} accent={colors.lime} size={200} source={art.hero} />
+        <MascotBlock label={winnerLabel} accent={colors.lime} variant="figure" size={290} aspect={art.aspect} source={art.hero} />
         <TypedBubble accent={colors.lime} text="¡La reina de la noche!" style={styles.winBubble} />
       </View>
       <Text style={styles.name}>{winnerLabel}</Text>
@@ -76,8 +76,8 @@ const styles = StyleSheet.create({
     textShadowOffset: { width: 0, height: 0 },
     ...type.displayItalic,
   },
-  heroWrap: { marginVertical: spacing.lg, position: 'relative' },
-  winBubble: { position: 'absolute', top: 4, right: -12 },
+  heroWrap: { marginVertical: spacing.lg, position: 'relative', alignSelf: 'stretch', height: 300, alignItems: 'center', justifyContent: 'flex-end' },
+  winBubble: { position: 'absolute', top: 10, right: 0, maxWidth: '48%', zIndex: 2 },
   name: { color: colors.ink, fontSize: 20, ...type.heading },
   stats: { flexDirection: 'row', gap: spacing.xl, marginTop: spacing.lg },
   stat: { alignItems: 'center' },

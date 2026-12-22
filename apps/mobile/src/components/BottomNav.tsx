@@ -43,6 +43,9 @@ export function BottomNav({ active, navigation, venueId, tableId }: Props) {
 
 const styles = StyleSheet.create({
   bar: {
+    // App chrome, not page content: the bar belongs at the floor of the screen,
+    // so it takes whatever slack the column above it leaves.
+    marginTop: 'auto',
     flexDirection: 'row',
     borderTopWidth: 1,
     borderTopColor: colors.line,

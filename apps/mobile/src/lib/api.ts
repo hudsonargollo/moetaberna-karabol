@@ -138,6 +138,13 @@ export const api = {
       body: JSON.stringify({ displayName }),
     }),
 
+  // Correct the name the TV board prints without leaving the account behind.
+  rename: (displayName: string) =>
+    request<{ user: AuthUser }>('/auth/name', {
+      method: 'PATCH',
+      body: JSON.stringify({ displayName }),
+    }),
+
   google: (code: string, redirectUri: string) =>
     request<{ token: string; user: AuthUser; isNewUser: boolean }>('/auth/google', {
       method: 'POST',

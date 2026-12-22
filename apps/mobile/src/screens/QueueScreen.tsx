@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SocketEvent, cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
@@ -63,14 +63,22 @@ export function QueueScreen({ route, navigation }: Props) {
   }, [venueId, tableId, navigation]);
 
   const upcoming = entries.filter((e) => e.status === 'PENDING');
+  // The list rows carry the label the bar gave the table; a raw id never belongs
+  // on a screen the patron reads.
+  const myTableLabel = (entries as any[]).find((e) => e.tableId === tableId)?.tableLabel as string | undefined;
 
   return (
     <View style={styles.screen}>
+      {/* An empty list is still the bar: El Pirata waits behind the rows. */}
+      <View pointerEvents="none" style={styles.hostBackdrop}>
+        <Image source={karabol.crew.elpirata[1]} style={styles.hostFigure} resizeMode="contain" />
+      </View>
+      <View style={styles.layerContent}>
       <View style={styles.header}>
         <Text style={styles.title}>
           La Lista <Text style={{ color: colors.lime }}>· {upcoming.length}</Text>
         </Text>
-        <Text style={styles.sub}>{(nowPlaying as any)?.tableLabel ?? `Mesa ${tableId}`}</Text>
+        <Text style={styles.sub}>{myTableLabel ?? 'Tu mesa'}</Text>
       </View>
 
       {error && <Text style={styles.error}>{error}</Text>}
@@ -80,7 +88,9 @@ export function QueueScreen({ route, navigation }: Props) {
           <MascotBlock
             label="EL PIRATA"
             accent={colors.gold}
-            size={72}
+            variant="figure"
+            size={118}
+            aspect={karabol.crewAspect.elpirata[5]}
             source={karabol.crew.elpirata[5]}
             onTap={() => setLineIdx((n) => (n + 1) % ELPIRATA_LINES.length)}
           />
@@ -144,12 +154,16 @@ export function QueueScreen({ route, navigation }: Props) {
       </View>
 
       <BottomNav active="Queue" navigation={navigation} venueId={venueId} tableId={tableId} />
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
+  hostBackdrop: { position: 'absolute', right: -8, bottom: 60, width: 196, height: 446, opacity: 0.24, zIndex: 0 },
+  hostFigure: { width: '100%', height: '100%' },
+  layerContent: { flex: 1, position: 'relative', zIndex: 1 },
   header: { paddingTop: spacing.xl, paddingHorizontal: spacing.xl, paddingBottom: spacing.sm },
   title: { color: colors.ink, fontSize: 24, ...type.heading },
   sub: { color: colors.inkFaint, fontSize: 13, marginTop: 2 },
