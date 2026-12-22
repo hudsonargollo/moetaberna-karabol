@@ -237,8 +237,9 @@ export function TableJoinScreen({ navigation }: Props) {
     }
   }
 
-  // Deep link from a table QR, the TV board or the 3D scene's booking link:
-  // there is nothing to choose, so join and get out of the way.
+  // A table QR or PIN says exactly where this person sits, so join and get out of
+  // the way. The TV board's QR names the bar only — there the seat is still the
+  // patron's choice, so it opens the picker instead of guessing a table.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.location) return;
     const search = window.location.search || '';
@@ -251,7 +252,7 @@ export function TableJoinScreen({ navigation }: Props) {
 
     if (qrMatch) join({ qrToken: decodeURIComponent(qrMatch) });
     else if (pinMatch) join({ pin: decodeURIComponent(pinMatch) });
-    else join({ qrToken: 'board' });
+    else openPicker();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -281,6 +282,11 @@ export function TableJoinScreen({ navigation }: Props) {
     join({ tableId: t.id });
   }
 
+  function openPicker() {
+    loadTables(slugRef.current);
+    setStep('pick');
+  }
+
   function handleRawScan(rawData: string) {
     if (scannedRef.current) return;
     const parsed = parseJoinUrl(rawData);
@@ -299,7 +305,7 @@ export function TableJoinScreen({ navigation }: Props) {
       slugRef.current = decodeURIComponent(slugMatch);
       if (qrMatch) join({ qrToken: decodeURIComponent(qrMatch) });
       else if (pinMatch) join({ pin: decodeURIComponent(pinMatch) });
-      else join({ qrToken: 'board' });
+      else openPicker();
       return;
     }
     scannedRef.current = true;

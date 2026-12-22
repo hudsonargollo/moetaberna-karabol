@@ -42,8 +42,6 @@ interface BoardData {
   voting: BoardVoting | null;
   qrImageDataUrl?: string;
   joinUrl?: string;
-  pin?: string;
-  tableLabel?: string;
 }
 
 // IFrame Player API error codes that mean "this video will not play here".
@@ -396,7 +394,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   <div className="board-live-qr-info">
                     <span className="board-live-qr-tag">📱 ¿QUIERES CANTAR?</span>
                     <span className="board-live-qr-sub">Escanea para pedir canción</span>
-                    {data?.pin && <span className="board-live-qr-pin">PIN: {data.pin}</span>}
                   </div>
                 </div>
               )}
@@ -429,9 +426,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                     )}
                     <div className="board-idle-qr-footer">
                       <span className="board-idle-qr-url">moe.clubemkt.digital</span>
-                      {data?.pin && (
-                        <span className="board-idle-qr-pin">PIN DE MESA: <strong>{data.pin}</strong></span>
-                      )}
                     </div>
                   </div>
 
@@ -446,7 +440,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                     <div className="board-idle-step">
                       <div className="board-idle-step-num">2</div>
                       <div className="board-idle-step-text">
-                        <strong>Elige tu canción</strong>
+                        <strong>Elige tu mesa y tu canción</strong>
                         <span>Busca cualquier tema en YouTube</span>
                       </div>
                     </div>
@@ -598,7 +592,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           <div className="board-cta-text">
             <div>Escanea para entrar a <strong>La Lista</strong></div>
             <span className="board-cta-brand">moe.clubemkt.digital</span>
-            {data?.pin && <span> · PIN: <strong>{data.pin}</strong></span>}
           </div>
         </div>
       </aside>

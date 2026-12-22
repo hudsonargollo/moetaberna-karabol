@@ -26,6 +26,14 @@ export function SplashScreen({ navigation }: Props) {
     return () => loop.stop();
   }, [glow]);
 
+  // A scanned QR already answered the question this screen asks. Only TableJoin
+  // reads the link, so parking a patron here makes them tap through to the screen
+  // that knows their table — and "Solo mirar la lista" throws the scan away.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location) return;
+    if (/[?&]slug=/.test(window.location.search || '')) navigation.replace('TableJoin');
+  }, [navigation]);
+
   const shadowRadius = glow.interpolate({ inputRange: [0, 1], outputRange: [16, 34] });
 
   return (

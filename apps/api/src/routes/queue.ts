@@ -321,19 +321,23 @@ queueRouter.get(
       }
     }
 
-    let primaryTable = await prisma.table.findFirst({
-      where: { venueId },
-      orderBy: { createdAt: 'asc' },
-    });
-    if (!primaryTable) {
-      const pin = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
-      const qrToken = randomBytes(16).toString('hex');
-      primaryTable = await prisma.table.create({
-        data: { venueId, label: 'Escenario / General', pin, qrToken },
+    // One screen serves the whole room, so the board's QR is the front door and not
+    // a seat: no table token, no per-table PIN. The printed per-table QRs (see
+    // POST /venues/:id/tables) are what put a patron straight at their own table.
+    const venueSlug = (await prisma.venue.findUnique({ where: { id: venueId }, select: { slug: true } }))?.slug;
+    const joinUrl = `${env.publicAppUrl}/app?slug=${encodeURIComponent(venueSlug ?? venueId)}`;
+
+    // A venue with no table at all could not take an order, so keep one on hand.
+    if (!(await prisma.table.findFirst({ where: { venueId }, select: { id: true } }))) {
+      await prisma.table.create({
+        data: {
+          venueId,
+          label: 'Escenario / General',
+          pin: String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0'),
+          qrToken: randomBytes(16).toString('hex'),
+        },
       });
     }
-
-    const joinUrl = `${env.publicAppUrl}/app?slug=${encodeURIComponent(venueId)}&qr=${primaryTable.qrToken}&pin=${primaryTable.pin}`;
 
     let qrImageDataUrl: string | null = null;
     try {
@@ -374,8 +378,6 @@ queueRouter.get(
       voting,
       qrImageDataUrl,
       joinUrl,
-      pin: primaryTable.pin,
-      tableLabel: primaryTable.label,
     });
   },
 );
@@ -413,19 +415,23 @@ queueRouter.get(
       }
     }
 
-    let primaryTable = await prisma.table.findFirst({
-      where: { venueId },
-      orderBy: { createdAt: 'asc' },
-    });
-    if (!primaryTable) {
-      const pin = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
-      const qrToken = randomBytes(16).toString('hex');
-      primaryTable = await prisma.table.create({
-        data: { venueId, label: 'Escenario / General', pin, qrToken },
+    // One screen serves the whole room, so the board's QR is the front door and not
+    // a seat: no table token, no per-table PIN. The printed per-table QRs (see
+    // POST /venues/:id/tables) are what put a patron straight at their own table.
+    const venueSlug = (await prisma.venue.findUnique({ where: { id: venueId }, select: { slug: true } }))?.slug;
+    const joinUrl = `${env.publicAppUrl}/app?slug=${encodeURIComponent(venueSlug ?? venueId)}`;
+
+    // A venue with no table at all could not take an order, so keep one on hand.
+    if (!(await prisma.table.findFirst({ where: { venueId }, select: { id: true } }))) {
+      await prisma.table.create({
+        data: {
+          venueId,
+          label: 'Escenario / General',
+          pin: String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0'),
+          qrToken: randomBytes(16).toString('hex'),
+        },
       });
     }
-
-    const joinUrl = `${env.publicAppUrl}/app?slug=${encodeURIComponent(venueId)}&qr=${primaryTable.qrToken}&pin=${primaryTable.pin}`;
 
     let qrImageDataUrl: string | null = null;
     try {
@@ -466,8 +472,6 @@ queueRouter.get(
       voting,
       qrImageDataUrl,
       joinUrl,
-      pin: primaryTable.pin,
-      tableLabel: primaryTable.label,
     });
   },
 );
