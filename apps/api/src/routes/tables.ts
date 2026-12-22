@@ -33,22 +33,45 @@ async function resolveVenue(raw: string) {
   return venue;
 }
 
-// 3.1 Table Association — a patron scans a QR code (qrToken) or types the table PIN.
+// The bar books its nights in America/La_Paz (UTC-4, no DST). Fixed offset on
+// purpose: the API container runs UTC, so `new Date().getDay()` would flip
+// "tonight" four hours late and credit the wrong night.
+const VENUE_OFFSET_MS = 4 * 60 * 60 * 1000;
+
+function venueClock(now = new Date()) {
+  const local = new Date(now.getTime() - VENUE_OFFSET_MS);
+  const startOfLocalDay = new Date(
+    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + VENUE_OFFSET_MS,
+  );
+  return { day: local.getUTCDay(), startOfLocalDay };
+}
+
+/** Open mic is Wed + Thu. Every day maps to the show night a booking is for. */
+export function showNight(day: number): 'miercoles' | 'jueves' {
+  return day === 4 || day === 5 || day === 6 ? 'jueves' : 'miercoles';
+}
+
+// 3.1 Table Association — a patron scans a QR code (qrToken), types the table
+// PIN, or taps their table in the app's list (tableId).
 const joinSchema = z.object({
   qrToken: z.string().optional(),
   pin: z.string().optional(),
+  tableId: z.string().optional(),
   venueSlug: z.string(),
 });
 
 tablesRouter.post('/join', requireAuth, async (req, res) => {
   const parsed = joinSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  const { qrToken, pin, venueSlug } = parsed.data;
-  if (!qrToken && !pin) return res.status(400).json({ error: 'qrToken or pin is required' });
+  const { qrToken, pin, tableId, venueSlug } = parsed.data;
+  if (!qrToken && !pin && !tableId) {
+    return res.status(400).json({ error: 'qrToken, pin or tableId is required' });
+  }
 
   const cleanSlug = venueSlug.trim();
   const cleanPin = pin?.trim();
   const cleanQr = qrToken?.trim();
+  const cleanTableId = tableId?.trim();
 
   let venue = await prisma.venue.findFirst({
     where: {
@@ -74,11 +97,27 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
 
   if (!venue) return res.status(404).json({ error: `Venue '${venueSlug}' not found` });
 
-  let table = await prisma.table.findFirst({
-    where: { venueId: venue.id, ...(cleanQr ? { qrToken: cleanQr } : { pin: cleanPin }) },
-  });
+  let table: { id: string; venueId: string; label: string } | null = null;
 
-  if (!table && (cleanQr === 'board' || cleanQr === 'stage' || !cleanPin)) {
+  if (cleanTableId) {
+    // Direct pick: the table has to belong to the venue the app is naming.
+    table = await prisma.table.findFirst({ where: { id: cleanTableId, venueId: venue.id } });
+    if (!table) {
+      const elsewhere = await prisma.table.findUnique({ where: { id: cleanTableId } });
+      const owner = elsewhere ? await prisma.venue.findUnique({ where: { id: elsewhere.venueId } }) : null;
+      if (elsewhere && owner) {
+        venue = owner;
+        table = elsewhere;
+      }
+    }
+  } else {
+    table = await prisma.table.findFirst({
+      where: { venueId: venue.id, ...(cleanQr ? { qrToken: cleanQr } : { pin: cleanPin }) },
+    });
+  }
+
+  // The TV / stage board carries no per-table token, so it takes the first table.
+  if (!table && !cleanTableId && (cleanQr || !cleanPin)) {
     table = await prisma.table.findFirst({
       where: { venueId: venue.id },
       orderBy: { createdAt: 'asc' },
@@ -88,6 +127,9 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
   if (!table) {
     if (cleanPin) {
       return res.status(404).json({ error: `Table PIN '${cleanPin}' not found at ${venue.name}` });
+    }
+    if (cleanTableId) {
+      return res.status(404).json({ error: 'Esa mesa ya no está en la lista — pide el QR al personal' });
     }
     const newPin = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
     const newQrToken = randomBytes(16).toString('hex');
@@ -112,7 +154,8 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
   return res.json({ tableId: table.id, venueId: venue.id, label: table.label });
 });
 
-// List the venue's tables so the interactive 3D scene can label + target them.
+// List the venue's tables so the interactive 3D scene can label + target them,
+// and so the app can offer them as a tappable picker with live status.
 const listSchema = z.object({ venueSlug: z.string() });
 
 tablesRouter.get('/', async (req, res) => {
@@ -121,12 +164,43 @@ tablesRouter.get('/', async (req, res) => {
   const venue = await resolveVenue(parsed.data.venueSlug);
   if (!venue) return res.status(404).json({ error: 'Venue not found' });
 
-  const tables = await prisma.table.findMany({
-    where: { venueId: venue.id },
-    orderBy: { createdAt: 'asc' },
-    select: { id: true, label: true },
+  const { day, startOfLocalDay } = venueClock();
+  const night = showNight(day);
+
+  const [tables, seated, reserved] = await Promise.all([
+    prisma.table.findMany({
+      where: { venueId: venue.id },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, label: true },
+    }),
+    // Heads actually in the app at that table since the bar's midnight.
+    prisma.attendance.groupBy({
+      by: ['tableId'],
+      where: { table: { venueId: venue.id }, visitDate: { gte: startOfLocalDay } },
+      _count: { _all: true },
+    }),
+    // Table holds raised from the 3D scene for this show night.
+    prisma.reservation.groupBy({
+      by: ['tableId'],
+      where: { venueId: venue.id, slot: night, status: { not: 'CANCELLED' } },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const seatedById = new Map(seated.map((s) => [s.tableId, s._count._all]));
+  const reservedById = new Map(reserved.map((r) => [r.tableId, r._count._all]));
+
+  return res.json({
+    venueId: venue.id,
+    venueName: venue.name,
+    night,
+    tables: tables.map((t) => ({
+      id: t.id,
+      label: t.label,
+      seatedTonight: seatedById.get(t.id) ?? 0,
+      reservedTonight: reservedById.get(t.id) ?? 0,
+    })),
   });
-  return res.json({ venueId: venue.id, venueName: venue.name, tables });
 });
 
 // Raise a table reservation. Optional auth links the patron when logged in;

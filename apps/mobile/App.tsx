@@ -68,7 +68,7 @@ export default function App() {
             <Stack.Screen name="Splash" component={SplashScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Auth" component={AuthScreen} options={{ title: 'Welcome' }} />
             <Stack.Screen name="CrewPick" component={CrewPickScreen} options={{ title: 'Elige tu crew' }} />
-            <Stack.Screen name="TableJoin" component={TableJoinScreen} options={{ title: 'Scan your table' }} />
+            <Stack.Screen name="TableJoin" component={TableJoinScreen} options={{ title: 'Tu mesa' }} />
             <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Queue" component={QueueScreen} options={{ headerShown: false }} />
             <Stack.Screen name="YourTurn" component={YourTurnScreen} options={{ headerShown: false }} />

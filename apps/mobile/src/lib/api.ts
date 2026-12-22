@@ -2,9 +2,9 @@ import type { VoteTally } from '@karaokebo/shared';
 import { API_URL } from './config';
 import { authStore } from './authStore';
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, options: RequestInit = {}, meta: { anonymous?: boolean } = {}): Promise<T> {
   let token = await authStore.getToken();
-  if (!token && !path.startsWith('/auth/')) {
+  if (!token && !meta.anonymous && !path.startsWith('/auth/')) {
     try {
       // Safety net for unauthenticated calls: mint a name-only guest via the
       // open-mic quick-join endpoint (no password, no email).
@@ -59,6 +59,16 @@ export interface AuthUser {
   id: string;
   role: string;
   displayName: string;
+}
+
+// One row of the bar's table list, as GET /tables returns it.
+export interface TableSummary {
+  id: string;
+  label: string;
+  /** Patrons already checked in at this table since the bar's midnight. */
+  seatedTonight: number;
+  /** Holds booked for the upcoming open-mic night (Wed / Thu). */
+  reservedTonight: number;
 }
 
 export type PerformanceMode = 'SOLO' | 'DUO' | 'BATTLE';
@@ -120,11 +130,20 @@ export const api = {
       body: JSON.stringify({ displayName, email, password }),
     }),
 
-  joinTable: (venueSlug: string, credentials: { pin: string } | { qrToken: string }) =>
+  joinTable: (venueSlug: string, credentials: { pin: string } | { qrToken: string } | { tableId: string }) =>
     request<{ tableId: string; venueId: string; label: string }>('/tables/join', {
       method: 'POST',
       body: JSON.stringify({ venueSlug, ...credentials }),
     }),
+
+  // Public table list. Asked anonymously on purpose: browsing which tables a bar
+  // has should not mint a guest account before the patron picks one.
+  listTables: (venueSlug: string) =>
+    request<{ venueId: string; venueName: string; night: string; tables: TableSummary[] }>(
+      `/tables?venueSlug=${encodeURIComponent(venueSlug)}`,
+      {},
+      { anonymous: true },
+    ),
 
   searchYoutube: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}`),
 

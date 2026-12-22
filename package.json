@@ -14,6 +14,7 @@
     "test": "npm run test:loyverse && npm run test:integrity && npm run test:fairness && npm run test:gamification",
     "test:voting": "node scripts/verify-voting-loop.js",
     "test:voting:http": "node scripts/verify-voting-http.js",
+    "test:tablepick": "node scripts/verify-table-pick.js",
     "test:youtube": "node scripts/verify-youtube-quota.js",
     "test:playback": "node scripts/verify-playback-error.js",
     "test:fairness": "node scripts/verify-queue-fairness.js",
