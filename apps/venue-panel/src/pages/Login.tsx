@@ -17,7 +17,7 @@ export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
         localStorage.setItem('token', token);
         onLoggedIn(token);
       } catch (err) {
-        setError('Google login failed');
+        setError('Google no dejó entrar');
       }
     },
     flow: 'auth-code',
@@ -32,7 +32,7 @@ export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
       localStorage.setItem('token', token);
       onLoggedIn(token);
     } catch {
-      setError('Invalid credentials');
+      setError('Datos incorrectos');
     } finally {
       setSubmitting(false);
     }
@@ -43,26 +43,26 @@ export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
       <LoginScene />
       <form onSubmit={submit} className="login-card">
         <BrandMark variant="hero" />
-        <h1>Venue login</h1>
-        <p className="login-sub">Access your queue, redemptions, and venue tools.</p>
+        <h1>Entrar al panel</h1>
+        <p className="login-sub">La lista, los canjes y las herramientas de la casa.</p>
 
         <button type="button" className="btn btn-ghost" onClick={() => googleLogin()}>
-          Login with Google
+          Entrar con Google
         </button>
 
-        <div className="login-or">or</div>
+        <div className="login-or">o</div>
 
         <label className="login-field">
-          <span>Email or phone</span>
+          <span>Correo o teléfono</span>
           <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoFocus />
         </label>
         <label className="login-field">
-          <span>Password</span>
+          <span>Contraseña</span>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
         </label>
         {error && <p className="msg-error">{error}</p>}
         <button type="submit" className="btn" disabled={submitting || !identifier || !password}>
-          {submitting ? 'Logging in…' : 'Log in'}
+          {submitting ? 'Entrando…' : 'Entrar'}
         </button>
         <p className="login-foot">
           Moe Taberna · Santa Cruz · <strong>moe.clubemkt.digital</strong>

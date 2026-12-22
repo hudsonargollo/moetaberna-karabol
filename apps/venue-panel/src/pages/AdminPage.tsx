@@ -25,7 +25,7 @@ export function AdminPage() {
     try {
       setVenues(await api.listVenues());
     } catch {
-      setError('Could not load venues');
+      setError('No se pudieron cargar las sedes');
     }
   }
 
@@ -43,10 +43,10 @@ export function AdminPage() {
       }
       setVenueName('');
       setLogoUrl('');
-      setNotice(`Venue "${venue.name}" created (slug: ${venue.slug})`);
+      setNotice(`Sede "${venue.name}" creada (slug: ${venue.slug})`);
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create venue');
+      setError(err instanceof Error ? err.message : 'No se pudo crear la sede');
     }
   }
 
@@ -63,9 +63,9 @@ export function AdminPage() {
       setStaffName('');
       setStaffEmail('');
       setStaffPassword('');
-      setNotice(`Login created for ${staff.displayName} (${staff.role}) — share the password separately.`);
+      setNotice(`Acceso creado para ${staff.displayName} (${staff.role}) — la contraseña se pasa aparte.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create the staff login');
+      setError(err instanceof Error ? err.message : 'No se pudo crear el acceso del staff');
     }
   }
 
@@ -78,7 +78,7 @@ export function AdminPage() {
       setNewTableQr({ label: table.label, pin: table.pin, qrImageDataUrl: table.qrImageDataUrl });
       await refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create the table');
+      setError(err instanceof Error ? err.message : 'No se pudo crear la mesa');
     }
   }
 
@@ -86,8 +86,8 @@ export function AdminPage() {
     <div className="page page-wide">
       <div className="page-head">
         <div>
-          <p className="page-eyebrow">Back office</p>
-          <h1>Venues</h1>
+          <p className="page-eyebrow">Administración</p>
+          <h1>Sedes</h1>
         </div>
       </div>
       {error && <p className="msg-error">{error}</p>}
@@ -95,16 +95,16 @@ export function AdminPage() {
 
       <div className="card">
         {venues.length === 0 ? (
-          <p className="empty-state">No venues yet.</p>
+          <p className="empty-state">Todavía no hay sedes.</p>
         ) : (
           <div className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Name</th>
+                  <th>Sede</th>
                   <th>Slug</th>
-                  <th>Tables</th>
-                  <th>Users</th>
+                  <th>Mesas</th>
+                  <th>Usuarios</th>
                   <th>POS</th>
                 </tr>
               </thead>
@@ -125,21 +125,21 @@ export function AdminPage() {
       </div>
 
       <div className="card">
-        <h2>New venue</h2>
+        <h2>Nueva sede</h2>
         <div className="field-row">
-          <input placeholder="Venue name" value={venueName} onChange={(e) => setVenueName(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
-          <input placeholder="Logo URL" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
+          <input placeholder="Nombre de la sede" value={venueName} onChange={(e) => setVenueName(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
+          <input placeholder="URL del logo" value={logoUrl} onChange={(e) => setLogoUrl(e.target.value)} style={{ flex: 1, minWidth: 220 }} />
           <button className="btn" onClick={createVenue} disabled={!venueName.trim()}>
-            Create
+            Crear
           </button>
         </div>
       </div>
 
       <div className="card">
-        <h2>New staff login</h2>
+        <h2>Nuevo acceso del staff</h2>
         <div className="field-grid" style={{ marginBottom: 10 }}>
           <select value={staffVenueId} onChange={(e) => setStaffVenueId(e.target.value)}>
-            <option value="">Select a venue…</option>
+            <option value="">Elige una sede…</option>
             {venues.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
@@ -147,28 +147,28 @@ export function AdminPage() {
             ))}
           </select>
           <select value={staffRole} onChange={(e) => setStaffRole(e.target.value as 'VENUE_ADMIN' | 'VENUE_STAFF')}>
-            <option value="VENUE_ADMIN">Venue admin</option>
-            <option value="VENUE_STAFF">Venue staff</option>
+            <option value="VENUE_ADMIN">Admin de sede</option>
+            <option value="VENUE_STAFF">Staff de sede</option>
           </select>
-          <input placeholder="Display name" value={staffName} onChange={(e) => setStaffName(e.target.value)} />
-          <input placeholder="Email" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} />
+          <input placeholder="Nombre para mostrar" value={staffName} onChange={(e) => setStaffName(e.target.value)} />
+          <input placeholder="Correo" value={staffEmail} onChange={(e) => setStaffEmail(e.target.value)} />
           <input
-            placeholder="Password"
+            placeholder="Contraseña"
             type="password"
             value={staffPassword}
             onChange={(e) => setStaffPassword(e.target.value)}
           />
         </div>
         <button className="btn" onClick={createStaff} disabled={!staffVenueId || !staffName.trim() || staffPassword.length < 8}>
-          Create login
+          Crear acceso
         </button>
       </div>
 
       <div className="card">
-        <h2>New table</h2>
+        <h2>Nueva mesa</h2>
         <div className="field-row">
           <select value={tableVenueId} onChange={(e) => setTableVenueId(e.target.value)}>
-            <option value="">Select a venue…</option>
+            <option value="">Elige una sede…</option>
             {venues.map((v) => (
               <option key={v.id} value={v.id}>
                 {v.name}
@@ -176,23 +176,23 @@ export function AdminPage() {
             ))}
           </select>
           <input
-            placeholder="Table label (e.g. Mesa 1)"
+            placeholder="Nombre de la mesa (ej. Mesa 1)"
             value={tableLabel}
             onChange={(e) => setTableLabel(e.target.value)}
             style={{ flex: 1, minWidth: 180 }}
           />
           <button className="btn" onClick={createTable} disabled={!tableVenueId || !tableLabel.trim()}>
-            Create
+            Crear
           </button>
         </div>
 
         {newTableQr && (
           <div className="table-qr">
-            <img src={newTableQr.qrImageDataUrl} alt={`QR for ${newTableQr.label}`} width={200} height={200} />
+            <img src={newTableQr.qrImageDataUrl} alt={`QR de ${newTableQr.label}`} width={200} height={200} />
             <div>
               <p style={{ fontWeight: 700 }}>{newTableQr.label}</p>
-              <p className="empty-state">PIN fallback: {newTableQr.pin}</p>
-              <p className="empty-state">Print this QR for the table — it won't be shown again here.</p>
+              <p className="empty-state">PIN de respaldo: {newTableQr.pin}</p>
+              <p className="empty-state">Imprime este QR para la mesa — aquí no se vuelve a mostrar.</p>
             </div>
           </div>
         )}

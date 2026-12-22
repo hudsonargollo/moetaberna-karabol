@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { api, type RewardRedemption } from '../lib/api';
 
 const TIER_LABEL: Record<RewardRedemption['tier'], string> = {
-  GOLD: 'Gold',
-  SILVER: 'Silver',
-  BRONZE: 'Bronze',
+  GOLD: 'Oro',
+  SILVER: 'Plata',
+  BRONZE: 'Bronce',
 };
 
 // 3.5 QR Redemption — bartender types/scans the patron's code, sees the tier
@@ -20,7 +20,7 @@ export function RedeemPage() {
     try {
       setRedemption(await api.verifyReward(qrCode.trim()));
     } catch {
-      setError('Code not found');
+      setError('Código no encontrado');
     }
   }
 
@@ -29,7 +29,7 @@ export function RedeemPage() {
     try {
       setRedemption(await api.redeemReward(redemption.qrCode));
     } catch {
-      setError('Could not redeem — it may already be used');
+      setError('No se pudo canjear — puede que ya esté usado');
     }
   }
 
@@ -37,22 +37,22 @@ export function RedeemPage() {
     <div className="page">
       <div className="page-head">
         <div>
-          <p className="page-eyebrow">Rewards</p>
-          <h1>Redeem a reward</h1>
+          <p className="page-eyebrow">Canjes</p>
+          <h1>Canjear un premio</h1>
         </div>
       </div>
 
       <div className="card">
         <div className="field-row">
           <input
-            placeholder="Scan or type the code"
+            placeholder="Escanea o escribe el código"
             value={qrCode}
             onChange={(e) => setQrCode(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && lookup()}
             style={{ flex: 1, minWidth: 220 }}
           />
           <button className="btn" onClick={lookup} disabled={!qrCode.trim()}>
-            Look up
+            Buscar
           </button>
         </div>
       </div>
@@ -62,25 +62,25 @@ export function RedeemPage() {
       {redemption && (
         <div className="card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <strong style={{ fontSize: '1.05rem' }}>{redemption.user.displayName ?? 'Patron'}</strong>
+            <strong style={{ fontSize: '1.05rem' }}>{redemption.user.displayName ?? 'Cliente'}</strong>
             <span className={`pill ${redemption.tier.toLowerCase()}`}>
-              {TIER_LABEL[redemption.tier]} · {redemption.discountPercent}% off
+              {TIER_LABEL[redemption.tier]} · {redemption.discountPercent}% de descuento
             </span>
           </div>
           {redemption.posDiscountId ? (
             <p style={{ color: 'var(--ink-soft)', marginBottom: 14 }}>
-              Apply Loyverse discount id: <code style={{ fontFamily: 'var(--font-mono)' }}>{redemption.posDiscountId}</code>
+              Aplica el descuento de Loyverse id: <code style={{ fontFamily: 'var(--font-mono)' }}>{redemption.posDiscountId}</code>
             </p>
           ) : (
             <p style={{ color: 'var(--ink-soft)', marginBottom: 14 }}>
-              No POS discount linked — apply {redemption.discountPercent}% manually.
+              Sin descuento del POS — aplica {redemption.discountPercent}% a mano.
             </p>
           )}
           {redemption.redeemedAt ? (
-            <p className="empty-state">Already redeemed at {new Date(redemption.redeemedAt).toLocaleString()}</p>
+            <p className="empty-state">Ya canjeado el {new Date(redemption.redeemedAt).toLocaleString('es-BO')}</p>
           ) : (
             <button className="btn" onClick={redeem}>
-              Mark redeemed
+              Marcar canjeado
             </button>
           )}
         </div>

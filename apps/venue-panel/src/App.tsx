@@ -46,8 +46,10 @@ export function App() {
   }
 
   const activeVenueId = claims?.venueId || selectedVenueId || DEV_VENUE_ID;
+  // The shell speaks the same Spanish the hosts read on the working screens; the
+  // role names stay human, not the JWT enum (SUPER_ADMIN would mean nothing at the bar).
   const roleChip =
-    claims?.role === 'SUPER_ADMIN' ? 'Super admin' : claims?.role === 'VENUE_ADMIN' ? 'Venue admin' : 'Staff';
+    claims?.role === 'SUPER_ADMIN' ? 'Súper admin' : claims?.role === 'VENUE_ADMIN' ? 'Admin de sede' : 'Staff';
 
   return (
     <div className="app-shell">
@@ -55,18 +57,18 @@ export function App() {
         <BrandMark />
         {isSuperAdmin && (
           <button className="tab-btn" onClick={() => setTab('admin')} disabled={tab === 'admin'}>
-            Venues
+            Sedes
           </button>
         )}
         <button className="tab-btn" onClick={() => setTab('queue')} disabled={tab === 'queue'}>
-          Live Queue
+          La Lista
         </button>
         <button className="tab-btn" onClick={() => setTab('redeem')} disabled={tab === 'redeem'}>
-          Redeem
+          Canjes
         </button>
         {activeVenueId && (
           <a className="tab-btn board-link" href={`/board?venue=${activeVenueId}`} target="_blank" rel="noreferrer">
-            📺 TV Board ↗
+            📺 Tablero TV ↗
           </a>
         )}
         {venues.length > 1 && !claims?.venueId && (
@@ -79,7 +81,7 @@ export function App() {
         <span style={{ flex: 1 }} />
         <span className="venue-chip">{roleChip}</span>
         <button className="tab-btn" onClick={logout}>
-          Log out
+          Salir
         </button>
       </nav>
       {tab === 'admin' && isSuperAdmin ? (
@@ -89,7 +91,7 @@ export function App() {
           <QueueDashboard venueId={activeVenueId} token={token} />
         ) : (
           <div className="page-note">
-            Cargando venue o no hay venues creados. Usa la pestaña Venues para crear uno.
+            Cargando la sede, o todavía no hay ninguna. Usa la pestaña Sedes para crear una.
           </div>
         )
       ) : (
