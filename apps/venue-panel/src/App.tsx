@@ -3,6 +3,7 @@ import { Login } from './pages/Login';
 import { QueueDashboard } from './pages/QueueDashboard';
 import { RedeemPage } from './pages/RedeemPage';
 import { AdminPage } from './pages/AdminPage';
+import { BrandMark } from './components/BrandMark';
 import { decodeToken } from './lib/auth';
 import { api, type Venue } from './lib/api';
 
@@ -45,13 +46,13 @@ export function App() {
   }
 
   const activeVenueId = claims?.venueId || selectedVenueId || DEV_VENUE_ID;
+  const roleChip =
+    claims?.role === 'SUPER_ADMIN' ? 'Super admin' : claims?.role === 'VENUE_ADMIN' ? 'Venue admin' : 'Staff';
 
   return (
     <div className="app-shell">
       <nav className="topbar">
-        <span className="brand">
-          Moe<span className="dot">Taberna</span>
-        </span>
+        <BrandMark />
         {isSuperAdmin && (
           <button className="tab-btn" onClick={() => setTab('admin')} disabled={tab === 'admin'}>
             Venues
@@ -64,28 +65,19 @@ export function App() {
           Redeem
         </button>
         {activeVenueId && (
-          <a
-            className="tab-btn"
-            href={`/board?venue=${activeVenueId}`}
-            target="_blank"
-            rel="noreferrer"
-            style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--accent, #38bdf8)' }}
-          >
+          <a className="tab-btn board-link" href={`/board?venue=${activeVenueId}`} target="_blank" rel="noreferrer">
             📺 TV Board ↗
           </a>
         )}
         {venues.length > 1 && !claims?.venueId && (
-          <select
-            value={selectedVenueId}
-            onChange={(e) => setSelectedVenueId(e.target.value)}
-            style={{ marginLeft: 12, background: 'var(--surface-2)', color: 'var(--ink)', border: '1px solid var(--line)', padding: '4px 8px' }}
-          >
+          <select className="venue-select" value={selectedVenueId} onChange={(e) => setSelectedVenueId(e.target.value)}>
             {venues.map((v) => (
               <option key={v.id} value={v.id}>{v.name}</option>
             ))}
           </select>
         )}
         <span style={{ flex: 1 }} />
+        <span className="venue-chip">{roleChip}</span>
         <button className="tab-btn" onClick={logout}>
           Log out
         </button>
@@ -96,7 +88,7 @@ export function App() {
         activeVenueId ? (
           <QueueDashboard venueId={activeVenueId} token={token} />
         ) : (
-          <div style={{ padding: 40, textAlign: 'center', color: 'var(--ink-soft)' }}>
+          <div className="page-note">
             Cargando venue o no hay venues creados. Usa la pestaña Venues para crear uno.
           </div>
         )

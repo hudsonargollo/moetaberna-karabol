@@ -84,7 +84,12 @@ export function AdminPage() {
 
   return (
     <div className="page page-wide">
-      <h1>Venues</h1>
+      <div className="page-head">
+        <div>
+          <p className="page-eyebrow">Back office</p>
+          <h1>Venues</h1>
+        </div>
+      </div>
       {error && <p className="msg-error">{error}</p>}
       {notice && <p className="msg-success">{notice}</p>}
 

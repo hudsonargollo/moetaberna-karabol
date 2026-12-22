@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { App } from './App';
 import { BoardPage } from './pages/BoardPage';
+import { BrandMark } from './components/BrandMark';
 import './theme.css';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: string }> {
@@ -15,14 +16,15 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boole
   }
   render() {
     if (this.state.hasError) {
+      // The crash screen is still the brand's screen: same lockup, same tokens, so
+      // a host who hits it knows the panel broke rather than the bar going offline.
       return (
-        <div style={{ padding: 40, textAlign: 'center', color: '#fff', background: '#0c0e10', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-          <h1 style={{ color: 'var(--gold, #ffd60a)', marginBottom: 16 }}>MOE TABERNA</h1>
-          <p style={{ opacity: 0.8, marginBottom: 24 }}>Se produjo un error al cargar la vista.</p>
-          <pre style={{ background: '#1c1e20', padding: '12px 20px', borderRadius: 8, fontSize: '0.85rem', color: 'var(--magenta, #ff2ea6)' }}>{this.state.error}</pre>
-          <button onClick={() => window.location.reload()} style={{ marginTop: 24, padding: '10px 24px', background: 'var(--lime, #c7f300)', color: '#000', border: 'none', borderRadius: 8, fontWeight: 'bold', cursor: 'pointer' }}>
-            Recargar Página
-          </button>
+        <div className="crash-screen">
+          <BrandMark variant="hero" />
+          <h1>La pantalla se trabó</h1>
+          <p>Recarga para volver a la lista. Si sigue así, avisa a soporte.</p>
+          <pre>{this.state.error}</pre>
+          <button onClick={() => window.location.reload()}>Recargar página</button>
         </div>
       );
     }

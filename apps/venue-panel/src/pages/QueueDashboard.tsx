@@ -253,6 +253,7 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
     <div className="page">
       <div className="queue-head">
         <div>
+          <p className="page-eyebrow">Moe Taberna · Santa Cruz</p>
           <h1>La Lista</h1>
           <p className="queue-sub">
             {rows.length} {rows.length === 1 ? 'canción en espera' : 'canciones en espera'}

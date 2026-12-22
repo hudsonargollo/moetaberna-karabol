@@ -35,7 +35,12 @@ export function RedeemPage() {
 
   return (
     <div className="page">
-      <h1>Redeem a reward</h1>
+      <div className="page-head">
+        <div>
+          <p className="page-eyebrow">Rewards</p>
+          <h1>Redeem a reward</h1>
+        </div>
+      </div>
 
       <div className="card">
         <div className="field-row">

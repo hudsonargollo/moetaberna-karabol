@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useGoogleLogin } from '@react-oauth/google';
 import { api } from '../lib/api';
 import { LoginScene } from '../components/LoginScene';
+import { BrandMark } from '../components/BrandMark';
 
 export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
   const [identifier, setIdentifier] = useState('');
@@ -41,18 +42,16 @@ export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
     <div className="login-wrap">
       <LoginScene />
       <form onSubmit={submit} className="login-card">
-        <span className="brand login-brand">
-          Moe<span className="dot">Taberna</span>
-        </span>
+        <BrandMark variant="hero" />
         <h1>Venue login</h1>
         <p className="login-sub">Access your queue, redemptions, and venue tools.</p>
-        
+
         <button type="button" className="btn btn-ghost" onClick={() => googleLogin()}>
           Login with Google
         </button>
-        
-        <div style={{ textAlign: 'center', margin: '16px 0', color: 'var(--ink-faint)' }}>or</div>
-        
+
+        <div className="login-or">or</div>
+
         <label className="login-field">
           <span>Email or phone</span>
           <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} autoFocus />
@@ -65,6 +64,9 @@ export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
         <button type="submit" className="btn" disabled={submitting || !identifier || !password}>
           {submitting ? 'Logging in…' : 'Log in'}
         </button>
+        <p className="login-foot">
+          Moe Taberna · Santa Cruz · <strong>moe.clubemkt.digital</strong>
+        </p>
       </form>
     </div>
   );

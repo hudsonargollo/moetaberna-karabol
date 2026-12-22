@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 
-const PALETTE = ['#c7f300', '#ff2ea6', '#2ee6ff'];
+// The same three hues the panel's tokens carry (brand gold, rock-laser magenta,
+// electric-blue tertiary). three.js wants literals, not CSS vars, so these are
+// hand-mirrored from :root in theme.css — change the palette, change this line.
+const PALETTE = ['#ffd60a', '#ff2e7e', '#3e8bff'];
 
 function makeSprite(): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
@@ -75,7 +78,7 @@ export function LoginScene() {
 
     const knot = new THREE.Mesh(
       new THREE.TorusKnotGeometry(1.7, 0.14, 140, 14, 2, 3),
-      new THREE.MeshBasicMaterial({ color: 0xf4b93c, wireframe: true, transparent: true, opacity: 0.25 }),
+      new THREE.MeshBasicMaterial({ color: 0xffd60a, wireframe: true, transparent: true, opacity: 0.25 }),
     );
     scene.add(knot);
 
