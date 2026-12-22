@@ -373,6 +373,118 @@ table.data-table tr:hover td { background: var(--surface-2); }
 
 .empty-state { color: var(--ink-faint); font-size: 0.9rem; padding: 8px 0; }
 
+/* ---- admin: clientes ---- */
+.clients-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.page-sub { color: var(--ink-faint); font-size: 0.82rem; margin-top: 2px; }
+.client-phone {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+  font-weight: 400;
+}
+.podium {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.podium-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  padding: 12px 14px;
+}
+.podium-card strong { font-size: 1rem; }
+.podium-medal { font-size: 1.3rem; }
+.podium-pts { font-family: var(--font-mono); font-weight: 700; font-size: 1.1rem; }
+.podium-meta { color: var(--ink-faint); font-size: 0.78rem; }
+.podium-card.gold { border-color: var(--gold-line); background: var(--gold-wash); }
+.podium-card.gold .podium-pts { color: var(--gold); }
+.podium-card.silver { border-color: color-mix(in srgb, var(--silver) 40%, transparent); }
+.podium-card.silver .podium-pts { color: var(--silver); }
+.podium-card.bronze { border-color: color-mix(in srgb, var(--bronze) 40%, transparent); }
+.podium-card.bronze .podium-pts { color: var(--bronze); }
+
+/* ---- panel: the ballot the room is filling ---- */
+.ballot-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.ballot-head .queue-playing-main { flex: 1; min-width: 200px; }
+.ballot-clock {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 1.1rem;
+  color: var(--lime);
+  border: 1px solid var(--gold-line);
+  border-radius: 999px;
+  padding: 4px 14px;
+  min-width: 5ch;
+  text-align: center;
+}
+.ballot-clock.urgent { color: var(--gold-ink); background: var(--magenta); border-color: var(--magenta); }
+.ballot-bars { display: flex; flex-direction: column; gap: 6px; }
+.ballot-bar {
+  display: grid;
+  grid-template-columns: 1.6em 9ch 1fr 3ch;
+  align-items: center;
+  gap: 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 7px 12px;
+}
+.ballot-emoji { font-size: 1.35rem; line-height: 1; }
+.ballot-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.06em;
+  color: var(--ink-soft);
+}
+.ballot-track {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.ballot-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ember);
+  transition: width 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.ballot-count {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--gold);
+  text-align: right;
+}
+.ballot-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.ballot-foot .queue-hint { margin-bottom: 0; flex: 1; min-width: 200px; }
+
 .page-note {
   padding: 48px 24px;
   text-align: center;
@@ -1539,6 +1651,211 @@ table.data-table tr:hover td { background: var(--surface-2); }
 
 .board-playback-error strong {
   font-size: 1.4rem;
+}
+
+/* ---- between-songs interlude + the on-TV ballot ---- */
+/* The interlude is wallpaper: dimmed so the ballot card stays the loudest thing
+   on the screen while the room is still tapping. */
+.board-interlude-video {
+  filter: brightness(0.45) saturate(0.85);
+}
+
+.board-interlude-tag {
+  position: absolute;
+  top: 20px;
+  left: 24px;
+  z-index: 30;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  background: rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 14px;
+}
+
+.board-ballot {
+  position: absolute;
+  inset: 0;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 1.2vh, 16px);
+  padding: clamp(16px, 3vh, 40px);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--gold) 10%, rgba(0, 0, 0, 0.72)) 0%, rgba(0, 0, 0, 0.9) 72%);
+  color: #fff;
+  animation: splashFadeIn 0.35s ease-out;
+}
+
+.board-ballot-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.board-ballot-tag {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.1rem, 2.1vw, 1.8rem);
+  letter-spacing: 0.02em;
+  color: var(--gold);
+}
+
+.board-ballot-clock {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: clamp(1rem, 1.8vw, 1.5rem);
+  color: var(--lime);
+  border: 2px solid var(--gold-line);
+  border-radius: 999px;
+  padding: 4px 16px;
+  min-width: 4.5ch;
+  text-align: center;
+}
+
+.board-ballot-clock.urgent {
+  color: #fff;
+  background: var(--magenta);
+  border-color: var(--magenta);
+  animation: splashBounce 0.6s infinite alternate;
+}
+
+.board-ballot-who {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(1.4rem, 3vw, 2.4rem);
+}
+
+.board-ballot-title {
+  max-width: 80vw;
+  font-size: clamp(0.95rem, 1.6vw, 1.3rem);
+  color: var(--ink-soft);
+}
+
+.board-ballot-options {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(72vw, 900px);
+}
+
+.board-ballot-opt {
+  display: grid;
+  grid-template-columns: 2ch 1.8em auto 1fr 3ch;
+  align-items: center;
+  gap: clamp(8px, 1.4vw, 18px);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: clamp(4px, 0.9vh, 10px) clamp(10px, 1.6vw, 20px);
+}
+
+.board-ballot-value {
+  font-family: var(--font-mono);
+  font-size: clamp(0.8rem, 1.2vw, 1rem);
+  color: var(--ink-faint);
+}
+
+.board-ballot-emoji {
+  font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+  line-height: 1;
+}
+
+.board-ballot-label {
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(0.72rem, 1.1vw, 1rem);
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  min-width: 7ch;
+}
+
+.board-ballot-bar {
+  display: block;
+  height: clamp(8px, 1.4vh, 14px);
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.board-ballot-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--ember);
+  transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.board-ballot-count {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: clamp(0.85rem, 1.3vw, 1.15rem);
+  color: var(--gold);
+  text-align: right;
+}
+
+.board-ballot-foot {
+  display: flex;
+  align-items: center;
+  gap: clamp(14px, 2.4vw, 30px);
+  margin-top: clamp(4px, 1vh, 12px);
+  padding-top: clamp(8px, 1.4vh, 16px);
+  border-top: 1px solid var(--line);
+}
+
+.board-ballot-score {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+}
+
+.board-ballot-score strong {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.6rem, 3.4vw, 2.8rem);
+  color: var(--gold);
+  line-height: 1;
+}
+
+.board-ballot-score span {
+  font-family: var(--font-mono);
+  font-size: clamp(0.68rem, 1vw, 0.85rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.board-ballot-qr {
+  width: clamp(74px, 11vh, 120px);
+  height: clamp(74px, 11vh, 120px);
+  background: #fff;
+  border-radius: var(--radius-sm);
+  padding: 4px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.board-ballot-join {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+.board-ballot-join strong {
+  font-family: var(--font-display);
+  font-size: clamp(0.95rem, 1.5vw, 1.3rem);
+}
+
+.board-ballot-join span {
+  font-family: var(--font-mono);
+  font-size: clamp(0.7rem, 1vw, 0.9rem);
+  color: var(--lime);
 }
 
 /* ---- 3.2 staff queue editor ---- */

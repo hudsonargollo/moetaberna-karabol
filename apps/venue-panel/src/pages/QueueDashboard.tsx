@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SocketEvent, type VoteTally } from '@karaokebo/shared';
-import { api, type ManagedEntry, type ManagedSinger, type ManagedTable } from '../lib/api';
+import { SocketEvent, MIN_VOTERS_FOR_REWARD, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
+import { api, type BallotEntry, type ManagedEntry, type ManagedSinger, type ManagedTable } from '../lib/api';
 import { getSocket } from '../lib/socket';
 import { SongSearch } from '../components/SongSearch';
 
@@ -23,8 +23,8 @@ function moveId(ids: string[], id: string, to: number): string[] {
   return next;
 }
 
-function label(entry: ManagedEntry) {
-  return entry.tableLabel || 'Mesa sin nombre';
+function label(entry: { tableLabel?: string; table?: { label: string } | null }) {
+  return entry.tableLabel || entry.table?.label || 'Mesa sin nombre';
 }
 
 /**
@@ -42,7 +42,9 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
   const [entries, setEntries] = useState<ManagedEntry[]>([]);
   const [tables, setTables] = useState<ManagedTable[]>([]);
   const [singers, setSingers] = useState<ManagedSinger[]>([]);
-  const [tally, setTally] = useState<VoteTally | null>(null);
+  // The performance the room is scoring right now — the one that just finished.
+  const [ballot, setBallot] = useState<{ entry: BallotEntry; tally: VoteTally | null } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -54,6 +56,9 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
 
   const listRef = useRef<HTMLDivElement>(null);
   const noticeTimer = useRef<number | null>(null);
+  // Which performance the running tally belongs to, so a late VOTE_UPDATE for the
+  // song before this one cannot repaint the open ballot.
+  const ballotRef = useRef<string | null>(null);
   // What a drag started from, and where the row last previewed. Both are refs on
   // purpose: a fast flick fires the last pointermove and the pointerup in the same
   // task, so the `order` captured in this render's closure is still one slot behind
@@ -81,40 +86,69 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
     }
   }, [venueId]);
 
+  const refreshBallot = useCallback(async () => {
+    try {
+      const data = await api.openBallot(venueId);
+      ballotRef.current = data.entry?.id ?? null;
+      setBallot(data.entry ? { entry: data.entry, tally: data.tally } : null);
+    } catch {
+      /* the card simply keeps whatever it last read */
+    }
+  }, [venueId]);
+
   useEffect(() => {
     refresh();
+    refreshBallot();
 
     const socket = getSocket(token);
     socket.emit(SocketEvent.QUEUE_JOIN, venueId);
-    const onState = () => refresh();
-    const onPlaying = (entry: ManagedEntry) => {
-      setTally(null);
+    const onState = () => {
       refresh();
+      refreshBallot();
+    };
+    const onPlaying = (entry: ManagedEntry) => {
+      refresh();
+      refreshBallot();
       if (entry?.id) setOpenRow((cur) => (cur?.mode === 'assign' && cur.id === entry.id ? null : cur));
     };
     const onVote = (payload: { queueEntryId: string; tally: VoteTally }) => {
-      setTally(payload.tally);
+      if (payload.queueEntryId !== ballotRef.current) return;
+      setBallot((cur) => (cur ? { ...cur, tally: payload.tally } : cur));
     };
     socket.on(SocketEvent.QUEUE_STATE, onState);
     socket.on(SocketEvent.QUEUE_SKIP, onState);
     socket.on(SocketEvent.NOW_PLAYING, onPlaying);
+    socket.on(SocketEvent.VOTE_OPEN, onState);
+    socket.on(SocketEvent.VOTE_FINAL, onState);
     socket.on(SocketEvent.VOTE_UPDATE, onVote);
     socket.on('connect', () => setLive(true));
     socket.on('disconnect', () => setLive(false));
 
-    const timer = window.setInterval(refresh, POLL_MS);
+    const timer = window.setInterval(() => {
+      refresh();
+      refreshBallot();
+    }, POLL_MS);
     return () => {
       socket.emit(SocketEvent.QUEUE_LEAVE, venueId);
       socket.off(SocketEvent.QUEUE_STATE, onState);
       socket.off(SocketEvent.QUEUE_SKIP, onState);
       socket.off(SocketEvent.NOW_PLAYING, onPlaying);
+      socket.off(SocketEvent.VOTE_OPEN, onState);
+      socket.off(SocketEvent.VOTE_FINAL, onState);
       socket.off(SocketEvent.VOTE_UPDATE, onVote);
       socket.off('connect');
       socket.off('disconnect');
       window.clearInterval(timer);
       if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
     };
-  }, [venueId, token, refresh, flash]);
+  }, [venueId, token, refresh, refreshBallot, flash]);
+
+  // The host decides whether to let the window run out; that needs a real clock.
+  useEffect(() => {
+    if (!ballot?.entry.votingClosesAt) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [ballot?.entry.votingClosesAt]);
 
   const byId = useMemo(() => new Map(entries.map((e) => [e.id, e])), [entries]);
   const pendingIds = useMemo(
@@ -249,6 +283,12 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
 
   const singerOptions = singers.map((s) => s.displayName);
 
+  const ballotTally = ballot?.tally ?? null;
+  const ballotBinMax = ballotTally ? Math.max(1, ...ballotTally.distribution) : 1;
+  const ballotSeconds = ballot?.entry.votingClosesAt
+    ? Math.max(0, Math.round((new Date(ballot.entry.votingClosesAt).getTime() - now) / 1000))
+    : 0;
+
   return (
     <div className="page">
       <div className="queue-head">
@@ -304,12 +344,8 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
                 {MODES.find((m) => m.value === playing.mode)?.label ?? 'Solo'}
               </p>
             </div>
-            <span className="score-num" title={tally ? `${tally.voteCount} votos` : 'sin votos todavía'}>
-              {tally?.averageVote != null ? `★ ${tally.averageVote.toFixed(1)}` : '★ —'}
-              {tally && tally.voteCount > 0 && <small style={{ marginLeft: 8, opacity: 0.6 }}>({tally.voteCount})</small>}
-            </span>
             <div className="field-row">
-              <button className="btn" onClick={() => run('complete', () => api.completeSong(venueId, playing.id), 'Completada — siguiente en subir')}>
+              <button className="btn" onClick={() => run('complete', () => api.completeSong(venueId, playing.id), 'Completada — la sala tiene 60s para votar')}>
                 ✔ Completar
               </button>
               <button className="btn btn-ghost" onClick={() => run('skip', () => api.skipSong(venueId, playing.id), 'Saltada')}>
@@ -326,7 +362,9 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
         ) : (
           <div className="field-row" style={{ alignItems: 'center' }}>
             <p className="empty-state" style={{ flex: 1 }}>
-              Nadie en el escenario. El botón arranca la lista con la canción que esté arriba.
+              {ballot
+                ? 'Escenario en pausa: la sala está votando lo que acaba de sonar.'
+                : 'Nadie en el escenario. El botón arranca la lista con la canción que esté arriba.'}
             </p>
             <button className="btn" onClick={() => run('advance', () => api.advanceQueue(venueId), '¡Que suba el siguiente!')}>
               ▶ Seguir con la lista
@@ -334,6 +372,57 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
           </div>
         )}
       </div>
+
+      {ballot && (
+        <div className="card">
+          <h2>Papeleta abierta</h2>
+          <div className="ballot-head">
+            <div className="queue-playing-main">
+              <p className="queue-playing-title">{ballot.entry.title}</p>
+              <p className="queue-playing-meta">
+                🎤 {ballot.entry.requestedBy?.displayName || 'Cantante'} · {label(ballot.entry)}
+              </p>
+            </div>
+            <span className={`ballot-clock ${ballotSeconds <= 10 ? 'urgent' : ''}`}>{ballotSeconds}s</span>
+            <span className="score-num">
+              {ballotTally?.averageVote != null ? `★ ${ballotTally.averageVote.toFixed(1)}` : '★ —'}
+              <small style={{ marginLeft: 8, opacity: 0.6 }}>
+                {ballotTally?.voteCount ?? 0} {ballotTally?.voteCount === 1 ? 'voto' : 'votos'}
+              </small>
+            </span>
+          </div>
+
+          <div className="ballot-bars">
+            {[...VOTE_OPTIONS].reverse().map((option) => {
+              const count = ballotTally?.distribution[option.value - 1] ?? 0;
+              return (
+                <div className="ballot-bar" key={option.value}>
+                  <span className="ballot-emoji">{option.emoji}</span>
+                  <span className="ballot-label">{option.label}</span>
+                  <span className="ballot-track">
+                    <i style={{ width: `${Math.round((count / ballotBinMax) * 100)}%` }} />
+                  </span>
+                  <span className="ballot-count">{count}</span>
+                </div>
+              );
+            })}
+          </div>
+
+          <div className="ballot-foot">
+            <p className="queue-hint">
+              {ballotTally && ballotTally.voteCount >= MIN_VOTERS_FOR_REWARD
+                ? 'Participación suficiente: la puntuación cuenta entera en el ranking.'
+                : `Faltan ${Math.max(0, MIN_VOTERS_FOR_REWARD - (ballotTally?.voteCount ?? 0))} votos para que la puntuación cuente entera.`}
+            </p>
+            <button
+              className="btn btn-ghost"
+              onClick={() => run('advance', () => api.advanceQueue(venueId), 'Votación cerrada — siguiente en subir')}
+            >
+              ⏭ Cerrar votación y seguir
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="card">
         <h2>En espera ({rows.length})</h2>

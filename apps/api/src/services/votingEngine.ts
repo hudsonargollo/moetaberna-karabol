@@ -3,6 +3,8 @@ import {
   VOTE_MAX,
   VOTE_MIN,
   VOTING_GRACE_SECONDS,
+  cleanSongTitle,
+  songPoints,
   tallyVotes,
   type VoteTally,
 } from '@karaokebo/shared';
@@ -14,10 +16,12 @@ import { issueRewardForScore } from './rewardEngine.js';
  * 3.4 Peer Voting — replaces the DSP scoring pipeline (see shared/voting.ts
  * for why). Lifecycle per performance:
  *
- *   NOW_PLAYING  -> votes accepted (VOTE_OPEN broadcast with the entry)
- *   completed    -> `votingClosesAt = now + grace`; votes still accepted
- *   closesAt     -> `finalizeVotes`: tally frozen into a Score, reward issued
- *                   if enough people voted, VOTE_FINAL broadcast
+ *   NOW_PLAYING  -> the singer is on stage; no ballot yet
+ *   completed    -> the song is over: `votingClosesAt = now + grace` and the
+ *                   VOTE_OPEN broadcast lands, so the room votes on what it just
+ *                   heard rather than on the encore it is waiting for
+ *   closesAt     -> `finalizeVotes`: tally frozen into a Score + ranking points,
+ *                   reward issued if enough people voted, VOTE_FINAL broadcast
  *
  * The close is scheduled in-process with a timer AND persisted, so a restart
  * can still finalize windows it slept through (`finalizeDueVotes`).
@@ -35,7 +39,6 @@ export async function getTally(queueEntryId: string): Promise<VoteTally> {
 }
 
 function isOpen(entry: { status: string; votingClosesAt: Date | null }): boolean {
-  if (entry.status === 'PLAYING') return true;
   return entry.status === 'COMPLETED' && !!entry.votingClosesAt && entry.votingClosesAt.getTime() > Date.now();
 }
 
@@ -50,7 +53,12 @@ export async function castVote(queueEntryId: string, voterId: string, value: num
   });
   if (!entry) throw new VoteError('Actuación no encontrada', 404);
   if (entry.requestedById === voterId) throw new VoteError('No puedes votar tu propia actuación', 403);
-  if (entry.score || !isOpen(entry)) throw new VoteError('La votación para esta actuación ya cerró', 409);
+  if (entry.score || !isOpen(entry)) {
+    throw new VoteError(
+      entry.status === 'PLAYING' ? 'La papeleta abre cuando termine la canción' : 'La votación para esta actuación ya cerró',
+      409,
+    );
+  }
 
   // 3.2 Vote Integrity: verify voter has active table attendance at this venue tonight
   const startOfToday = new Date();
@@ -79,10 +87,21 @@ export async function castVote(queueEntryId: string, voterId: string, value: num
   return tally;
 }
 
-/** Call when a performance ends. Keeps the ballot open for the grace period, then freezes it. */
+/**
+ * Call when a performance ends. Opens the ballot for the grace period, then
+ * freezes it. VOTE_OPEN belongs here and not at song start: the room is asked to
+ * judge what it just heard, which is also what holds the queue between songs.
+ */
 export async function scheduleVoteClose(queueEntryId: string): Promise<Date> {
   const closesAt = new Date(Date.now() + VOTING_GRACE_SECONDS * 1000);
-  await prisma.queueEntry.update({ where: { id: queueEntryId }, data: { votingClosesAt: closesAt } });
+  const entry = await prisma.queueEntry.update({
+    where: { id: queueEntryId },
+    data: { votingClosesAt: closesAt },
+    include: { table: { select: { label: true } }, requestedBy: { select: { displayName: true } } },
+  });
+  getIo()
+    .to(venueRoom(entry.venueId))
+    .emit(SocketEvent.VOTE_OPEN, { queueEntryId, entry, closesAt });
 
   const timer = setTimeout(() => {
     finalizeVotes(queueEntryId).catch((err) => console.error('[voting] finalize failed', queueEntryId, err));
@@ -90,6 +109,37 @@ export async function scheduleVoteClose(queueEntryId: string): Promise<Date> {
   timer.unref(); // never keep the process alive just for this
 
   return closesAt;
+}
+
+/**
+ * Ranking points for one finished performance: the crowd's score, discounted by
+ * how little of the room turned up and by how many *other* songs that singer
+ * already sang tonight. See shared/voting.ts (songPoints).
+ */
+async function rankPoints(
+  entry: { id: string; venueId: string; requestedById: string; title: string; completedAt: Date | null },
+  tally: VoteTally,
+): Promise<number> {
+  const nightStart = new Date(entry.completedAt ?? Date.now());
+  nightStart.setHours(0, 0, 0, 0);
+
+  const prior = await prisma.queueEntry.findMany({
+    where: {
+      venueId: entry.venueId,
+      requestedById: entry.requestedById,
+      status: 'COMPLETED',
+      id: { not: entry.id },
+      completedAt: { gte: nightStart },
+    },
+    select: { title: true },
+  });
+
+  const ownKey = cleanSongTitle(entry.title).toLowerCase();
+  const distinctSongsBefore = new Set(
+    prior.map((e) => cleanSongTitle(e.title).toLowerCase()).filter((t) => t && t !== ownKey),
+  ).size;
+
+  return songPoints(tally.value, tally.voteCount, distinctSongsBefore);
 }
 
 /**
@@ -113,11 +163,13 @@ export async function finalizeVotes(queueEntryId: string) {
     return null;
   }
 
+  const points = await rankPoints(entry, tally);
   const score = await prisma.score.create({
     data: {
       queueEntryId,
       userId: entry.requestedById,
       value: tally.value,
+      points,
       voteCount: tally.voteCount,
       averageVote: tally.averageVote,
     },
@@ -148,16 +200,15 @@ export async function finalizeDueVotes(venueId?: string): Promise<number> {
   return due.length;
 }
 
-/** The single performance a venue's patrons can vote on right now, if any. */
+/**
+ * The single performance a venue's patrons can vote on right now, if any.
+ * Deliberately not the song on stage: the ballot belongs to the performance that
+ * just finished, which is the one the room actually heard.
+ */
 export async function findOpenPerformance(venueId: string) {
-  const playing = await prisma.queueEntry.findFirst({
-    where: { venueId, status: 'PLAYING' },
-    include: { table: { select: { label: true } } },
-  });
-  if (playing) return playing;
   return prisma.queueEntry.findFirst({
     where: { venueId, status: 'COMPLETED', score: null, votingClosesAt: { gt: new Date() } },
     orderBy: { completedAt: 'desc' },
-    include: { table: { select: { label: true } } },
+    include: { table: { select: { label: true } }, requestedBy: { select: { displayName: true } } },
   });
 }

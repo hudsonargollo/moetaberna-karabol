@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { z } from 'zod';
 import type { Request } from 'express';
+import { cleanSongTitle } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { env } from '../config/env.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
@@ -101,29 +102,219 @@ venuesRouter.get('/:id', requireAuth, async (req, res) => {
   return res.json({ ...safe, posConnected: Boolean(venue.posApiKeyEncrypted) });
 });
 
-// Ranking — real, aggregated from Score (points = sum of song scores,
-// "tonight" = since local midnight). No battle wins in here yet: there's no
-// Battle model, so wins/streaks the mockup shows stay off this endpoint
-// rather than being invented.
+// Ranking — real, aggregated from Score. `points` is the weighted value (turnout
+// x song variety, see shared/voting.ts), not the raw 0-100 tally, so a singer with
+// three 4★ songs beaten by a full bar outranks one a friend voted 5★.
+// `?scope=tonight` (default) counts since local midnight; `?scope=all` is the
+// venue's history. No battle wins in here yet: there is no Battle model, so wins
+// and streaks the mockup shows stay off this endpoint rather than being invented.
 venuesRouter.get('/:id/leaderboard', requireAuth, async (req, res) => {
+  const scope = req.query.scope === 'all' ? 'all' : 'tonight';
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
 
   const scores = await prisma.score.findMany({
-    where: { createdAt: { gte: startOfToday }, queueEntry: { venueId: req.params.id } },
-    include: { user: { select: { id: true, displayName: true } } },
+    where: {
+      ...(scope === 'tonight' ? { createdAt: { gte: startOfToday } } : {}),
+      queueEntry: { venueId: req.params.id },
+    },
+    include: {
+      user: { select: { id: true, displayName: true } },
+      queueEntry: { select: { title: true } },
+    },
   });
 
-  const byUser = new Map<string, { userId: string; displayName: string | null; points: number; songs: number }>();
+  interface Row {
+    userId: string;
+    displayName: string | null;
+    points: number;
+    songs: number;
+    votes: number;
+    average: number | null;
+    titles: Set<string>;
+    starWeighted: number;
+    starWeight: number;
+  }
+  const byUser = new Map<string, Row>();
   for (const s of scores) {
-    const row = byUser.get(s.userId) ?? { userId: s.userId, displayName: s.user.displayName, points: 0, songs: 0 };
-    row.points += s.value;
-    row.songs += 1;
+    const row =
+      byUser.get(s.userId) ??
+      { userId: s.userId, displayName: s.user.displayName, points: 0, songs: 0, votes: 0, average: null, titles: new Set<string>(), starWeighted: 0, starWeight: 0 };
+    row.points += s.points;
+    row.votes += s.voteCount;
+    row.titles.add(cleanSongTitle(s.queueEntry.title).toLowerCase());
+    if (s.averageVote !== null) {
+      // Weight the mean by how many people actually cast those votes.
+      row.starWeighted += s.averageVote * s.voteCount;
+      row.starWeight += s.voteCount;
+    }
     byUser.set(s.userId, row);
   }
 
-  const ranking = [...byUser.values()].sort((a, b) => b.points - a.points).slice(0, 20);
-  return res.json(ranking);
+  const ranking = [...byUser.values()]
+    .map(({ titles, starWeighted, starWeight, ...row }) => ({
+      ...row,
+      songs: titles.size,
+      average: starWeight ? Math.round((starWeighted / starWeight) * 10) / 10 : null,
+    }))
+    .sort((a, b) => b.points - a.points || (b.average ?? 0) - (a.average ?? 0))
+    .slice(0, 50);
+  return res.json({ scope, ranking });
+});
+
+/**
+ * Clientes — who actually comes through the door, for the people who run the bar.
+ *
+ * One row per patron who has sung, voted or sat at a table here: visits tonight
+ * and ever, songs, the crowd's average star rating, and the ranking points each
+ * night earned. Aggregated in JS rather than SQL because a night is tens of rows,
+ * and the same numbers have to be split by "tonight" and "total" anyway.
+ */
+venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
+  const clean = req.params.id.trim();
+  const venue = await prisma.venue.findFirst({
+    where: { OR: [{ id: clean }, { slug: { equals: clean, mode: 'insensitive' } }] },
+    select: { id: true },
+  });
+  if (!venue) return res.status(404).json({ error: 'Venue not found' });
+  if (req.auth!.role !== 'SUPER_ADMIN' && req.auth!.venueId !== venue.id) {
+    return res.status(403).json({ error: 'No eres staff de este bar.' });
+  }
+
+  const startOfToday = new Date();
+  startOfToday.setHours(0, 0, 0, 0);
+
+  const [users, scores, entries, attendances, voteRows] = await Promise.all([
+    prisma.user.findMany({
+      where: { OR: [{ queueEntries: { some: { venueId: venue.id } } }, { scores: { some: { queueEntry: { venueId: venue.id } } } }, { attendances: { some: { table: { venueId: venue.id } } } }] },
+      select: { id: true, displayName: true, phone: true, createdAt: true },
+    }),
+    prisma.score.findMany({
+      where: { queueEntry: { venueId: venue.id } },
+      select: { userId: true, points: true, averageVote: true, voteCount: true, createdAt: true },
+    }),
+    prisma.queueEntry.findMany({
+      where: { venueId: venue.id, status: { in: ['PLAYING', 'COMPLETED'] } },
+      select: { requestedById: true, title: true, createdAt: true },
+    }),
+    prisma.attendance.findMany({
+      where: { table: { venueId: venue.id } },
+      select: { userId: true, visitDate: true },
+    }),
+    prisma.performanceVote.findMany({
+      where: { queueEntry: { venueId: venue.id } },
+      select: { voterId: true },
+    }),
+  ]);
+
+  interface Row {
+    userId: string;
+    displayName: string | null;
+    phone: string | null;
+    joinedAt: Date;
+    visitsTonight: number;
+    visitsTotal: number;
+    songsTonight: number;
+    songsTotal: number;
+    pointsTonight: number;
+    pointsTotal: number;
+    votesCast: number;
+    starWeighted: number;
+    starWeight: number;
+    titlesTonight: Set<string>;
+    titlesTotal: Set<string>;
+    lastSeen: Date;
+  }
+  const byUser = new Map<string, Row>();
+  const rowOf = (id: string): Row => {
+    const existing = byUser.get(id);
+    if (existing) return existing;
+    const created: Row = {
+      userId: id,
+      displayName: null,
+      phone: null,
+      joinedAt: new Date(0),
+      visitsTonight: 0,
+      visitsTotal: 0,
+      songsTonight: 0,
+      songsTotal: 0,
+      pointsTonight: 0,
+      pointsTotal: 0,
+      votesCast: 0,
+      starWeighted: 0,
+      starWeight: 0,
+      titlesTonight: new Set(),
+      titlesTotal: new Set(),
+      lastSeen: new Date(0),
+    };
+    byUser.set(id, created);
+    return created;
+  };
+  const seen = (row: Row, when: Date | null) => {
+    if (when && when > row.lastSeen) row.lastSeen = when;
+  };
+
+  for (const u of users) {
+    const row = rowOf(u.id);
+    row.displayName = u.displayName;
+    row.phone = u.phone;
+    row.joinedAt = u.createdAt;
+    seen(row, u.createdAt);
+  }
+  for (const a of attendances) {
+    const row = rowOf(a.userId);
+    row.visitsTotal += 1;
+    if (a.visitDate >= startOfToday) row.visitsTonight += 1;
+    seen(row, a.visitDate);
+  }
+  for (const e of entries) {
+    const row = rowOf(e.requestedById);
+    row.songsTotal += 1;
+    row.titlesTotal.add(cleanSongTitle(e.title).toLowerCase());
+    if (e.createdAt >= startOfToday) {
+      row.songsTonight += 1;
+      row.titlesTonight.add(cleanSongTitle(e.title).toLowerCase());
+    }
+    seen(row, e.createdAt);
+  }
+  for (const s of scores) {
+    const row = rowOf(s.userId);
+    row.pointsTotal += s.points;
+    if (s.createdAt >= startOfToday) row.pointsTonight += s.points;
+    if (s.averageVote !== null) {
+      row.starWeighted += s.averageVote * s.voteCount;
+      row.starWeight += s.voteCount;
+    }
+    seen(row, s.createdAt);
+  }
+  // A table that votes but never sings is still a customer the bar is talking to.
+  for (const v of voteRows) rowOf(v.voterId).votesCast += 1;
+
+  const customers = [...byUser.values()]
+    .filter((r) => r.visitsTotal > 0 || r.songsTotal > 0 || r.pointsTotal > 0 || r.votesCast > 0)
+    .map((r) => ({
+      userId: r.userId,
+      displayName: r.displayName,
+      phone: r.phone,
+      joinedAt: r.joinedAt,
+      lastSeen: r.lastSeen.getTime() ? r.lastSeen : null,
+      visitsTonight: r.visitsTonight,
+      visitsTotal: r.visitsTotal,
+      songsTonight: r.songsTonight,
+      songsTotal: r.songsTotal,
+      songsTonightDistinct: r.titlesTonight.size,
+      songsTotalDistinct: r.titlesTotal.size,
+      pointsTonight: r.pointsTonight,
+      pointsTotal: r.pointsTotal,
+      votesCast: r.votesCast,
+      average: r.starWeight ? Math.round((r.starWeighted / r.starWeight) * 10) / 10 : null,
+    }))
+    .sort((a, b) => b.pointsTonight - a.pointsTonight || b.pointsTotal - a.pointsTotal || b.visitsTotal - a.visitsTotal);
+
+  return res.json({
+    customers,
+    podium: customers.filter((c) => c.pointsTonight > 0).slice(0, 3),
+  });
 });
 
 const createStaffSchema = z.object({

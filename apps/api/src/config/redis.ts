@@ -17,4 +17,6 @@ export const RedisKeys = {
   ytCatalogList: 'yt:catalog:all',
   leaderboardMonthly: (venueId: string) => `venue:${venueId}:leaderboard:monthly`,
   hostRotation: (venueId: string) => `venue:${venueId}:host_rotation`, // who greets the next person through the door
+  interludeRecent: 'yt:interlude:recent', // the last few between-song tracks, so the room hears variety
+  interludeCurrent: 'yt:interlude:current', // the track the TV is playing right now
 };

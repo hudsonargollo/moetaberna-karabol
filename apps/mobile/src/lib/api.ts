@@ -8,26 +8,6 @@ async function request<T>(
   meta: { anonymous?: boolean; retried?: boolean } = {},
 ): Promise<T> {
   let token = await authStore.getToken();
-  if (!token && !meta.anonymous && !path.startsWith('/auth/')) {
-    try {
-      // Safety net for unauthenticated calls: mint a name-only guest via the
-      // open-mic quick-join endpoint (no password, no email).
-      const guestName = `Cantante ${Math.floor(Math.random() * 900 + 100)}`;
-      const res = await fetch(`${API_URL}/auth/quick-join`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ displayName: guestName }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        await authStore.setToken(data.token);
-        await authStore.setUser(data.user);
-        token = data.token;
-      }
-    } catch (e) {
-      console.warn('Auto guest registration failed:', e);
-    }
-  }
 
   const res = await fetch(`${API_URL}${path}`, {
     ...options,
@@ -39,7 +19,8 @@ async function request<T>(
   });
   // A stored token can outlive its user row (cleanup, deleted account): the
   // signature still passes requireAuth, so the route answers 401. Drop the dead
-  // session and replay once — the retry mints a fresh guest on its own.
+  // session and replay once — with no name of its own to fall back on, the app
+  // sends the patron through the join wizard instead of minting a stranger.
   if (res.status === 401 && !meta.retried && !meta.anonymous && !path.startsWith('/auth/')) {
     await authStore.clear();
     return request<T>(path, options, { ...meta, retried: true });
@@ -109,6 +90,9 @@ export interface QueueEntry {
   mode: PerformanceMode;
   position: number;
   createdAt: string;
+  /** The seat, as the bar labels it. Never show `tableId` to a patron. */
+  table?: { label: string } | null;
+  votingClosesAt?: string | null;
 }
 
 export interface OpenPerformance {
@@ -128,6 +112,8 @@ export interface LeaderboardRow {
   displayName: string | null;
   points: number;
   songs: number;
+  votes: number;
+  average: number | null;
 }
 
 export const api = {
@@ -213,5 +199,6 @@ export const api = {
 
   getMyStats: () => request<UserStats>('/users/me/stats'),
 
-  getLeaderboard: (venueId: string) => request<LeaderboardRow[]>(`/venues/${venueId}/leaderboard`),
+  getLeaderboard: (venueId: string, scope: 'tonight' | 'all' = 'tonight') =>
+    request<{ scope: string; ranking: LeaderboardRow[] }>(`/venues/${venueId}/leaderboard?scope=${scope}`),
 };

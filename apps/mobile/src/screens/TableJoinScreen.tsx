@@ -211,7 +211,6 @@ export function TableJoinScreen({ navigation }: Props) {
   const scannedRef = useRef(false);
   const [name, setName] = useState('');
   const [storedName, setStoredName] = useState<string | null>(null);
-  const [suggestion] = useState(() => `Cantante ${Math.floor(Math.random() * 900 + 100)}`);
   // Where the patron is about to be sat, held until the name step confirms it.
   const pendingRef = useRef<Credentials | null>(arrival.credentials);
   // Which rung the name step hands them back to; null when a QR linked them in.
@@ -625,7 +624,7 @@ export function TableJoinScreen({ navigation }: Props) {
               style={styles.nameInput}
               value={name}
               onChangeText={setName}
-              placeholder={suggestion}
+              placeholder="Tu nombre"
               placeholderTextColor={colors.inkFaint}
               maxLength={40}
               autoCapitalize="words"
@@ -635,20 +634,11 @@ export function TableJoinScreen({ navigation }: Props) {
               onSubmitEditing={confirmName}
             />
 
-            <View style={styles.nameRow}>
-              <Text style={styles.hint}>
-                {storedName
-                  ? `Volviste como ${storedName}: tu cuenta y tus puntos siguen ahí.`
-                  : 'Escribe el tuyo, o toca la ruleta y te ponemos uno.'}
-              </Text>
-              <Pressable
-                onPress={() => setName(`Cantante ${Math.floor(Math.random() * 900 + 100)}`)}
-                style={styles.reroll}
-                hitSlop={8}
-              >
-                <Text style={styles.rerollText}>↻ RULETA</Text>
-              </Pressable>
-            </View>
+            <Text style={styles.hint}>
+              {storedName
+                ? `Volviste como ${storedName}: tu cuenta y tus puntos siguen ahí.`
+                : 'Escribe tu nombre, tal como quieres que te llamen desde el escenario.'}
+            </Text>
 
             {seatLabel && <Text style={styles.seatLine}>Te sentamos en {seatLabel}</Text>}
 
@@ -727,9 +717,6 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: '700',
   },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  reroll: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface2, paddingVertical: 10, paddingHorizontal: 12 },
-  rerollText: { color: colors.gold, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   seatLine: { color: colors.gold, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 },
   venueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   venueLine: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.5 },

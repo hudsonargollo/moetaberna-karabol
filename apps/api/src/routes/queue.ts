@@ -11,6 +11,7 @@ import { redis, RedisKeys } from '../config/redis.js';
 import { requireAuth, requireRole, signBoardToken } from '../middleware/auth.js';
 import { QueueEngine } from '../services/queueEngine.js';
 import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke } from '../services/youtubeClient.js';
+import { currentInterlude } from '../services/interlude.js';
 import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose } from '../services/votingEngine.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
 import { getIo, venueRoom } from '../sockets/io.js';
@@ -46,21 +47,36 @@ async function resolveBoardTenant(venueIdentifier?: string) {
   return venue?.id ?? null;
 }
 
-/** Marks an entry as playing and tells every device in the venue — including that voting is open. */
+/** Marks an entry as playing and tells every device in the venue. */
 async function startEntry(venueId: string, queueEntryId: string) {
   const entry = await prisma.queueEntry.update({
     where: { id: queueEntryId },
     data: { status: 'PLAYING', startedAt: new Date() },
   });
-  const room = getIo().to(venueRoom(venueId));
-  room.emit(SocketEvent.NOW_PLAYING, entry);
-  room.emit(SocketEvent.VOTE_OPEN, { queueEntryId: entry.id, entry });
+  // No ballot here: the room votes on a song once it has heard the whole thing,
+  // which is what scheduleVoteClose announces when the entry completes.
+  getIo().to(venueRoom(venueId)).emit(SocketEvent.NOW_PLAYING, entry);
   return entry;
 }
 
-/** Pops the density rotation and starts the next entry, or returns null when the venue queue is empty. */
-async function advanceVenue(venueId: string, engine = new QueueEngine(venueId)) {
+/**
+ * Pops the density rotation and starts the next entry, or returns null when the
+ * venue queue is empty.
+ *
+ * `holdForVotes` keeps the stage dark while a ballot is still open — the gap
+ * between songs is the voting window, so the next singer waits for it rather than
+ * walking on mid-tap. Staff advance without the flag on purpose: "Play next" from
+ * the panel is the override that ends a vote early.
+ */
+async function advanceVenue(venueId: string, engine = new QueueEngine(venueId), opts: { holdForVotes?: boolean } = {}) {
   await finalizeDueVotes(venueId); // cheap insurance in case a close timer was lost
+  if (opts.holdForVotes) {
+    const held = await prisma.queueEntry.findFirst({
+      where: { venueId, status: 'COMPLETED', score: null, votingClosesAt: { gt: new Date() } },
+      select: { id: true },
+    });
+    if (held) return null;
+  }
   for (let attempt = 0; attempt < 8; attempt++) {
     const next = await engine.dequeueNext();
     if (!next) break;
@@ -196,9 +212,10 @@ queueRouter.post(
 
     // Mobile-driven: nobody needs to be at the venue-panel for the first song
     // of the night — if no table is currently playing, kick off the density
-    // rotation right away instead of waiting for staff to hit "Play next".
+    // rotation right away instead of waiting for staff to hit "Play next". A
+    // ballot still open from the last song holds the stage, though.
     const alreadyPlaying = await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' } });
-    if (!alreadyPlaying) await advanceVenue(venueId, engine);
+    if (!alreadyPlaying) await advanceVenue(venueId, engine, { holdForVotes: true });
 
     return res.status(201).json(entry);
   },
@@ -306,7 +323,9 @@ queueRouter.get(
       data: { status: 'COMPLETED', completedAt: new Date() },
     });
 
-    // 2. If no song is playing right now but there are pending songs, auto start the first one
+    // 2. If no song is playing right now but there are pending songs, auto start
+    // the first one — except while a ballot is open, which is the point of the gap
+    // between songs.
     const currentlyPlaying = await prisma.queueEntry.findFirst({
       where: { venueId, status: 'PLAYING' },
     });
@@ -315,7 +334,7 @@ queueRouter.get(
         where: { venueId, status: 'PENDING' },
       });
       if (hasPending) {
-        await advanceVenue(venueId);
+        await advanceVenue(venueId, new QueueEngine(venueId), { holdForVotes: true });
       }
     }
 
@@ -402,7 +421,9 @@ queueRouter.get(
       data: { status: 'COMPLETED', completedAt: new Date() },
     });
 
-    // 2. If no song is playing right now but there are pending songs, auto start the first one
+    // 2. If no song is playing right now but there are pending songs, auto start
+    // the first one — except while a ballot is open, which is the point of the gap
+    // between songs.
     const currentlyPlaying = await prisma.queueEntry.findFirst({
       where: { venueId, status: 'PLAYING' },
     });
@@ -411,7 +432,7 @@ queueRouter.get(
         where: { venueId, status: 'PENDING' },
       });
       if (hasPending) {
-        await advanceVenue(venueId);
+        await advanceVenue(venueId, new QueueEngine(venueId), { holdForVotes: true });
       }
     }
 
@@ -535,8 +556,32 @@ queueRouter.post(
     }
 
     const engine = new QueueEngine(venueId);
-    const next = await advanceVenue(venueId, engine);
+    const next = await advanceVenue(venueId, engine, { holdForVotes: true });
     return res.json({ completed: currentPlaying?.id, next: next?.id });
+  },
+);
+
+// The between-songs track. The board asks for it whenever the stage is dark with
+// songs still waiting, so the room votes to music instead of to silence — and it
+// stays the same track for the whole window, because the board re-reads this on
+// every poll and a new id would reload the player.
+//
+// 204 means "no interlude": the queue is empty, or YouTube has nothing embeddable
+// for any of the curated tracks. The board then just shows the ballot.
+queueRouter.get(
+  '/:tenantId/interlude',
+  requireBoardAccess,
+  async (req, res) => {
+    const venueId = req.tenantId!;
+
+    const waiting = await prisma.queueEntry.findFirst({
+      where: { venueId, status: 'PENDING' },
+      select: { id: true },
+    });
+    if (!waiting) return res.status(204).send();
+
+    const track = await currentInterlude();
+    return track ? res.json(track) : res.status(204).send();
   },
 );
 
@@ -610,7 +655,7 @@ queueRouter.post(
     const votingClosesAt = await scheduleVoteClose(completed.id);
     getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { completed, votingClosesAt });
 
-    const next = await advanceVenue(venueId, engine);
+    const next = await advanceVenue(venueId, engine, { holdForVotes: true });
     return res.json({ completed: { ...completed, votingClosesAt }, next });
   },
 );

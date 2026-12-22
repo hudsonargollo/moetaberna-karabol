@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { SocketEvent, VOTE_MAX, VOTE_MIN, type VoteTally } from '@karaokebo/shared';
+import { SocketEvent, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type OpenPerformance, type QueueEntry } from '../lib/api';
 import { authStore } from '../lib/authStore';
@@ -13,11 +13,10 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Vote'>;
 
-const STARS = Array.from({ length: VOTE_MAX - VOTE_MIN + 1 }, (_, i) => VOTE_MIN + i);
-
-// 3.4 Peer voting — the crowd's ballot. One tap per star; re-tapping changes
-// the vote until the window closes. The performer sees the same tally live
-// on their PerformanceScreen; the TV board shows it as a meter.
+// 3.4 Peer voting — the crowd's ballot. One emoji per number, so the row reads
+// without translation and a drunk table can tap the crown. Re-tapping changes the
+// vote until the window closes. The ballot belongs to the song that just ended:
+// NOW_PLAYING no longer opens it, VOTE_OPEN does.
 export function VoteScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [open, setOpen] = useState<OpenPerformance | null>(null);
@@ -52,9 +51,8 @@ export function VoteScreen({ route, navigation }: Props) {
       const socket = getSocket(token);
       socket.emit(SocketEvent.QUEUE_JOIN, venueId);
       socket.on(SocketEvent.VOTE_OPEN, onOpen);
-      socket.on(SocketEvent.NOW_PLAYING, onOpen);
-      socket.on(SocketEvent.VOTE_UPDATE, onUpdate);
       socket.on(SocketEvent.VOTE_FINAL, onFinal);
+      socket.on(SocketEvent.VOTE_UPDATE, onUpdate);
     });
 
     return () => {
@@ -63,9 +61,8 @@ export function VoteScreen({ route, navigation }: Props) {
         if (!token) return;
         const socket = getSocket(token);
         socket.off(SocketEvent.VOTE_OPEN, onOpen);
-        socket.off(SocketEvent.NOW_PLAYING, onOpen);
-        socket.off(SocketEvent.VOTE_UPDATE, onUpdate);
         socket.off(SocketEvent.VOTE_FINAL, onFinal);
+        socket.off(SocketEvent.VOTE_UPDATE, onUpdate);
       });
     };
   }, [venueId, reload]);
@@ -87,55 +84,66 @@ export function VoteScreen({ route, navigation }: Props) {
 
   const entry: QueueEntry | null = open?.entry ?? null;
   const tally = open?.tally ?? null;
+  const seat = entry?.table?.label || 'Tu mesa';
+  const chosen = open?.myVote ?? 0;
 
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
         <Text style={styles.title}>Vota</Text>
-        <Text style={styles.sub}>Mesa {tableId}</Text>
+        <Text style={styles.sub}>{seat}</Text>
       </View>
 
       {!entry ? (
         <View style={styles.center}>
           <MascotBlock label="EL PIRATA" accent={colors.gold} variant="figure" size={172} aspect={karabol.crewAspect.elpirata[1]} source={karabol.crew.elpirata[1]} />
           <Text style={styles.empty}>Nadie está cantando ahora mismo.</Text>
+          <Text style={styles.emptyHint}>Te avisamos aquí en cuanto termine la canción.</Text>
         </View>
       ) : (
         <View style={styles.body}>
-          <Text style={styles.nowLabel}>{closed ? 'VOTACIÓN CERRADA' : 'AHORA CANTA'}</Text>
+          <Text style={styles.nowLabel}>{closed ? 'VOTACIÓN CERRADA' : 'VOTA LO QUE ACABAS DE OÍR'}</Text>
           <Text style={styles.nowTitle} numberOfLines={2}>
-            Mesa {entry.tableId} · "{entry.title}"
+            {seat} · «{entry.title}»
           </Text>
 
           {open?.isMine ? (
             <Text style={styles.notice}>Es tu actuación — el público te vota a ti 🎤</Text>
           ) : (
-            <View style={styles.stars}>
-              {STARS.map((n) => {
-                const chosen = (open?.myVote ?? 0) >= n;
+            <View style={styles.ballot}>
+              {VOTE_OPTIONS.map((option) => {
+                const picked = chosen === option.value;
                 return (
                   <Pressable
-                    key={n}
+                    key={option.value}
                     disabled={closed || sending !== null}
-                    onPress={() => vote(n)}
-                    style={({ pressed }) => [styles.star, pressed && { opacity: 0.6 }]}
+                    onPress={() => vote(option.value)}
+                    style={({ pressed }) => [
+                      styles.option,
+                      picked && styles.optionPicked,
+                      pressed && { opacity: 0.6 },
+                      sending === option.value && { opacity: 0.4 },
+                    ]}
                   >
-                    <Text style={[styles.starGlyph, chosen && styles.starChosen]}>{chosen ? '★' : '☆'}</Text>
+                    <Text style={styles.optionEmoji}>{option.emoji}</Text>
+                    <Text style={[styles.optionLabel, picked && styles.optionLabelPicked]}>{option.label}</Text>
                   </Pressable>
                 );
               })}
             </View>
           )}
 
-          {open?.myVote && !open.isMine && (
-            <Text style={styles.myVote}>{closed ? `Votaste ${open.myVote}★` : `Tu voto: ${open.myVote}★ · toca otra estrella para cambiarlo`}</Text>
+          {chosen > 0 && !open?.isMine && (
+            <Text style={styles.myVote}>
+              {closed ? 'Tu voto quedó registrado' : 'Tu voto ya está dentro — toca otro si cambias de idea'}
+            </Text>
           )}
           {error && <Text style={styles.error}>{error}</Text>}
 
           <View style={styles.tallyCard}>
-            <Text style={styles.tallyBig}>{tally?.averageVote !== null && tally ? `★ ${tally.averageVote.toFixed(1)}` : '★ —'}</Text>
+            <Text style={styles.tallyBig}>{tally && tally.averageVote !== null ? `${tally.averageVote.toFixed(1)} ★` : '— ★'}</Text>
             <Text style={styles.tallySub}>
-              {tally?.voteCount ? `${tally.voteCount} ${tally.voteCount === 1 ? 'voto' : 'votos'}` : 'Sé el primero en votar'}
+              {tally?.voteCount ? `${tally.voteCount} ${tally.voteCount === 1 ? 'voto' : 'votos'} del público` : 'Sé el primero en votar'}
             </Text>
           </View>
         </View>
@@ -152,15 +160,26 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontSize: 24, ...type.heading },
   sub: { color: colors.inkFaint, fontSize: 13, marginTop: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  empty: { color: colors.inkFaint, fontSize: 14 },
+  empty: { color: colors.ink, fontSize: 16, fontWeight: '600' },
+  emptyHint: { color: colors.inkFaint, fontSize: 13 },
   body: { flex: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.md },
   nowLabel: { color: colors.cyan, fontSize: 11, letterSpacing: 1 },
   nowTitle: { color: colors.ink, fontSize: 20, fontWeight: '700' },
   notice: { color: colors.inkFaint, fontSize: 14, marginTop: spacing.md },
-  stars: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.lg },
-  star: { padding: spacing.xs },
-  starGlyph: { fontSize: 44, color: colors.inkFaint },
-  starChosen: { color: colors.lime },
+  ballot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.lg, gap: 6 },
+  option: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface2,
+  },
+  optionPicked: { borderColor: colors.lime, backgroundColor: 'rgba(199,243,0,0.12)' },
+  optionEmoji: { fontSize: 30 },
+  optionLabel: { color: colors.inkFaint, fontSize: 9, letterSpacing: 0.4, fontWeight: '700', textAlign: 'center' },
+  optionLabelPicked: { color: colors.lime },
   myVote: { color: colors.inkFaint, fontSize: 12, textAlign: 'center' },
   error: { color: colors.danger, fontSize: 13, textAlign: 'center' },
   tallyCard: {

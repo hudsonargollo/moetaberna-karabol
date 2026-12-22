@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Image, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { api, type LeaderboardRow } from '../lib/api';
@@ -10,22 +10,27 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Leaderboard'>;
 
-// 07 Leaderboard — real ranking from GET /venues/:id/leaderboard (points =
-// sum of tonight's Scores). No per-user mascot/avatar here (crew pick isn't
-// tied to this row server-side) or "victorias" (no Battle model yet) — the
-// meta line shows the one real thing we have: songs sung tonight.
+type Scope = 'tonight' | 'all';
+
+// 07 Leaderboard — real ranking from GET /venues/:id/leaderboard. `points` is the
+// weighted score the api computes (crowd turnout x song variety), so the meta line
+// can say honestly how many songs and how many votes a row is built from. No
+// per-user mascot (the crew pick isn't tied to this row server-side) and no
+// "victorias" (there is no Battle model yet).
 export function LeaderboardScreen({ route }: Props) {
   const { venueId } = route.params;
+  const [scope, setScope] = useState<Scope>('tonight');
   const [rows, setRows] = useState<LeaderboardRow[] | null>(null);
 
   useEffect(() => {
+    setRows(null);
     api
-      .getLeaderboard(venueId)
-      .then(setRows)
+      .getLeaderboard(venueId, scope)
+      .then((data) => setRows(data.ranking))
       .catch(() => setRows([]));
-  }, [venueId]);
+  }, [venueId, scope]);
 
-  const [queen, ...rest] = rows ?? [];
+  const [queen, second, third, ...rest] = rows ?? [];
 
   return (
     <View style={styles.screen}>
@@ -34,55 +39,77 @@ export function LeaderboardScreen({ route }: Props) {
         <Image source={karabol.crew.elpirata[2]} style={styles.hostFigure} resizeMode="contain" />
       </View>
       <View style={styles.layerContent}>
-      <View style={styles.header}>
-        <Text style={styles.title}>Ranking</Text>
-        <Text style={styles.pill}>ESTA NOCHE</Text>
-      </View>
-
-      {rows === null ? (
-        <Text style={styles.empty}>Cargando…</Text>
-      ) : queen ? (
-        <>
-          <View style={styles.queenCard}>
-            <Text style={styles.queenPos}>1</Text>
-            <MascotBlock label={queen.displayName ?? '?'} accent={colors.lime} size={52} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.queenName}>
-                {queen.displayName ?? 'Cantante'} <Text style={{ fontSize: 11, color: colors.lime }}>👑 REINA</Text>
-              </Text>
-              <Text style={styles.rowMeta}>{queen.songs} {queen.songs === 1 ? 'canción' : 'canciones'} hoy</Text>
-            </View>
-            <Text style={styles.queenPts}>{queen.points}</Text>
+        <View style={styles.header}>
+          <Text style={styles.title}>Ranking</Text>
+          <View style={styles.tabs}>
+            <Pressable onPress={() => setScope('tonight')} style={[styles.tab, scope === 'tonight' && styles.tabOn]}>
+              <Text style={[styles.tabText, scope === 'tonight' && styles.tabTextOn]}>LA NOCHE</Text>
+            </Pressable>
+            <Pressable onPress={() => setScope('all')} style={[styles.tab, scope === 'all' && styles.tabOn]}>
+              <Text style={[styles.tabText, scope === 'all' && styles.tabTextOn]}>TODO</Text>
+            </Pressable>
           </View>
+        </View>
 
-          <FlatList
-            data={rest}
-            keyExtractor={(item) => item.userId}
-            contentContainerStyle={styles.list}
-            renderItem={({ item, index }) => (
-              <View style={styles.row}>
-                <Text style={styles.rowPos}>{index + 2}</Text>
-                <MascotBlock label={item.displayName ?? '?'} accent={colors.ink} size={36} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowName}>{item.displayName ?? 'Cantante'}</Text>
-                  <Text style={styles.rowMeta}>{item.songs} {item.songs === 1 ? 'canción' : 'canciones'} hoy</Text>
+        {rows === null ? (
+          <Text style={styles.empty}>Cargando…</Text>
+        ) : queen ? (
+          <>
+            {/* Podium first: the top three of the night, then everyone else. */}
+            <View style={styles.podium}>
+              {[second, queen, third].map((row, i) => {
+                const place = [2, 1, 3][i];
+                if (!row) return <View key={place} style={styles.podiumGap} />;
+                return (
+                  <View key={place} style={[styles.podiumSlot, place === 1 && styles.podiumSlotTop]}>
+                    <Text style={styles.podiumMedal}>{place === 1 ? '👑' : place === 2 ? '🥈' : '🥉'}</Text>
+                    <Text style={styles.podiumName} numberOfLines={1}>
+                      {row.displayName ?? 'Cantante'}
+                    </Text>
+                    <Text style={styles.podiumPts}>{row.points}</Text>
+                    <Text style={styles.podiumMeta}>{scope === 'tonight' ? 'hoy' : 'acumulado'}</Text>
+                  </View>
+                );
+              })}
+            </View>
+
+            <FlatList
+              data={rest}
+              keyExtractor={(item) => item.userId}
+              contentContainerStyle={styles.list}
+              renderItem={({ item, index }) => (
+                <View style={styles.row}>
+                  <Text style={styles.rowPos}>{index + 4}</Text>
+                  <MascotBlock label={item.displayName ?? '?'} accent={colors.ink} size={36} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowName}>{item.displayName ?? 'Cantante'}</Text>
+                    <Text style={styles.rowMeta}>{metaLine(item, scope)}</Text>
+                  </View>
+                  <Text style={styles.rowPts}>{item.points}</Text>
                 </View>
-                <Text style={styles.rowPts}>{item.points}</Text>
-              </View>
-            )}
-          />
-        </>
-      ) : (
-        <Text style={styles.empty}>Nadie ha cantado todavía esta noche.</Text>
-      )}
+              )}
+            />
+          </>
+        ) : (
+          <Text style={styles.empty}>
+            {scope === 'tonight' ? 'Nadie ha cantado todavía esta noche.' : 'Todavía no hay actuaciones puntuadas.'}
+          </Text>
+        )}
 
-      <View style={styles.mcRow}>
-        <MascotBlock label="EL PIRATA" accent={colors.gold} variant="figure" size={148} aspect={karabol.crewAspect.elpirata[3]} source={karabol.crew.elpirata[3]} />
-        <TypedBubble accent={colors.cyan} text="¿Quién se anima a subir al trono esta noche?" style={{ flex: 1, maxWidth: undefined }} />
-      </View>
+        <View style={styles.mcRow}>
+          <MascotBlock label="EL PIRATA" accent={colors.gold} variant="figure" size={148} aspect={karabol.crewAspect.elpirata[3]} source={karabol.crew.elpirata[3]} />
+          <TypedBubble accent={colors.cyan} text="¿Quién se anima a subir al trono esta noche?" style={{ flex: 1, maxWidth: undefined }} />
+        </View>
       </View>
     </View>
   );
+}
+
+function metaLine(row: LeaderboardRow, scope: Scope): string {
+  const songs = `${row.songs} ${row.songs === 1 ? 'canción' : 'canciones'}`;
+  const stars = row.average !== null ? ` · ★ ${row.average.toFixed(1)}` : '';
+  const votes = row.votes ? ` · ${row.votes} ${row.votes === 1 ? 'voto' : 'votos'}` : '';
+  return `${songs}${stars}${votes}${scope === 'tonight' ? ' hoy' : ''}`;
 }
 
 const styles = StyleSheet.create({
@@ -90,24 +117,42 @@ const styles = StyleSheet.create({
   hostBackdrop: { position: 'absolute', right: -6, bottom: 210, width: 168, height: 384, opacity: 0.2, zIndex: 0 },
   hostFigure: { width: '100%', height: '100%' },
   layerContent: { flex: 1, position: 'relative', zIndex: 1 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', padding: spacing.xl, paddingBottom: spacing.sm },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.xl, paddingBottom: spacing.sm },
   title: { color: colors.ink, fontSize: 24, ...type.heading },
-  pill: { color: colors.purple, fontSize: 12, borderWidth: 1, borderColor: 'rgba(216,185,255,0.5)', paddingVertical: 3, paddingHorizontal: 10 },
+  tabs: { flexDirection: 'row', gap: 6 },
+  tab: { borderWidth: 1, borderColor: colors.line, paddingVertical: 4, paddingHorizontal: 10 },
+  tabOn: { borderColor: colors.lime, backgroundColor: 'rgba(199,243,0,0.12)' },
+  tabText: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, fontWeight: '700' },
+  tabTextOn: { color: colors.lime },
   empty: { color: colors.inkFaint, fontSize: 14, textAlign: 'center', marginTop: spacing.xl },
-  queenCard: {
-    marginHorizontal: spacing.xl,
-    backgroundColor: 'rgba(199,243,0,0.08)',
-    borderWidth: 1,
-    borderColor: 'rgba(199,243,0,0.4)',
-    padding: spacing.md,
+  podium: {
     flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'center',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.sm,
   },
-  queenPos: { color: colors.lime, fontSize: 26, fontWeight: '800' },
-  queenName: { color: colors.ink, fontSize: 15, fontWeight: '700' },
-  queenPts: { color: colors.lime, fontSize: 18, fontWeight: '800' },
-  list: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
+  podiumGap: { flex: 1 },
+  podiumSlot: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 2,
+    paddingVertical: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface2,
+  },
+  podiumSlotTop: {
+    borderColor: 'rgba(199,243,0,0.5)',
+    backgroundColor: 'rgba(199,243,0,0.1)',
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+  podiumMedal: { fontSize: 22 },
+  podiumName: { color: colors.ink, fontSize: 13, fontWeight: '700' },
+  podiumPts: { color: colors.lime, fontSize: 19, fontWeight: '800' },
+  podiumMeta: { color: colors.inkFaint, fontSize: 10 },
+  list: { paddingHorizontal: spacing.xl, paddingTop: spacing.md },
   row: {
     flexDirection: 'row',
     gap: spacing.md,

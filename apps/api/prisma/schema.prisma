@@ -142,6 +142,10 @@ model Score {
   userId        String
   user          User       @relation(fields: [userId], references: [id])
   value         Int // 0-100, derived from the vote average (see shared/voting.ts)
+  // What the performance actually adds to the singer's ranking: `value` discounted
+  // by how many people voted and by how often that singer already sang that song.
+  // Kept apart from `value` so the reward tiers still run on the raw 1-5 mean.
+  points        Int         @default(0)
   voteCount     Int         @default(0)
   averageVote   Float? // raw 1-5 mean, for display
   pitchAccuracy Float? // deprecated: DSP scoring is parked, never written

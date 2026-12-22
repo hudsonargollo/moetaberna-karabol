@@ -6,7 +6,7 @@ export const SocketEvent = {
 
   // Server -> venue panel / patrons in a venue room
   QUEUE_STATE: 'queue:state',
-  NOW_PLAYING: 'queue:now_playing',
+  NOW_PLAYING: 'queue:now_playing', // a song took the stage; its ballot opens when it ends
 
   // Venue -> server
   QUEUE_SKIP: 'queue:skip',

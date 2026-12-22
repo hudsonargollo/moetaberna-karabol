@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { cleanSongTitle } from '@karaokebo/shared';
+import { VOTE_OPTIONS, cleanSongTitle } from '@karaokebo/shared';
 import stageWide from '../assets/stage.webp';
 import logo from '../assets/logo.webp';
 import wordmarkHero from '../assets/wordmark.webp';
@@ -45,6 +45,12 @@ interface BoardData {
   boardToken?: string;
 }
 
+interface InterludeTrack {
+  youtubeVideoId: string;
+  title: string;
+  label: string;
+}
+
 // IFrame Player API error codes that mean "this video will not play here".
 const YT_FATAL_ERRORS: Record<number, string> = {
   2: 'ID de video inválido',
@@ -58,9 +64,17 @@ function ytCommand(win: Window | null | undefined, func: string, args: unknown[]
   win?.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN);
 }
 
-/** What the cards call the seat a song came from. */
-function seatOf(e: BoardEntry): string {
-  return e.tableLabel || (e.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${e.tableId}`);
+function safeParse(raw: string) {
+  try {
+    return JSON.parse(raw) as { event?: string; info?: any };
+  } catch {
+    return null;
+  }
+}
+
+/** What the cards call the seat a song came from — never the raw table id. */
+function seatOf(e: { tableLabel?: string }): string {
+  return e.tableLabel || 'Mesa';
 }
 
 export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
@@ -89,6 +103,12 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // the room reads the next name instead of YouTube's suggested-videos wall.
   const [endCard, setEndCard] = useState<BoardEntry | null>(null);
 
+  // The between-songs track, so the room is never silent while the ballot is open.
+  const [interlude, setInterlude] = useState<InterludeTrack | null>(null);
+  // Bumped when the interlude finishes before the window closes, to replay it
+  // instead of leaving YouTube's suggested-videos wall on the TV.
+  const [interludeNonce, setInterludeNonce] = useState(0);
+
   // The api hands a board-scoped token with the public payload so the screen can
   // advance its own queue; a ?token= in the URL still wins when staff open it.
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
@@ -106,6 +126,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const advanceTokenRef = useRef<string | null>(boardToken);
   advanceTokenRef.current = boardToken || issuedToken;
   const playerRef = useRef<HTMLIFrameElement | null>(null);
+  const interludePlayerRef = useRef<HTMLIFrameElement | null>(null);
   const nowPlayingRef = useRef<BoardEntry | null>(null);
   const lastPlayedSongIdRef = useRef<string | null>(null);
   const isAdvancingRef = useRef<boolean>(false);
@@ -175,6 +196,44 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   nowPlayingRef.current = nowPlaying;
   const upcoming = data?.entries.filter((e) => e.status === 'PENDING') ?? [];
   upcomingRef.current = upcoming;
+
+  // The stage is dark between songs while a ballot is open, so this is the window
+  // the interlude fills. Derived from the queue alone, never a local timer: a clock
+  // here could advance the next singer while the server still holds the stage.
+  const interludeMode = !nowPlaying && !endCard && upcoming.length > 0;
+
+  useEffect(() => {
+    if (!interludeMode || !selectedVenue) {
+      setInterlude(null);
+      return;
+    }
+    let cancelled = false;
+    const headers: Record<string, string> = {};
+    const token = advanceTokenRef.current;
+    if (token) headers.Authorization = `Bearer ${token}`;
+    fetch(`${API_URL}/queue/${encodeURIComponent(selectedVenue)}/interlude`, { headers })
+      .then(async (res) => {
+        if (res.status === 204) return null;
+        if (!res.ok) return null;
+        return (await res.json()) as InterludeTrack;
+      })
+      .then((track) => !cancelled && setInterlude(track))
+      .catch(() => {
+        /* no interlude is worse than no music, and the ballot still reads */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [interludeMode, selectedVenue]);
+
+  // The ballot card counts down on its own clock; a poll every 4s would leave the
+  // last seconds frozen, which is exactly when the room is still tapping.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!data?.voting?.closesAt) return;
+    const timer = setInterval(() => setClock(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [data?.voting?.closesAt]);
 
   // Hold the title card on screen for 7 seconds while the track stays paused, so
   // the singer hears their song from the first note rather than from note seven.
@@ -314,6 +373,15 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   useEffect(() => {
     function onMessage(ev: MessageEvent) {
       if (ev.origin !== YT_ORIGIN || typeof ev.data !== 'string') return;
+      // Both players speak through the same window listener. A between-song track
+      // ending is not a performance ending — left unfiltered it would advance the
+      // queue and cut the voting window short.
+      if (ev.source === interludePlayerRef.current?.contentWindow) {
+        const msg = safeParse(ev.data);
+        const ended = msg?.info?.playerState === 0 || msg?.info === 0;
+        if (ended) setInterludeNonce((n) => n + 1);
+        return;
+      }
       try {
         const msg = JSON.parse(ev.data) as { event?: string; info?: any };
 
@@ -346,9 +414,20 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
   function enableSound() {
     setSoundOn(true);
-    const win = playerRef.current?.contentWindow;
-    ytCommand(win, 'unMute');
-    ytCommand(win, 'setVolume', [100]);
+    for (const win of [playerRef.current?.contentWindow, interludePlayerRef.current?.contentWindow]) {
+      ytCommand(win, 'unMute');
+      ytCommand(win, 'setVolume', [100]);
+    }
+  }
+
+  function onInterludeLoad() {
+    const win = interludePlayerRef.current?.contentWindow;
+    win?.postMessage(JSON.stringify({ event: 'listening', id: 'interlude' }), YT_ORIGIN);
+    if (!soundOnRef.current) ytCommand(win, 'mute');
+    else {
+      ytCommand(win, 'unMute');
+      ytCommand(win, 'setVolume', [100]);
+    }
   }
 
   function onPlayerLoad() {
@@ -369,6 +448,13 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // - Always visible when upcoming songs are in queue
   // - Or when cursor hovers near sidebar or during error/fallback
   const showList = !nowPlaying || upcoming.length > 0 || sidebarHovered || Boolean(playbackError);
+
+  const voting = data?.voting ?? null;
+  const tally = voting?.tally ?? null;
+  const biggestBin = tally ? Math.max(1, ...tally.distribution) : 1;
+  const secondsLeft = voting?.closesAt
+    ? Math.max(0, Math.round((new Date(voting.closesAt).getTime() - clock) / 1000))
+    : 0;
 
   const fallbackJoinUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/app?slug=${encodeURIComponent(selectedVenue || 'moetaberna')}`
@@ -474,7 +560,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 </div>
               )}
             </>
-          ) : (
+          ) : !interludeMode ? (
             <div className="board-idle-splash">
               <div className="board-idle-bg-glow" />
               <div className="board-idle-header">
@@ -537,9 +623,76 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 </div>
               </div>
             </div>
+          ) : (
+            <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
           )}
 
-          {nowPlaying && !soundOn && !playbackError && (
+          {interludeMode && (
+            <>
+              {interlude && (
+                <iframe
+                  key={`${interlude.youtubeVideoId}_${interludeNonce}`}
+                  ref={interludePlayerRef}
+                  className="board-video board-interlude-video"
+                  src={`https://www.youtube.com/embed/${interlude.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
+                  title={interlude.title}
+                  allow="autoplay; encrypted-media"
+                  onLoad={onInterludeLoad}
+                />
+              )}
+              <div className="board-interlude-tag">🎸 ENTRE CANCIÓN Y CANCIÓN</div>
+            </>
+          )}
+
+          {/* The ballot, on the TV for the whole room: the phone is where you tap,
+              this is where you watch the bar decide. */}
+          {voting && !nowPlaying && (
+            <div className="board-ballot">
+              <div className="board-ballot-head">
+                <span className="board-ballot-tag">🗳️ VOTA LO QUE ACABAS DE OÍR</span>
+                <span className={`board-ballot-clock${secondsLeft <= 10 ? ' urgent' : ''}`}>{secondsLeft}s</span>
+              </div>
+              <div className="board-ballot-who">
+                🎤 {voting.singerName || 'Cantante'} · {seatOf(voting)}
+              </div>
+              <div className="board-ballot-title scroll-text-wrap">
+                <span className="scroll-text">{cleanSongTitle(voting.title)}</span>
+              </div>
+
+              <div className="board-ballot-options">
+                {[...VOTE_OPTIONS].reverse().map((option) => {
+                  const count = tally?.distribution[option.value - 1] ?? 0;
+                  return (
+                    <div className="board-ballot-opt" key={option.value}>
+                      <span className="board-ballot-value">{option.value}</span>
+                      <span className="board-ballot-emoji">{option.emoji}</span>
+                      <span className="board-ballot-label">{option.label}</span>
+                      <span className="board-ballot-bar">
+                        <i style={{ width: `${Math.round((count / biggestBin) * 100)}%` }} />
+                      </span>
+                      <span className="board-ballot-count">{count}</span>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="board-ballot-foot">
+                <div className="board-ballot-score">
+                  <strong>{tally?.averageVote != null ? `★ ${tally.averageVote.toFixed(1)}` : '★ —'}</strong>
+                  <span>
+                    {tally?.voteCount ?? 0} {tally?.voteCount === 1 ? 'voto del público' : 'votos del público'}
+                  </span>
+                </div>
+                <img src={activeQr} alt="QR para votar" className="board-ballot-qr" />
+                <div className="board-ballot-join">
+                  <strong>Escanea y vota</strong>
+                  <span>moe.clubemkt.digital</span>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {(nowPlaying || interludeMode) && !soundOn && !playbackError && (
             <button className="board-sound-btn" onClick={enableSound}>
               🔊 Toca para activar el sonido
             </button>
@@ -575,9 +728,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           <div className="board-bottom-bar">
             <div className="board-bottom-left">
               <img src={data?.logoUrl || logo} alt="MOE TABERNA" className="board-bottom-logo" />
-              <span className="board-bottom-tag">
-                {nowPlaying.tableLabel || (nowPlaying.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${nowPlaying.tableId}`)}
-              </span>
+              <span className="board-bottom-tag">{seatOf(nowPlaying)}</span>
               <span className="board-bottom-title scroll-text-wrap">
                 <span className="scroll-text">
                   {nowPlaying.singerName ? `${nowPlaying.singerName} — ` : ''}{cleanSongTitle(nowPlaying.title)}
@@ -586,14 +737,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             </div>
 
             <div className="board-bottom-right">
-              {data?.voting && data.voting.queueEntryId === nowPlaying.id && (
-                <div className="board-bottom-votes">
-                  <span>{data.voting.tally.averageVote != null ? `★ ${data.voting.tally.averageVote.toFixed(1)}` : '★ —'}</span>
-                  <small style={{ opacity: 0.7, fontSize: '0.75rem' }}>
-                    ({data.voting.tally.voteCount} {data.voting.tally.voteCount === 1 ? 'voto' : 'votos'})
-                  </small>
-                </div>
-              )}
               <div className="board-bottom-eq">
                 <span /><span /><span /><span />
               </div>
@@ -644,9 +787,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 <div className="board-row-text">
                   <div className="board-row-name">
                     <span className="singer-label">🎤 {entry.singerName || 'Cantante'}</span>
-                    <span className="table-chip">
-                      {entry.tableLabel || (entry.tableId.startsWith('cm') ? 'Mesa' : `Mesa ${entry.tableId}`)}
-                    </span>
+                    <span className="table-chip">{seatOf(entry)}</span>
                     {entry.mode !== 'SOLO' && (
                       <span className={`board-row-mode ${entry.mode === 'BATTLE' ? 'battle' : 'duo'}`}>
                         {entry.mode === 'BATTLE' ? '⚔️ BATTLE' : '👥 DÚO'}

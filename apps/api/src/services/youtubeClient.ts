@@ -268,10 +268,19 @@ export async function checkPlayability(videoIds: string[]): Promise<Record<strin
   return verdicts;
 }
 
-/** Sanitized karaoke search: query cache -> live YouTube API -> fallback to local catalog on quota/outage */
-export async function searchKaraoke(query: string): Promise<YoutubeSearchResult[]> {
+/**
+ * Sanitized karaoke search: query cache -> live YouTube API -> fallback to local catalog on quota/outage
+ *
+ * `qualifier` is what gets appended to the query. Patrons search for 'karaoke';
+ * the between-songs interlude searches for the studio track instead, and keeps
+ * its own cache namespace so the two never answer for each other. Non-karaoke
+ * results stay out of the local catalog, which is the library a patron is
+ * offered when the quota runs out — official videos do not belong in it.
+ */
+export async function searchKaraoke(query: string, qualifier = 'karaoke'): Promise<YoutubeSearchResult[]> {
   const normalized = query.trim().toLowerCase().replace(/\s+/g, ' ');
-  const cacheKey = RedisKeys.ytSearch(normalized);
+  const cacheKey = RedisKeys.ytSearch(qualifier === 'karaoke' ? normalized : `${normalized}::${qualifier}`);
+  const persistentCatalog = qualifier === 'karaoke';
 
   // 1. Check search cache
   const cached = await redis.get(cacheKey);
@@ -287,6 +296,9 @@ export async function searchKaraoke(query: string): Promise<YoutubeSearchResult[
   // 2. Check quota exhaustion flag
   const quotaExhausted = await isQuotaExhausted();
   if (quotaExhausted || !env.youtubeApiKey) {
+    // The catalog only holds karaoke, so it cannot stand in for a different kind
+    // of track. Say "nothing found" and let the caller choose another song.
+    if (!persistentCatalog) return [];
     console.info('[youtube] using local catalog search for:', normalized);
     const localResults = await searchLocalCatalog(normalized);
     if (localResults.length > 0) {
@@ -308,7 +320,7 @@ export async function searchKaraoke(query: string): Promise<YoutubeSearchResult[
       safeSearch: 'strict',
       regionCode: env.youtubeRegionCode,
       maxResults: '15',
-      q: `${normalized} karaoke`,
+      q: `${normalized} ${qualifier}`,
     });
 
     const candidates = data.items
@@ -327,20 +339,23 @@ export async function searchKaraoke(query: string): Promise<YoutubeSearchResult[
     if (results.length > 0) {
       // Save results to both query cache and persistent local catalog
       await redis.set(cacheKey, JSON.stringify(results), 'EX', SEARCH_CACHE_SECONDS);
-      await saveToCatalog(results);
+      if (persistentCatalog) await saveToCatalog(results);
       return results;
     }
 
     // If YouTube returned no embeddable results, fall back to local catalog
-    const localFallback = await searchLocalCatalog(normalized);
-    if (localFallback.length > 0) {
-      await redis.set(cacheKey, JSON.stringify(localFallback), 'EX', SEARCH_CACHE_SECONDS);
-      return localFallback;
+    if (persistentCatalog) {
+      const localFallback = await searchLocalCatalog(normalized);
+      if (localFallback.length > 0) {
+        await redis.set(cacheKey, JSON.stringify(localFallback), 'EX', SEARCH_CACHE_SECONDS);
+        return localFallback;
+      }
     }
 
     return results;
   } catch (err) {
     console.warn(`[youtube] live search failed for "${normalized}", falling back to local catalog:`, err);
+    if (!persistentCatalog) return [];
     // Quota exhausted or network issue -> degrade gracefully to local catalog
     const localFallback = await searchLocalCatalog(normalized);
     if (localFallback.length > 0) {

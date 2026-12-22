@@ -1,5 +1,14 @@
 import { useEffect, useState } from 'react';
-import { api, type Venue } from '../lib/api';
+import { api, type CustomerRow, type Venue } from '../lib/api';
+
+const PODIUM = ['🥇', '🥈', '🥉'];
+
+function dayLabel(iso: string | null) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+}
 
 // SUPER_ADMIN console — onboard venues, staff logins, and tables from one screen
 // instead of touching the database by hand.
@@ -7,6 +16,13 @@ export function AdminPage() {
   const [venues, setVenues] = useState<Venue[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const [customerVenueId, setCustomerVenueId] = useState('');
+  const [customers, setCustomers] = useState<CustomerRow[] | null>(null);
+  const [podium, setPodium] = useState<CustomerRow[]>([]);
+  const [customerQuery, setCustomerQuery] = useState('');
+  const [customerReload, setCustomerReload] = useState(0);
+  const [customerStamp, setCustomerStamp] = useState<Date | null>(null);
 
   const [venueName, setVenueName] = useState('');
   const [logoUrl, setLogoUrl] = useState('');
@@ -32,6 +48,28 @@ export function AdminPage() {
   useEffect(() => {
     refresh();
   }, []);
+
+  useEffect(() => {
+    if (!customerVenueId && venues.length > 0) setCustomerVenueId(venues[0].id);
+  }, [venues, customerVenueId]);
+
+  useEffect(() => {
+    if (!customerVenueId) return;
+    let cancelled = false;
+    setCustomers(null);
+    api
+      .listCustomers(customerVenueId)
+      .then((data) => {
+        if (cancelled) return;
+        setCustomers(data.customers);
+        setPodium(data.podium);
+        setCustomerStamp(new Date());
+      })
+      .catch(() => !cancelled && setCustomers([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [customerVenueId, customerReload]);
 
   async function createVenue() {
     setError(null);
@@ -118,6 +156,109 @@ export function AdminPage() {
                     <td>{v.posProvider ?? <span className="empty-state">—</span>}</td>
                   </tr>
                 ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className="card">
+        <div className="clients-head">
+          <div>
+            <h2>Clientes</h2>
+            <p className="page-sub">
+              Quién vino, qué cantó y cuánto le dio el público.
+              {customerStamp
+                ? ` Actualizado ${String(customerStamp.getHours()).padStart(2, '0')}:${String(
+                    customerStamp.getMinutes(),
+                  ).padStart(2, '0')}.`
+                : ''}
+            </p>
+          </div>
+          <select value={customerVenueId} onChange={(e) => setCustomerVenueId(e.target.value)}>
+            {venues.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+          <input
+            placeholder="Buscar por nombre"
+            value={customerQuery}
+            onChange={(e) => setCustomerQuery(e.target.value)}
+          />
+          <button className="btn" onClick={() => setCustomerReload((n) => n + 1)}>
+            Actualizar
+          </button>
+        </div>
+
+        {podium.length > 0 && (
+          <div className="podium">
+            {podium.map((c, i) => (
+              <div className={`podium-card ${['gold', 'silver', 'bronze'][i]}`} key={c.userId}>
+                <span className="podium-medal">{PODIUM[i]}</span>
+                <strong>{c.displayName ?? 'Sin nombre'}</strong>
+                <span className="podium-pts">{c.pointsTonight} pts</span>
+                <span className="podium-meta">
+                  {c.songsTonight} {c.songsTonight === 1 ? 'canción' : 'canciones'} ·{' '}
+                  {c.average != null ? `★ ${c.average.toFixed(1)}` : 'sin ★'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {customers === null ? (
+          <p className="empty-state">Cargando clientes…</p>
+        ) : customers.length === 0 ? (
+          <p className="empty-state">Todavía nadie ha pasado por esta sede.</p>
+        ) : (
+          <div className="table-scroll">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>Cliente</th>
+                  <th>Noche</th>
+                  <th>Visitas</th>
+                  <th>Canciones</th>
+                  <th>★ media</th>
+                  <th>Votos</th>
+                  <th>Puntos hoy</th>
+                  <th>Puntos total</th>
+                  <th>Última visita</th>
+                </tr>
+              </thead>
+              <tbody>
+                {customers
+                  .filter((c) => {
+                    const q = customerQuery.trim().toLowerCase();
+                    if (!q) return true;
+                    return (c.displayName ?? '').toLowerCase().includes(q) || (c.phone ?? '').includes(q);
+                  })
+                  .map((c) => (
+                    <tr key={c.userId}>
+                      <td style={{ fontWeight: 700 }}>
+                        {c.displayName ?? 'Sin nombre'}
+                        {c.phone && <span className="client-phone">{c.phone}</span>}
+                      </td>
+                      <td>{c.visitsTonight > 0 ? <span className="pill pill-live">esta noche</span> : <span className="empty-state">—</span>}</td>
+                      <td>
+                        {c.visitsTonight} <span className="empty-state">/ {c.visitsTotal}</span>
+                      </td>
+                      <td>
+                        {c.songsTonight}
+                        <span className="empty-state">
+                          {' / '}
+                          {c.songsTotal} · {c.songsTotalDistinct} dist.
+                        </span>
+                      </td>
+                      <td>{c.average != null ? `★ ${c.average.toFixed(1)}` : '—'}</td>
+                      <td>{c.votesCast}</td>
+                      <td style={{ color: 'var(--gold)', fontWeight: 700 }}>{c.pointsTonight}</td>
+                      <td>{c.pointsTotal}</td>
+                      <td style={{ fontFamily: 'var(--font-mono)', color: 'var(--ink-soft)' }}>{dayLabel(c.lastSeen)}</td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           </div>

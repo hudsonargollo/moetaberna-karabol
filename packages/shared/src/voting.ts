@@ -12,10 +12,23 @@ export const VOTE_MIN = 1;
 export const VOTE_MAX = 5;
 
 /**
- * Votes stay open for the whole performance plus this grace period, so people
- * who only decide at the last chorus still get a say.
+ * Each number is one emoji, so the ballot reads without translation and a drunk
+ * table can tap the crown. Same five everywhere: phone, TV, panel.
  */
-export const VOTING_GRACE_SECONDS = 90;
+export const VOTE_OPTIONS: { value: number; emoji: string; label: string }[] = [
+  { value: 1, emoji: '💔', label: 'SIN ONDA' },
+  { value: 2, emoji: '🥱', label: 'AHÍ NOMÁS' },
+  { value: 3, emoji: '😎', label: 'BIEN' },
+  { value: 4, emoji: '🔥', label: 'BRUTAL' },
+  { value: 5, emoji: '👑', label: 'LEYENDA' },
+];
+
+/**
+ * The ballot opens when the song ends and stays open this long. It is also the
+ * length of the between-songs interlude, so the room has a real window to decide
+ * instead of the next singer being pulled onto the stage mid-tap.
+ */
+export const VOTING_GRACE_SECONDS = 60;
 
 /**
  * A performance needs this many independent voters before it can earn a reward.
@@ -73,4 +86,28 @@ export function tallyVotes(values: number[]): VoteTally {
     distribution,
     rewardEligible: values.length >= MIN_VOTERS_FOR_REWARD,
   };
+}
+
+/**
+ * Two friends handing out 5★ cannot outrank a full bar at 4★, so a score only
+ * counts in full once the room actually showed up for it.
+ */
+export function turnoutWeight(voteCount: number): number {
+  return Math.min(1, voteCount / MIN_VOTERS_FOR_REWARD);
+}
+
+/**
+ * The ranking is meant to cover a variety of songs: a singer's first distinct
+ * track of the night counts in full and every new one after it counts a little
+ * less, floored so loyal regulars are never erased rather than merely
+ * out-variety'd.
+ */
+export function varietyFactor(distinctSongsBefore: number): number {
+  const ladder = [1, 0.9, 0.8, 0.7];
+  return ladder[Math.min(Math.max(0, Math.floor(distinctSongsBefore)), ladder.length - 1)];
+}
+
+/** What a finished performance adds to its singer's ranking. */
+export function songPoints(score: number, voteCount: number, distinctSongsBefore: number): number {
+  return Math.round(score * turnoutWeight(voteCount) * varietyFactor(distinctSongsBefore));
 }

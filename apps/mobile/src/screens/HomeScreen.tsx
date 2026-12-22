@@ -71,7 +71,8 @@ export function HomeScreen({ route, navigation }: Props) {
     // no consecutive-win tracking anywhere yet, so RACHA stays a dash below
     // rather than a made-up number.
     Promise.all([api.getLeaderboard(venueId), authStore.getUser()])
-      .then(([rows, user]) => {
+      .then(([board, user]) => {
+        const rows = board.ranking;
         const idx = user ? rows.findIndex((r) => r.userId === user.id) : -1;
         setMyRank(idx >= 0 ? { points: rows[idx].points, place: idx + 1 } : null);
       })

@@ -1,4 +1,5 @@
 import { API_URL } from './config';
+import type { VoteTally } from '@karaokebo/shared';
 
 /** Turns an api failure into one readable line — the staff endpoints answer
  *  with `{ error: '…' }`, but a proxy hiccup answers with a whole HTML page. */
@@ -88,11 +89,46 @@ export interface ManagedSinger {
   pending: number;
 }
 
+/** The performance the room is voting on. `/manage` only lists PENDING and
+ *  PLAYING rows, so the ballot entry arrives as the raw queue row instead —
+ *  singer and table come from their relations, not a flattened label. */
+export interface BallotEntry {
+  id: string;
+  title: string;
+  tableId: string;
+  table?: { label: string } | null;
+  requestedById: string;
+  requestedBy?: { displayName: string | null } | null;
+  mode: 'SOLO' | 'DUO' | 'BATTLE';
+  status: string;
+  votingClosesAt?: string | null;
+}
+
 export interface YoutubeResult {
   youtubeVideoId: string;
   title: string;
   channelTitle: string;
   thumbnailUrl: string | null;
+}
+
+/** One patron, as the bar's owner reads them: who came, what they sang, what the
+ *  room gave them. From GET /venues/:id/customers. */
+export interface CustomerRow {
+  userId: string;
+  displayName: string | null;
+  phone: string | null;
+  joinedAt: string;
+  lastSeen: string | null;
+  visitsTonight: number;
+  visitsTotal: number;
+  songsTonight: number;
+  songsTotal: number;
+  songsTonightDistinct: number;
+  songsTotalDistinct: number;
+  pointsTonight: number;
+  pointsTotal: number;
+  votesCast: number;
+  average: number | null;
 }
 
 export const api = {
@@ -104,6 +140,8 @@ export const api = {
     request<void>('/auth/password', { method: 'PATCH', body: JSON.stringify({ currentPassword, newPassword }) }),
 
   listVenues: () => request<Venue[]>('/venues'),
+  listCustomers: (venueId: string) =>
+    request<{ customers: CustomerRow[]; podium: CustomerRow[] }>(`/venues/${encodeURIComponent(venueId)}/customers`),
   createVenue: (name: string) => request<Venue>('/venues', { method: 'POST', body: JSON.stringify({ name }) }),
   createVenueStaff: (
     venueId: string,
@@ -116,6 +154,9 @@ export const api = {
     ),
 
   getQueue: (venueId: string) => request<unknown[]>(`/queue/${venueId}`),
+  // The ballot the room is filling right now, if any.
+  openBallot: (venueId: string) =>
+    request<{ entry: BallotEntry | null; tally: VoteTally | null }>(`/performances/venue/${venueId}/open`),
   advanceQueue: (venueId: string) => request(`/queue/${venueId}/advance`, { method: 'POST' }),
   completeSong: (venueId: string, queueEntryId: string) =>
     request(`/queue/${venueId}/complete/${queueEntryId}`, { method: 'POST' }),
