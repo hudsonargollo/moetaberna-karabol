@@ -27,3 +27,20 @@ export function crewAvatar(id: string | null): number {
   const c = crewById(id);
   return c.head ?? c.img;
 }
+
+/**
+ * Rotation used when the api's shared counter is unreachable (offline, or the
+ * welcome step never got an answer). A counter persisted locally keeps
+ * consecutive loads alternating instead of rolling dice; on native there is no
+ * localStorage, so that case falls back to a coin flip.
+ */
+export function pickHost(): CrewMember {
+  let n = 0;
+  try {
+    n = (parseInt(localStorage.getItem('moe.authHost') ?? '0', 10) || 0) + 1;
+    localStorage.setItem('moe.authHost', String(n));
+  } catch {
+    n = 1 + Math.floor(Math.random() * CREW.length);
+  }
+  return CREW[(n - 1) % CREW.length];
+}

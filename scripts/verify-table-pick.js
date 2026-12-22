@@ -14,6 +14,7 @@ import 'dotenv/config';
 import { randomBytes } from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../apps/api/dist/config/db.js';
+import { redis, RedisKeys } from '../apps/api/dist/config/redis.js';
 import { env } from '../apps/api/dist/config/env.js';
 import { showNight } from '../apps/api/dist/routes/tables.js';
 
@@ -44,6 +45,12 @@ async function getTables(slug) {
   return { status: res.status, data: await res.json().catch(() => null) };
 }
 
+async function getHost(slug) {
+  const url = slug === null ? '/tables/host' : `/tables/host?venueSlug=${encodeURIComponent(slug)}`;
+  const res = await fetch(`${API_URL}${url}`);
+  return { status: res.status, data: await res.json().catch(() => null) };
+}
+
 const made = { venues: [], tables: [], users: [] };
 
 async function cleanup() {
@@ -61,8 +68,16 @@ async function cleanup() {
   const tables = await prisma.table.deleteMany({ where: { id: { in: made.tables } } });
   const users = await prisma.user.deleteMany({ where: { id: { in: made.users } } });
   const venues = await prisma.venue.deleteMany({ where: { id: { in: made.venues } } });
+  // The greeter counter is Redis-only; leave it behind and the next run starts
+  // on the wrong owner.
+  let keys = 0;
+  try {
+    keys = await redis.del(...made.venues.map(RedisKeys.hostRotation));
+  } catch (err) {
+    console.error('[cleanup] host counters left in redis:', err?.message ?? err);
+  }
   console.log(
-    `\n[cleanup] ${sweeps.join(', ')} · ${tables.count} tables · ${users.count} users · ${venues.count} venues removed`,
+    `\n[cleanup] ${sweeps.join(', ')} · ${tables.count} tables · ${users.count} users · ${venues.count} venues · ${keys} host counters removed`,
   );
 }
 
@@ -196,6 +211,23 @@ async function run() {
     foreign.status === 200 && foreign.data?.venueId === venueB.id && foreign.data?.tableId === tB.id,
     `a id from another bar follows that bar rather than the mistyped slug (${foreign.status}/${foreign.data?.venueId === venueB.id ? 'venue B' : 'venue A'})`,
   );
+
+  // 7. The welcome step hands the door over to the other owner per visitor.
+  console.log('\n7. GET /tables/host (who greets the visitor)');
+  const fresh = await getHost(venueB.slug); // venue B has never been greeted
+  check(fresh.status === 200, `the welcome host is public (got ${fresh.status})`);
+  check(['eliana', 'elpirata'].includes(fresh.data?.host), `it names an owner (${fresh.data?.host})`);
+  check(fresh.data?.turn === 1, `a bar with no visitors yet starts at turn 1 (got ${fresh.data?.turn})`);
+  check(fresh.data?.host === 'eliana', `turn 1 is the first of the crew (${fresh.data?.host})`);
+
+  const queue = [];
+  for (let i = 0; i < 5; i++) queue.push((await getHost(venueA.slug)).data?.host);
+  const flips = queue.slice(1).filter((h, i) => h !== queue[i]).length;
+  check(flips === 4, `every next visitor gets the other owner (${queue.join(' → ')})`);
+  check(new Set(queue).size === 2, 'both owners appear across five loads');
+
+  const noSlug = await getHost(null);
+  check(noSlug.status === 400, `no venueSlug is a 400, not a guess (${noSlug.status})`);
 
   return { venueA, venueB };
 }

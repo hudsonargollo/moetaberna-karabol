@@ -16,4 +16,5 @@ export const RedisKeys = {
   ytCatalogSong: (videoId: string) => `yt:catalog:song:${videoId}`,
   ytCatalogList: 'yt:catalog:all',
   leaderboardMonthly: (venueId: string) => `venue:${venueId}:leaderboard:monthly`,
+  hostRotation: (venueId: string) => `venue:${venueId}:host_rotation`, // who greets the next person through the door
 };

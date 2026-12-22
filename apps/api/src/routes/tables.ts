@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../config/db.js';
+import { redis, RedisKeys } from '../config/redis.js';
 import { requireAuth, requireRole, optionalAuth } from '../middleware/auth.js';
 
 export const tablesRouter = Router();
@@ -216,6 +217,31 @@ tablesRouter.get('/', async (req, res) => {
       reservedTonight: reservedById.get(t.id) ?? 0,
     })),
   });
+});
+
+// The app's welcome step is hosted by one owner at a time, and the hand-off is
+// meant to be visible to the room: whoever walks in next gets the other one.
+// So the counter lives in Redis rather than in localStorage — two phones on the
+// same table still see different hosts.
+export const HOSTS = ['eliana', 'elpirata'] as const;
+
+const hostSchema = z.object({ venueSlug: z.string() });
+
+tablesRouter.get('/host', async (req, res) => {
+  const parsed = hostSchema.safeParse(req.query);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const venue = await resolveVenue(parsed.data.venueSlug);
+  if (!venue) return res.status(404).json({ error: 'Venue not found' });
+
+  // A stalled Redis must never hold up a greeting: give it 400ms, then fall
+  // back to a local coin flip so the welcome still renders.
+  const turn = await Promise.race([
+    redis.incr(RedisKeys.hostRotation(venue.id)).then(Number),
+    new Promise<number>((resolve) => setTimeout(() => resolve(0), 400)),
+  ]).catch(() => 0);
+
+  const index = turn > 0 ? (turn - 1) % HOSTS.length : Math.floor(Math.random() * HOSTS.length);
+  return res.json({ host: HOSTS[index], turn: turn || null });
 });
 
 // Raise a table reservation. Optional auth links the patron when logged in;

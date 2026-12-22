@@ -171,6 +171,16 @@ export const api = {
       { anonymous: true },
     ),
 
+  // Who greets this visitor. Anonymous + asked on the welcome step only: the
+  // api hands the door over to the other owner on the next call, so the whole
+  // room sees them in turn rather than each phone keeping its own count.
+  host: (venueSlug: string) =>
+    request<{ host: 'eliana' | 'elpirata'; turn: number | null }>(
+      `/tables/host?venueSlug=${encodeURIComponent(venueSlug)}`,
+      {},
+      { anonymous: true },
+    ),
+
   searchYoutube: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}`),
 
   queueSong: (payload: { venueId: string; tableId: string; youtubeVideoId: string; title: string; singerName?: string; mode: PerformanceMode }) =>

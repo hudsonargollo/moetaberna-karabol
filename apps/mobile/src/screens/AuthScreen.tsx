@@ -10,7 +10,7 @@ import { GOOGLE_CLIENT_ID } from '../lib/config';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { MascotBlock } from '../components/MascotBlock';
-import { CREW } from '../lib/crew';
+import { pickHost } from '../lib/crew';
 import { karabol } from '../assets/karabol';
 import { colors, spacing } from '../theme';
 
@@ -34,18 +34,8 @@ const redirectUri = AuthSession.makeRedirectUri();
 // to carry their account across venues. The server mints a fresh name-only
 // PATRON and returns a token, so this screen never handles a secret.
 // The login form features one owner at a time — Eliana or El Pirata — and the
-// pick rotates on every page load (counter persisted locally so consecutive
-// loads alternate instead of rolling dice).
-function pickHost() {
-  let n = 0;
-  try {
-    n = (parseInt(localStorage.getItem('moe.authHost') ?? '0', 10) || 0) + 1;
-    localStorage.setItem('moe.authHost', String(n));
-  } catch {
-    n = 1 + Math.floor(Math.random() * 2);
-  }
-  return CREW[(n - 1) % 2];
-}
+// pick comes from the shared rotation in lib/crew, which alternates so
+// consecutive loads show the other one.
 
 export function AuthScreen({ navigation }: Props) {
   const [submitting, setSubmitting] = useState(false);

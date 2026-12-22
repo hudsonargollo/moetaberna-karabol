@@ -5,9 +5,8 @@ import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'ex
 import jsQR from 'jsqr';
 import type { RootStackParamList } from '../../App';
 import { api, type TableSummary } from '../lib/api';
+import { crewById, pickHost, type CrewMember } from '../lib/crew';
 import { VENUE_SLUG } from '../lib/config';
-import { Button } from '../components/Button';
-import { TextField } from '../components/TextField';
 import { Screen } from '../components/Screen';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
@@ -15,6 +14,9 @@ import { karabol } from '../assets/karabol';
 import { colors, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TableJoin'>;
+
+/** One owner greets you, then you take one path. Never both at once. */
+type Step = 'welcome' | 'pick' | 'scan';
 
 const CORNER = 34;
 
@@ -28,6 +30,20 @@ const CAM_STYLE = {
   height: '100%',
   objectFit: 'cover',
 };
+
+// Every cutout the crew already has, so tapping the host flips its pose.
+const POSES: Record<string, number[]> = {
+  eliana: karabol.crew.eliana,
+  elpirata: karabol.crew.elpirata,
+};
+
+const WELCOME_LINE: Record<string, string> = {
+  eliana: 'Bienvenidos a Open Mic Night. Miér y jue, el bar vota tu canción.',
+  elpirata: '¡Bienvenido a Moe! Elige cómo entrar y arrancamos la noche.',
+};
+
+const PICK_LINE = '¿Ya está tu gente? Toca tu mesa y entras.';
+const SCAN_LINE = 'Apunta al QR de la mesa, del TV o del cartel… ¡ya casi!';
 
 // A printed table QR encodes https://moe.clubemkt.digital/join?slug=<venueSlug>&qr=<qrToken>
 // (see POST /venues/:id/tables on the API) — parsed by hand rather than via
@@ -123,14 +139,12 @@ function WebCameraScanner({ onScan }: { onScan: (data: string) => void }) {
     return (
       <View style={styles.camNotice}>
         <Text style={styles.camNoticeText}>📷 {cameraError}</Text>
-        <Text style={styles.camNoticeSub}>Toca tu mesa en la lista, o entra con el código PIN.</Text>
+        <Text style={styles.camNoticeSub}>Toca VOLVER y elige tu mesa en la lista.</Text>
       </View>
     );
   }
 
-  return (
-    <video ref={videoRef} autoPlay playsInline muted style={CAM_STYLE as any} />
-  );
+  return <video ref={videoRef} autoPlay playsInline muted style={CAM_STYLE as any} />;
 }
 
 /** What a table chip says about tonight, derived from the API's two counters. */
@@ -148,12 +162,18 @@ function nightLabel(night: string): string {
   return night;
 }
 
-// 3.1 Table Association — scan the table/stage QR, tap the table in the list,
-// or type the 6-digit PIN. All three end in the same POST /tables/join.
+/**
+ * 3.1 Table Association, walked one decision at a time:
+ *   step 1 — an owner (Eliana or El Pirata, handed over by the api's shared
+ *            counter so the room sees them in turn) welcomes the visitor and
+ *            asks how they want to join;
+ *   step 2 — only the path they chose: the tappable table list, or the camera.
+ * A QR / board deep link skips the whole wizard and goes straight in.
+ */
 export function TableJoinScreen({ navigation }: Props) {
-  const [mode, setMode] = useState<'scan' | 'pick'>('pick');
-  const [venueSlug, setVenueSlug] = useState(VENUE_SLUG);
-  const [pin, setPin] = useState('');
+  const [step, setStep] = useState<Step>('welcome');
+  const [host, setHost] = useState<CrewMember>(pickHost);
+  const [pose, setPose] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -165,31 +185,10 @@ export function TableJoinScreen({ navigation }: Props) {
   const [venueName, setVenueName] = useState<string>('');
   const [listError, setListError] = useState<string | null>(null);
   const [loadingList, setLoadingList] = useState(false);
-  // Guards against a slow response for a previous bar name overwriting the new one.
+  // Guards against a slow response for a previous venue overwriting the new one.
   const listSeq = useRef(0);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && window.location) {
-      const search = window.location.search || '';
-      const slugMatch = search.match(/[?&]slug=([^&]+)/)?.[1];
-      const pinMatch = search.match(/[?&]pin=([^&]+)/)?.[1];
-      const qrMatch = search.match(/[?&]qr=([^&]+)/)?.[1];
-      const activeSlug = slugMatch ? decodeURIComponent(slugMatch) : VENUE_SLUG;
-      const activePin = pinMatch ? decodeURIComponent(pinMatch) : '';
-      setVenueSlug(activeSlug);
-      setPin(activePin);
-      if (slugMatch && qrMatch && !scannedRef.current) {
-        scannedRef.current = true;
-        join(activeSlug, { qrToken: decodeURIComponent(qrMatch) });
-      } else if (slugMatch && pinMatch && !scannedRef.current) {
-        scannedRef.current = true;
-        join(activeSlug, { pin: activePin });
-      } else if (slugMatch && !scannedRef.current) {
-        scannedRef.current = true;
-        join(activeSlug, { qrToken: 'board' });
-      }
-    }
-  }, []);
+  // This bar only — the slug comes from the QR/deep link, never from a field.
+  const slugRef = useRef(VENUE_SLUG);
 
   const loadTables = useCallback(async (rawSlug: string) => {
     const clean = (rawSlug || VENUE_SLUG).trim() || VENUE_SLUG;
@@ -206,21 +205,17 @@ export function TableJoinScreen({ navigation }: Props) {
       if (seq !== listSeq.current) return;
       console.warn('Table list failed:', err);
       setTables(null);
-      setListError('No pudimos cargar las mesas de este bar.');
+      setListError('No pudimos cargar las mesas. Revisa el internet e inténtalo de nuevo.');
     } finally {
       if (seq === listSeq.current) setLoadingList(false);
     }
   }, []);
 
-  useEffect(() => {
-    loadTables(VENUE_SLUG);
-  }, [loadTables]);
-
-  async function join(venueSlugValue: string, credentials: { pin: string } | { qrToken: string } | { tableId: string }) {
+  async function join(credentials: { qrToken: string } | { tableId: string } | { pin: string }) {
     setError(null);
     setSubmitting(true);
+    const cleanSlug = slugRef.current.trim();
     try {
-      const cleanSlug = venueSlugValue.trim();
       const credentialsClean =
         'pin' in credentials
           ? { pin: credentials.pin.trim() }
@@ -230,22 +225,60 @@ export function TableJoinScreen({ navigation }: Props) {
       const { venueId, tableId } = await api.joinTable(cleanSlug, credentialsClean);
       navigation.replace('Home', { venueId, tableId });
     } catch (err: any) {
-      const msg = err?.message?.replace(/^\d+\s*/, '') || 'Table not found — check the venue name and PIN';
+      const msg = err?.message?.replace(/^\d+\s*/, '') || 'No pudimos entrar a esa mesa — pide el QR al personal';
       setError(msg);
       setPickedId(null);
       scannedRef.current = false;
       // A stale list (table deleted / renamed by staff) is the usual cause of a
       // failed pick, so pull a fresh one rather than let them tap it again.
-      if ('tableId' in credentials) loadTables(venueSlugValue);
+      if ('tableId' in credentials) loadTables(cleanSlug);
     } finally {
       setSubmitting(false);
     }
   }
 
+  // Deep link from a table QR, the TV board or the 3D scene's booking link:
+  // there is nothing to choose, so join and get out of the way.
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.location) return;
+    const search = window.location.search || '';
+    const slugMatch = search.match(/[?&]slug=([^&]+)/)?.[1];
+    const pinMatch = search.match(/[?&]pin=([^&]+)/)?.[1];
+    const qrMatch = search.match(/[?&]qr=([^&]+)/)?.[1];
+    if (!slugMatch || scannedRef.current) return;
+    scannedRef.current = true;
+    slugRef.current = decodeURIComponent(slugMatch);
+
+    if (qrMatch) join({ qrToken: decodeURIComponent(qrMatch) });
+    else if (pinMatch) join({ pin: decodeURIComponent(pinMatch) });
+    else join({ qrToken: 'board' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // The table list is needed for the welcome card's count as well as step 2.
+  useEffect(() => {
+    loadTables(slugRef.current);
+  }, [loadTables]);
+
+  // Ask the bar who is on the door. The local rotation already put someone on
+  // screen, so a slow or failed answer never leaves the welcome empty.
+  useEffect(() => {
+    let alive = true;
+    api
+      .host(slugRef.current)
+      .then((d) => {
+        if (alive) setHost(crewById(d.host));
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   function pickTable(t: TableSummary) {
     if (submitting) return;
     setPickedId(t.id);
-    join(venueSlug, { tableId: t.id });
+    join({ tableId: t.id });
   }
 
   function handleRawScan(rawData: string) {
@@ -253,33 +286,42 @@ export function TableJoinScreen({ navigation }: Props) {
     const parsed = parseJoinUrl(rawData);
     if (parsed) {
       scannedRef.current = true;
-      join(parsed.slug, { qrToken: parsed.qr });
-    } else if (rawData.includes('slug=')) {
+      slugRef.current = parsed.slug;
+      join({ qrToken: parsed.qr });
+      return;
+    }
+    if (rawData.includes('slug=')) {
       const slugMatch = rawData.match(/[?&]slug=([^&]+)/)?.[1];
       const qrMatch = rawData.match(/[?&]qr=([^&]+)/)?.[1];
       const pinMatch = rawData.match(/[?&]pin=([^&]+)/)?.[1];
-      if (slugMatch && qrMatch) {
-        scannedRef.current = true;
-        join(decodeURIComponent(slugMatch), { qrToken: decodeURIComponent(qrMatch) });
-      } else if (slugMatch && pinMatch) {
-        scannedRef.current = true;
-        join(decodeURIComponent(slugMatch), { pin: decodeURIComponent(pinMatch) });
-      } else if (slugMatch) {
-        scannedRef.current = true;
-        join(decodeURIComponent(slugMatch), { qrToken: 'board' });
-      }
-    } else {
+      if (!slugMatch) return;
       scannedRef.current = true;
-      join(venueSlug, { qrToken: rawData });
+      slugRef.current = decodeURIComponent(slugMatch);
+      if (qrMatch) join({ qrToken: decodeURIComponent(qrMatch) });
+      else if (pinMatch) join({ pin: decodeURIComponent(pinMatch) });
+      else join({ qrToken: 'board' });
+      return;
     }
+    scannedRef.current = true;
+    join({ qrToken: rawData });
   }
 
   function onScan(result: BarcodeScanningResult) {
     handleRawScan(result.data);
   }
 
+  function backToWelcome() {
+    setStep('welcome');
+    setError(null);
+    setPickedId(null);
+    scannedRef.current = false;
+  }
+
   const canUseNativeCamera = Platform.OS !== 'web' && permission?.granted;
   const list = tables ?? [];
+  const stepNo = step === 'welcome' ? 1 : 2;
+  const poses = POSES[host.id] ?? [];
+  const hostPose = poses.length ? poses[pose % poses.length] : host.img;
 
   return (
     <Screen>
@@ -288,49 +330,102 @@ export function TableJoinScreen({ navigation }: Props) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>Únete a{'\n'}tu mesa</Text>
-        <Text style={styles.sub}>
-          Escanea el QR de la mesa o del TV — o toca tu mesa en la lista y entra directo.
-        </Text>
-
-        <View style={styles.tabs}>
-          <Pressable style={[styles.tab, mode === 'pick' && styles.tabOn]} onPress={() => setMode('pick')}>
-            <Text style={[styles.tabText, mode === 'pick' && styles.tabTextOn]}>ELEGIR MESA</Text>
-            <Text style={[styles.tabSub, mode === 'pick' && styles.tabSubOn]}>
-              {loadingList ? 'cargando…' : `${list.length} ${list.length === 1 ? 'mesa' : 'mesas'}`}
-            </Text>
-          </Pressable>
-          <Pressable style={[styles.tab, mode === 'scan' && styles.tabOn]} onPress={() => setMode('scan')}>
-            <Text style={[styles.tabText, mode === 'scan' && styles.tabTextOn]}>ESCANEAR QR</Text>
-            <Text style={[styles.tabSub, mode === 'scan' && styles.tabSubOn]}>Mesa, TV o cartel</Text>
-          </Pressable>
+        <View style={styles.rail}>
+          {stepNo === 2 ? (
+            <Pressable onPress={backToWelcome} hitSlop={8}>
+              <Text style={styles.backText}>← VOLVER</Text>
+            </Pressable>
+          ) : (
+            <View />
+          )}
+          <View style={styles.railBars}>
+            <View style={[styles.railBar, styles.railBarOn]} />
+            <View style={[styles.railBar, stepNo === 2 && styles.railBarOn]} />
+          </View>
+          <Text style={styles.railText}>PASO {stepNo} DE 2</Text>
         </View>
 
-        {mode === 'pick' ? (
-          <View style={styles.picker}>
-            <View style={styles.barRow}>
-              <View style={{ flex: 1 }}>
-                <TextField
-                  label="Nombre del bar"
-                  autoCapitalize="none"
-                  value={venueSlug}
-                  onChangeText={setVenueSlug}
-                  onSubmitEditing={() => loadTables(venueSlug)}
-                  returnKeyType="search"
-                />
-              </View>
-              <Pressable style={styles.refreshBtn} onPress={() => loadTables(venueSlug)}>
-                <Text style={styles.refreshText}>{loadingList ? '…' : '↻'}</Text>
+        {step === 'welcome' && (
+          <>
+            <View>
+              <Text style={styles.kicker}>MOE TABERNA · OPEN MIC NIGHT</Text>
+              <Text style={styles.title}>Bienvenidos a{'\n'}tu mesa</Text>
+            </View>
+
+            <View style={styles.hostWrap}>
+              <MascotBlock
+                label={host.name}
+                accent={host.accent}
+                size={168}
+                source={hostPose}
+                onTap={() => setPose((p) => p + 1)}
+              />
+              <Text style={[styles.hostName, { color: host.accent }]}>{host.name} TE RECIBE</Text>
+              <TypedBubble
+                accent={host.accent}
+                text={WELCOME_LINE[host.id] ?? WELCOME_LINE.eliana}
+                style={styles.welcomeBubble}
+              />
+            </View>
+
+            <Text style={styles.question}>¿Cómo te sumas?</Text>
+
+            <View style={styles.choices}>
+              <Pressable
+                onPress={() => {
+                  setStep('pick');
+                  if (!tables) loadTables(slugRef.current);
+                }}
+                style={({ pressed }) => [styles.choice, styles.choicePick, pressed && styles.choicePressed]}
+              >
+                <View style={[styles.choiceFlag, { backgroundColor: colors.gold }]} />
+                <Text style={styles.choiceTitle}>ELEGIR MESA</Text>
+                <Text style={styles.choiceSub}>
+                  {loadingList
+                    ? 'Buscando las mesas…'
+                    : list.length
+                      ? `${list.length} ${list.length === 1 ? 'mesa' : 'mesas'} en la lista — toca la tuya`
+                      : 'Toca tu mesa en la lista'}
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={() => setStep('scan')}
+                style={({ pressed }) => [styles.choice, styles.choiceScan, pressed && styles.choicePressed]}
+              >
+                <View style={[styles.choiceFlag, { backgroundColor: colors.cyan }]} />
+                <Text style={styles.choiceTitle}>ESCANEAR QR</Text>
+                <Text style={styles.choiceSub}>Mesa, TV o cartel</Text>
               </Pressable>
             </View>
 
-            {venueName ? <Text style={styles.venueLine}>{venueName}{night ? ` · ${nightLabel(night)}` : ''}</Text> : null}
+            <Text style={styles.hint}>
+              ¿Vienes con el link de tu mesa? Se entra solo, sin pasos.
+            </Text>
+          </>
+        )}
+
+        {step === 'pick' && (
+          <>
+            <Text style={styles.title}>Elige tu{'\n'}mesa</Text>
+
+            <View style={styles.venueRow}>
+              <Text style={styles.venueLine}>
+                {venueName || 'Moe Taberna'}
+                {night ? ` · ${nightLabel(night)}` : ''}
+              </Text>
+              <Pressable style={styles.refreshBtn} onPress={() => loadTables(slugRef.current)}>
+                <Text style={styles.refreshText}>{loadingList ? '…' : '↻'}</Text>
+              </Pressable>
+            </View>
 
             {listError && <Text style={styles.error}>{listError}</Text>}
 
             {!listError && list.length === 0 && (
               <Text style={styles.empty}>
-                {loadingList ? 'Buscando las mesas…' : 'Este bar todavía no tiene mesas cargadas. Escanea el QR o pide el código al personal.'}
+                {loadingList
+                  ? 'Buscando las mesas…'
+                  : 'Todavía no hay mesas cargadas. Escanea el QR de la mesa o del TV.'}
               </Text>
             )}
 
@@ -362,61 +457,70 @@ export function TableJoinScreen({ navigation }: Props) {
             </View>
 
             <Text style={styles.legend}>
-              <Text style={{ color: colors.success }}>libre</Text> · <Text style={{ color: colors.gold }}>apartada</Text> ·{' '}
+              <Text style={{ color: colors.success }}>libre</Text> ·{' '}
+              <Text style={{ color: colors.gold }}>apartada</Text> ·{' '}
               <Text style={{ color: colors.magenta }}>gente ya dentro</Text>
             </Text>
-          </View>
-        ) : (
-          <View style={styles.frame}>
-            {Platform.OS === 'web' ? (
-              <WebCameraScanner onScan={handleRawScan} />
-            ) : canUseNativeCamera ? (
-              <CameraView
-                style={StyleSheet.absoluteFill}
-                facing="back"
-                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                onBarcodeScanned={onScan}
-              />
-            ) : (
-              <View style={styles.frameFallback}>
-                {!permission?.granted && (
-                  <Pressable onPress={requestPermission} style={styles.permBtn}>
-                    <Text style={styles.permBtnText}>Dar permiso de cámara</Text>
-                  </Pressable>
-                )}
-              </View>
+          </>
+        )}
+
+        {step === 'scan' && (
+          <>
+            <Text style={styles.title}>Escanea el{'\n'}QR</Text>
+            <Text style={styles.sub}>
+              Apunta a la tabla de tu mesa, al TV del bar o al cartel del escenario.
+            </Text>
+
+            <View style={styles.frame}>
+              {Platform.OS === 'web' ? (
+                <WebCameraScanner onScan={handleRawScan} />
+              ) : canUseNativeCamera ? (
+                <CameraView
+                  style={StyleSheet.absoluteFill}
+                  facing="back"
+                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                  onBarcodeScanned={onScan}
+                />
+              ) : (
+                <View style={styles.frameFallback}>
+                  <Text style={styles.camNoticeText}>Necesitamos la cámara para leer el QR.</Text>
+                  {!permission?.granted && (
+                    <Pressable onPress={requestPermission} style={styles.permBtn}>
+                      <Text style={styles.permBtnText}>Dar permiso de cámara</Text>
+                    </Pressable>
+                  )}
+                </View>
+              )}
+              <View style={[styles.corner, styles.cornerTL]} />
+              <View style={[styles.corner, styles.cornerTR]} />
+              <View style={[styles.corner, styles.cornerBL]} />
+              <View style={[styles.corner, styles.cornerBR]} />
+            </View>
+
+            {!canUseNativeCamera && Platform.OS !== 'web' && (
+              <Text style={styles.hint}>¿Sin cámara? Toca VOLVER y elige tu mesa en la lista.</Text>
             )}
-            <View style={[styles.corner, styles.cornerTL]} />
-            <View style={[styles.corner, styles.cornerTR]} />
-            <View style={[styles.corner, styles.cornerBL]} />
-            <View style={[styles.corner, styles.cornerBR]} />
+          </>
+        )}
+
+        {step !== 'welcome' && (
+          <View style={styles.hostWrap}>
+            <MascotBlock
+              label={host.name}
+              accent={host.accent}
+              size={120}
+              source={hostPose}
+              onTap={() => setPose((p) => p + 1)}
+            />
+            <TypedBubble
+              accent={colors.cyan}
+              text={step === 'pick' ? PICK_LINE : SCAN_LINE}
+              style={styles.welcomeBubble}
+            />
           </View>
         )}
 
-        <View style={styles.hostWrap}>
-          <MascotBlock label="EL PIRATA" accent={colors.gold} size={120} source={karabol.crew.elpirata[1]} />
-          <TypedBubble
-            accent={colors.cyan}
-            text={mode === 'pick' ? '¿Ya está tu gente? Toca tu mesa y entras.' : 'Apunta al QR de la pantalla… ¡ya casi!'}
-          />
-        </View>
-
         {error && <Text style={styles.error}>{error}</Text>}
-
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>O INGRESA EL CÓDIGO DIRECTO</Text>
-          <View style={styles.dividerLine} />
-        </View>
-
-        <TextField
-          placeholder="6 dígitos"
-          label="Código de mesa"
-          keyboardType="number-pad"
-          value={pin}
-          onChangeText={setPin}
-        />
-        <Button title="Entrar" onPress={() => join(venueSlug, { pin })} loading={submitting && !pickedId} disabled={!venueSlug || !pin} />
       </ScrollView>
     </Screen>
   );
@@ -424,36 +528,47 @@ export function TableJoinScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   body: { gap: spacing.lg, paddingBottom: spacing.xxl },
-  title: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5, lineHeight: 30 },
+  rail: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  backText: { color: colors.inkSoft, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
+  railBars: { flexDirection: 'row', gap: 4, flex: 1, justifyContent: 'center' },
+  railBar: { width: 34, height: 3, backgroundColor: colors.line },
+  railBarOn: { backgroundColor: colors.gold },
+  railText: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, fontWeight: '700' },
+  kicker: { color: colors.magenta, fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  title: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5, lineHeight: 30, marginTop: 4 },
   sub: { color: colors.inkFaint, fontSize: 13, marginTop: -spacing.sm },
-  tabs: { flexDirection: 'row', gap: spacing.sm },
-  tab: {
-    flex: 1,
+  hostWrap: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
+  hostName: { fontSize: 12, fontWeight: '800', letterSpacing: 1.5 },
+  welcomeBubble: { maxWidth: 250 },
+  question: { color: colors.ink, fontSize: 16, fontWeight: '800' },
+  choices: { gap: spacing.sm },
+  choice: {
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.lineStrong,
     backgroundColor: colors.surface,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.md,
-    gap: 2,
+    paddingVertical: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    gap: 4,
   },
-  tabOn: { borderColor: colors.lime, backgroundColor: colors.surface2 },
-  tabText: { color: colors.inkFaint, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 },
-  tabTextOn: { color: colors.lime },
-  tabSub: { color: colors.inkFaint, fontSize: 11 },
-  tabSubOn: { color: colors.inkSoft },
-  picker: { gap: spacing.md },
-  barRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
+  choicePick: { borderColor: colors.gold },
+  choiceScan: { borderColor: colors.cyan },
+  choicePressed: { opacity: 0.75, backgroundColor: colors.surface2 },
+  choiceFlag: { width: 26, height: 4, marginBottom: 4 },
+  choiceTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
+  choiceSub: { color: colors.inkSoft, fontSize: 12 },
+  hint: { color: colors.inkFaint, fontSize: 11 },
+  venueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  venueLine: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.5 },
   refreshBtn: {
     borderWidth: 1,
     borderColor: colors.lineStrong,
     backgroundColor: colors.surface2,
-    width: 48,
-    height: 48,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  refreshText: { color: colors.lime, fontSize: 20, fontWeight: '800' },
-  venueLine: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.5 },
+  refreshText: { color: colors.gold, fontSize: 18, fontWeight: '800' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
     width: '31%',
@@ -465,40 +580,32 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     gap: 3,
   },
-  chipOn: { borderColor: colors.lime, backgroundColor: colors.surface2 },
+  chipOn: { borderColor: colors.gold, backgroundColor: colors.surface2 },
   chipPressed: { opacity: 0.75 },
   dot: { width: 8, height: 8 },
   chipLabel: { color: colors.ink, fontSize: 14, fontWeight: '800' },
-  chipLabelOn: { color: colors.lime },
+  chipLabelOn: { color: colors.gold },
   chipStatus: { fontSize: 11, fontWeight: '600' },
   legend: { color: colors.inkFaint, fontSize: 11 },
   empty: { color: colors.inkFaint, fontSize: 12 },
   frame: {
     alignSelf: 'center',
-    width: 220,
-    height: 220,
+    width: 260,
+    height: 260,
     position: 'relative',
     overflow: 'hidden',
     backgroundColor: colors.bg,
   },
-  frameFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.md },
-  permBtn: { borderWidth: 1, borderColor: colors.lime, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
-  permBtnText: { color: colors.lime, fontSize: 13, fontWeight: '700', textAlign: 'center' },
+  frameFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.md, gap: spacing.sm },
+  permBtn: { borderWidth: 1, borderColor: colors.gold, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
+  permBtnText: { color: colors.gold, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   camNotice: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.md, gap: 6 },
-  camNoticeText: { color: colors.lime, fontSize: 12, textAlign: 'center' },
+  camNoticeText: { color: colors.gold, fontSize: 12, textAlign: 'center' },
   camNoticeSub: { color: colors.inkSoft, fontSize: 11, textAlign: 'center' },
-  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: colors.lime },
+  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: colors.gold },
   cornerTL: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },
   cornerTR: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
   cornerBL: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 },
   cornerBR: { bottom: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
-  hostWrap: {
-    alignItems: 'center',
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  divider: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  dividerLine: { flex: 1, height: 1, backgroundColor: colors.line },
-  dividerText: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1 },
   error: { color: colors.danger, fontSize: 13 },
 });
