@@ -97,6 +97,15 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
 
   if (!venue) return res.status(404).json({ error: `Venue '${venueSlug}' not found` });
 
+  // requireAuth only proves the JWT signature. A token whose user row was
+  // deleted (test cleanup, account removal) would blow the foreign key on
+  // Attendance below, so answer it here with something the app can recover from.
+  const actor = await prisma.user.findUnique({
+    where: { id: req.auth!.userId },
+    select: { id: true },
+  });
+  if (!actor) return res.status(401).json({ error: 'Sesión expirada — vuelve a entrar' });
+
   let table: { id: string; venueId: string; label: string } | null = null;
 
   if (cleanTableId) {
@@ -142,13 +151,19 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
 
-  const existingAttendance = await prisma.attendance.findFirst({
-    where: { userId: req.auth!.userId, tableId: table.id, visitDate: { gte: startOfToday } },
-  });
-  if (!existingAttendance) {
-    await prisma.attendance.create({
-      data: { userId: req.auth!.userId, tableId: table.id },
+  try {
+    const existingAttendance = await prisma.attendance.findFirst({
+      where: { userId: actor.id, tableId: table.id, visitDate: { gte: startOfToday } },
     });
+    if (!existingAttendance) {
+      await prisma.attendance.create({
+        data: { userId: actor.id, tableId: table.id },
+      });
+    }
+  } catch (err) {
+    // The seat is found either way; a failed head-count write must not turn a
+    // working join into an error screen.
+    console.error('[tables] attendance write failed', err);
   }
 
   return res.json({ tableId: table.id, venueId: venue.id, label: table.label });
@@ -221,11 +236,20 @@ tablesRouter.post('/:tableId/reservations', optionalAuth, async (req, res) => {
   const table = await prisma.table.findUnique({ where: { id: req.params.tableId } });
   if (!table) return res.status(404).json({ error: 'Table not found' });
 
+  // optionalAuth only proves the JWT signature. A token whose patron row is
+  // gone would break the Reservation_userId_fkey below, so book them as a
+  // walk-in instead — the name on the form is what the staff actually need.
+  let bookedBy: string | null = null;
+  if (req.auth?.userId) {
+    const actor = await prisma.user.findUnique({ where: { id: req.auth.userId }, select: { id: true } });
+    bookedBy = actor?.id ?? null;
+  }
+
   const reservation = await prisma.reservation.create({
     data: {
       venueId: table.venueId,
       tableId: table.id,
-      userId: req.auth?.userId ?? null,
+      userId: bookedBy,
       name: name.trim(),
       phone: phone?.trim() || null,
       partySize,

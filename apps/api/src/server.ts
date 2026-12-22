@@ -7,6 +7,15 @@ import { initSockets } from './sockets/index.js';
 const httpServer = createServer(app);
 initSockets(httpServer);
 
+// Express 4 does not catch a rejected promise from an async handler, and on
+// Node 20 an unhandled rejection kills the process — so one stale token (a JWT
+// whose user row no longer exists) used to 502 the whole API until the
+// container restarted. Log it and keep serving; the routes that need to report
+// a failure do so explicitly.
+process.on('unhandledRejection', (reason) => {
+  console.error('[api] unhandled rejection (process kept alive):', reason);
+});
+
 httpServer.listen(env.port, async () => {
   console.log(`[api] listening on :${env.port} (${env.nodeEnv})`);
 

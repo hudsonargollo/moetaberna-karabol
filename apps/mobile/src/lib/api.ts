@@ -2,7 +2,11 @@ import type { VoteTally } from '@karaokebo/shared';
 import { API_URL } from './config';
 import { authStore } from './authStore';
 
-async function request<T>(path: string, options: RequestInit = {}, meta: { anonymous?: boolean } = {}): Promise<T> {
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+  meta: { anonymous?: boolean; retried?: boolean } = {},
+): Promise<T> {
   let token = await authStore.getToken();
   if (!token && !meta.anonymous && !path.startsWith('/auth/')) {
     try {
@@ -33,9 +37,31 @@ async function request<T>(path: string, options: RequestInit = {}, meta: { anony
       ...options.headers,
     },
   });
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  // A stored token can outlive its user row (cleanup, deleted account): the
+  // signature still passes requireAuth, so the route answers 401. Drop the dead
+  // session and replay once — the retry mints a fresh guest on its own.
+  if (res.status === 401 && !meta.retried && !meta.anonymous && !path.startsWith('/auth/')) {
+    await authStore.clear();
+    return request<T>(path, options, { ...meta, retried: true });
+  }
+  if (!res.ok) throw new Error(await describeError(res));
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+// Screens show this string to the patron, and a 502 from the proxy arrives as a
+// whole HTML page — keep only the server's own message, or a readable stub.
+async function describeError(res: Response): Promise<string> {
+  const raw = (await res.text().catch(() => '')).trim();
+  let detail = raw;
+  try {
+    const parsed = JSON.parse(raw);
+    detail = typeof parsed?.error === 'string' ? parsed.error : JSON.stringify(parsed?.error ?? '');
+  } catch {
+    detail = raw.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  if (!detail) detail = res.statusText || 'no respondió';
+  return `${res.status} ${detail.slice(0, 180)}`;
 }
 
 export interface YoutubeResult {
