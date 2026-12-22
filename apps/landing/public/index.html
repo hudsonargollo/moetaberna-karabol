@@ -9,6 +9,10 @@
 <meta property="og:description" content="Escaneas el QR de tu mesa, entras con tu nombre y cantas rock. La lista en vivo y el público vota desde su celular." />
 <meta property="og:image" content="/assets/hero-bar.webp?v=6" />
 <meta name="theme-color" content="#0d0d0f" />
+<!-- Without an explicit icon every browser falls back to GET /favicon.ico and
+     nginx logs a 404 on each visit. One file, two lines, quiet logs. -->
+<link rel="icon" type="image/png" href="/favicon.png" />
+<link rel="apple-touch-icon" href="/favicon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
