@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import jwt from 'jsonwebtoken';
 import { SocketEvent, cleanSongTitle } from '@karaokebo/shared';
@@ -61,17 +61,26 @@ async function startEntry(venueId: string, queueEntryId: string) {
 /** Pops the density rotation and starts the next entry, or returns null when the venue queue is empty. */
 async function advanceVenue(venueId: string, engine = new QueueEngine(venueId)) {
   await finalizeDueVotes(venueId); // cheap insurance in case a close timer was lost
-  let next = await engine.dequeueNext();
-  if (!next) {
-    const pendingPg = await prisma.queueEntry.findFirst({
-      where: { venueId, status: 'PENDING' },
-      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const next = await engine.dequeueNext();
+    if (!next) break;
+    // The rotation lives in Redis and the row lives in Postgres, so an entry can
+    // leave the list (staff removed it, it finished, it was skipped) while its id
+    // still waits in a table's pending queue. Never put a dead row back on stage;
+    // rebuild the rotation from what is actually pending and look again.
+    const fresh = await prisma.queueEntry.findUnique({
+      where: { id: next.queueEntryId },
+      select: { id: true, status: true },
     });
-    if (pendingPg) {
-      next = { tableId: pendingPg.tableId, queueEntryId: pendingPg.id };
-    }
+    if (fresh?.status === 'PENDING') return startEntry(venueId, fresh.id);
+    await resyncQueue(venueId);
   }
-  return next ? startEntry(venueId, next.queueEntryId) : null;
+
+  const pendingPg = await prisma.queueEntry.findFirst({
+    where: { venueId, status: 'PENDING' },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+  });
+  return pendingPg ? startEntry(venueId, pendingPg.id) : null;
 }
 
 const requestSchema = z.object({
@@ -535,12 +544,15 @@ queueRouter.post(
 queueRouter.post(
   '/:tenantId/complete/:queueEntryId',
   requireAuth,
-  requireRole('VENUE_STAFF', 'VENUE_ADMIN'),
+  requireRole('VENUE_STAFF', 'VENUE_ADMIN', 'SUPER_ADMIN'),
   tenantMiddleware,
   withTenantScope,
   async (req, res) => {
     const { queueEntryId } = req.params;
     const venueId = req.tenantId!;
+
+    const found = await prisma.queueEntry.findUnique({ where: { id: queueEntryId } });
+    if (!found || found.venueId !== venueId) return res.status(404).json({ error: 'Canción no encontrada en este bar.' });
 
     const entry = await prisma.queueEntry.update({
       where: { id: queueEntryId },
@@ -594,12 +606,15 @@ queueRouter.post(
 queueRouter.post(
   '/:tenantId/skip/:queueEntryId',
   requireAuth,
-  requireRole('VENUE_STAFF', 'VENUE_ADMIN'),
+  requireRole('VENUE_STAFF', 'VENUE_ADMIN', 'SUPER_ADMIN'),
   tenantMiddleware,
   withTenantScope,
   async (req, res) => {
     const { queueEntryId } = req.params;
     const venueId = req.tenantId!;
+
+    const found = await prisma.queueEntry.findUnique({ where: { id: queueEntryId } });
+    if (!found || found.venueId !== venueId) return res.status(404).json({ error: 'Canción no encontrada en este bar.' });
 
     const entry = await prisma.queueEntry.update({
       where: { id: queueEntryId },
@@ -607,8 +622,400 @@ queueRouter.post(
     });
 
     await new QueueEngine(venueId).onSongCompleted(entry.tableId);
+    // Skipping a song that had not sung yet has to pull it out of the rotation
+    // too, or dequeueNext would still hand the stage to a row staff just removed.
+    if (found.status === 'PENDING') await resyncQueue(venueId);
     getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId });
 
     return res.json(entry);
   },
 );
+
+// ---------------------------------------------------------------------------
+// 3.2 Staff queue control — the venue panel edits La Lista from the bar.
+//
+// Patrons add their own requests through POST /queue above; everything here is
+// the host's side of the same list: add a song for a table that has no phone,
+// fix a title or swap the video, drag the running order, move a song to another
+// table or another singer, and take a song out.
+//
+// Two invariants every route below keeps:
+//   1. `position` in Postgres is contiguous 0..n-1 over the PENDING set, which
+//      is what the board, the app and the ETAs all sort by.
+//   2. The Redis density rotation is rebuilt from that order, because the stage
+//      plays from Redis, not from `position` — without the rebuild a drag in the
+//      panel would only look like it worked.
+// ---------------------------------------------------------------------------
+
+const staffQueueScope: RequestHandler[] = [
+  requireAuth,
+  requireRole('VENUE_STAFF', 'VENUE_ADMIN', 'SUPER_ADMIN'),
+  tenantMiddleware,
+  withTenantScope,
+];
+
+const VIDEO_ID = /^[\w-]{11}$/;
+
+/** Accepts a bare 11-char id or any YouTube link a host would paste from the share sheet. */
+function extractVideoId(input: string): string | null {
+  const raw = input.trim();
+  if (VIDEO_ID.test(raw)) return raw;
+  try {
+    const url = new URL(raw.includes('://') ? raw : `https://${raw}`);
+    if (url.hostname === 'youtu.be') {
+      const id = url.pathname.slice(1, 12);
+      return VIDEO_ID.test(id) ? id : null;
+    }
+    if (!/(^|\.)youtube(-nocookie)?\.com$/.test(url.hostname)) return null;
+    const param = url.searchParams.get('v');
+    if (param && VIDEO_ID.test(param)) return param;
+    const path = url.pathname.match(/\/(?:embed|shorts|live|v)\/([\w-]{11})/);
+    return path ? path[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Rewrites `position` to match the PENDING order and re-seeds the Redis
+ * rotation from it. Returns the list in its final order.
+ */
+async function resyncQueue(venueId: string) {
+  const ordered = await prisma.queueEntry.findMany({
+    where: { venueId, status: 'PENDING' },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    select: { id: true, position: true, tableId: true },
+  });
+
+  const writes = ordered
+    .map((entry, index) =>
+      entry.position === index ? null : prisma.queueEntry.update({ where: { id: entry.id }, data: { position: index } }),
+    )
+    .filter((w): w is NonNullable<typeof w> => w !== null);
+  if (writes.length) await prisma.$transaction(writes);
+
+  const playing = await prisma.queueEntry.findFirst({
+    where: { venueId, status: 'PLAYING' },
+    orderBy: { startedAt: 'asc' },
+    select: { tableId: true },
+  });
+  await new QueueEngine(venueId).rebuild(ordered, playing?.tableId ?? null);
+
+  return ordered.map((entry, index) => ({ ...entry, position: index }));
+}
+
+/** Staff name a singer who has no login: reuse tonight's row, else mint a patron. */
+type SingerResult = { ok: true; userId: string } | { ok: false; error: string };
+
+async function resolveSinger(venueId: string, input: { userId?: string; singerName?: string }): Promise<SingerResult> {
+  if (input.userId) {
+    const known = await prisma.user.findUnique({ where: { id: input.userId }, select: { id: true } });
+    if (!known) return { ok: false, error: 'Ese cantante no existe. Elígelo de la lista o escribe el nombre.' };
+    return { ok: true, userId: known.id };
+  }
+
+  const name = (input.singerName || '').trim().slice(0, 40);
+  if (!name) return { ok: false, error: 'Falta el nombre del cantante.' };
+  const repeat = await prisma.user.findFirst({
+    where: { displayName: { equals: name, mode: 'insensitive' }, queueEntries: { some: { venueId } } },
+    select: { id: true },
+  });
+  if (repeat) return { ok: true, userId: repeat.id };
+  const fresh = await prisma.user.create({ data: { displayName: name, role: 'PATRON' } });
+  return { ok: true, userId: fresh.id };
+}
+
+/** Tables resolve by id or label ("Mesa 5"), scoped to the caller's venue. */
+async function resolveTable(venueId: string, ref: string) {
+  const byId = await prisma.table.findUnique({ where: { id: ref } });
+  if (byId && byId.venueId === venueId) return byId;
+  return prisma.table.findFirst({
+    where: {
+      venueId,
+      OR: [
+        { label: { equals: ref, mode: 'insensitive' } },
+        { label: { equals: `Mesa ${ref}`, mode: 'insensitive' } },
+      ],
+    },
+  });
+}
+
+/** A queued song the caller's venue owns, or null — never leak other tenants' ids. */
+async function loadEntry(venueId: string, queueEntryId: string) {
+  const entry = await prisma.queueEntry.findUnique({
+    where: { id: queueEntryId },
+    include: { table: { select: { label: true } }, requestedBy: { select: { displayName: true } } },
+  });
+  return entry && entry.venueId === venueId ? entry : null;
+}
+
+// Everything the editor renders in one round trip: the list, the tables to
+// assign to, and who is already singing tonight.
+queueRouter.get('/:tenantId/manage', ...staffQueueScope, async (req, res) => {
+  const venueId = req.tenantId!;
+  const since = new Date(Date.now() - 12 * 60 * 60 * 1000);
+
+  const [entries, tables, singerRows] = await Promise.all([
+    prisma.queueEntry.findMany({
+      where: { venueId, status: { in: ['PENDING', 'PLAYING'] } },
+      orderBy: { position: 'asc' },
+      include: { table: { select: { label: true } }, requestedBy: { select: { displayName: true } } },
+    }),
+    prisma.table.findMany({
+      where: { venueId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, label: true },
+    }),
+    prisma.queueEntry.groupBy({
+      by: ['requestedById'],
+      where: { venueId, createdAt: { gte: since } },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const singers = await Promise.all(
+    singerRows.map(async (row) => {
+      const [user, pending] = await Promise.all([
+        prisma.user.findUnique({ where: { id: row.requestedById }, select: { displayName: true, phone: true } }),
+        prisma.queueEntry.count({ where: { venueId, requestedById: row.requestedById, status: 'PENDING' } }),
+      ]);
+      return { id: row.requestedById, displayName: user?.displayName ?? 'Cantante', songs: row._count, pending };
+    }),
+  );
+  singers.sort((a, b) => b.pending - a.pending || a.displayName.localeCompare(b.displayName));
+
+  const pendingCount = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.status === 'PENDING') pendingCount.set(entry.tableId, (pendingCount.get(entry.tableId) ?? 0) + 1);
+  }
+
+  return res.json({
+    entries: attachEtas(entries),
+    tables: tables.map((t) => ({ ...t, pending: pendingCount.get(t.id) ?? 0 })),
+    singers,
+  });
+});
+
+// Staff add a song for a table — the walk-up case: someone at the bar asks the
+// host to put them in, so there is no patron session behind the request.
+const addSchema = z.object({
+  tableId: z.string().min(1),
+  video: z.string().min(6),
+  title: z.string().min(1),
+  mode: z.enum(['SOLO', 'DUO', 'BATTLE']).default('SOLO'),
+  singerName: z.string().max(40).optional(),
+  userId: z.string().optional(),
+  head: z.boolean().default(false),
+});
+
+queueRouter.post('/:tenantId/entries', ...staffQueueScope, async (req, res) => {
+  const venueId = req.tenantId!;
+  const parsed = addSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const { tableId: tableRef, video, title, mode, head } = parsed.data;
+
+  const youtubeVideoId = extractVideoId(video);
+  if (!youtubeVideoId) return res.status(400).json({ error: 'Ese enlace de YouTube no tiene un video válido.' });
+
+  const table = await resolveTable(venueId, tableRef);
+  if (!table) return res.status(404).json({ error: 'Mesa no encontrada en este bar.' });
+
+  const singer = await resolveSinger(venueId, parsed.data);
+  if (!singer.ok) return res.status(400).json({ error: singer.error });
+
+  // Same stage check the patron route runs: the board plays the official
+  // embed, so an unembeddable video would be dead air. Staff may still queue a
+  // song that is on the 30-minute repeat cooldown — that rule is for patrons.
+  try {
+    const verdict = (await checkPlayability([youtubeVideoId]))[youtubeVideoId];
+    if (!verdict.playable) {
+      return res.status(422).json({ error: PLAYABILITY_MESSAGE[verdict.reason], reason: verdict.reason });
+    }
+  } catch (err) {
+    if (!(err instanceof YoutubeUnavailableError)) throw err;
+    console.warn('[queue/staff] could not verify playability, allowing', youtubeVideoId, err.message);
+  }
+
+  // `head` sorts ahead of everything queued: the lowest position minus one.
+  // resyncQueue() turns that into a clean 0..n-1 right after.
+  const top = await prisma.queueEntry.findFirst({
+    where: { venueId, status: 'PENDING' },
+    orderBy: { position: 'asc' },
+    select: { position: true },
+  });
+  const position = head ? Math.max(-1, (top?.position ?? 0) - 1) : await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
+
+  const entry = await prisma.queueEntry.create({
+    data: { venueId, tableId: table.id, requestedById: singer.userId, youtubeVideoId, title: cleanSongTitle(title), mode, position },
+  });
+
+  await cache(venueId).set(`venue:${venueId}:cooldown:${youtubeVideoId}`, '1', 'EX', 1800);
+  await resyncQueue(venueId);
+  getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { added: entry });
+
+  // Answer with the row as it sits after the renumber, so a head insert reports
+  // position 0 rather than the sort key it was created with.
+  const settled = await prisma.queueEntry.findUnique({ where: { id: entry.id } });
+  return res.status(201).json(settled ?? entry);
+});
+
+// Fix a title, swap the video (a wrong or dead track), change the mode, or
+// re-credit the singer — the running song included, since the board re-reads
+// the entry on every poll and rebuilds its embed from youtubeVideoId.
+const editSchema = z.object({
+  title: z.string().min(1).max(160).optional(),
+  video: z.string().min(6).optional(),
+  mode: z.enum(['SOLO', 'DUO', 'BATTLE']).optional(),
+  singerName: z.string().max(40).optional(),
+  userId: z.string().optional(),
+});
+
+queueRouter.patch('/:tenantId/entries/:queueEntryId', ...staffQueueScope, async (req, res) => {
+  const venueId = req.tenantId!;
+  const parsed = editSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  if (!Object.keys(parsed.data).length) return res.status(400).json({ error: 'Nada que guardar.' });
+
+  const entry = await loadEntry(venueId, req.params.queueEntryId);
+  if (!entry) return res.status(404).json({ error: 'Canción no encontrada en este bar.' });
+
+  const data: Record<string, unknown> = {};
+  if (parsed.data.title) data.title = cleanSongTitle(parsed.data.title);
+  if (parsed.data.mode) data.mode = parsed.data.mode;
+
+  if (parsed.data.video) {
+    const youtubeVideoId = extractVideoId(parsed.data.video);
+    if (!youtubeVideoId) return res.status(400).json({ error: 'Ese enlace de YouTube no tiene un video válido.' });
+    if (youtubeVideoId !== entry.youtubeVideoId) {
+      try {
+        const verdict = (await checkPlayability([youtubeVideoId]))[youtubeVideoId];
+        if (!verdict.playable) {
+          return res.status(422).json({ error: PLAYABILITY_MESSAGE[verdict.reason], reason: verdict.reason });
+        }
+      } catch (err) {
+        if (!(err instanceof YoutubeUnavailableError)) throw err;
+      }
+      data.youtubeVideoId = youtubeVideoId;
+    }
+  }
+
+  if (parsed.data.userId || parsed.data.singerName) {
+    const singer = await resolveSinger(venueId, parsed.data);
+    if (!singer.ok) return res.status(400).json({ error: singer.error });
+    data.requestedById = singer.userId;
+  }
+
+  const updated = await prisma.queueEntry.update({
+    where: { id: entry.id },
+    data,
+    include: { table: { select: { label: true } }, requestedBy: { select: { displayName: true } } },
+  });
+
+  const room = getIo().to(venueRoom(venueId));
+  room.emit(SocketEvent.QUEUE_STATE, { updated });
+  if (updated.status === 'PLAYING') room.emit(SocketEvent.NOW_PLAYING, updated);
+  return res.json(updated);
+});
+
+// Drag-and-drop: the panel sends the pending ids in the order on screen.
+// Anything queued between the render and the drop keeps its relative place
+// behind them, so a patron joining the list mid-drag is not overwritten.
+const reorderSchema = z.object({ order: z.array(z.string()).min(1).max(500) });
+
+queueRouter.post('/:tenantId/reorder', ...staffQueueScope, async (req, res) => {
+  const venueId = req.tenantId!;
+  const parsed = reorderSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+
+  const pending = await prisma.queueEntry.findMany({
+    where: { venueId, status: 'PENDING' },
+    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    select: { id: true, position: true },
+  });
+  const byId = new Map(pending.map((e) => [e.id, e]));
+  const wanted = parsed.data.order.filter((id, index) => byId.has(id) && parsed.data.order.indexOf(id) === index);
+  if (!wanted.length) return res.status(400).json({ error: 'Ninguna de esas canciones está en la lista.' });
+
+  const leftovers = pending.filter((e) => !wanted.includes(e.id)).map((e) => e.id);
+  const finalOrder = [...wanted, ...leftovers];
+
+  await prisma.$transaction(
+    finalOrder
+      .map((id, index) =>
+        byId.get(id)!.position === index ? null : prisma.queueEntry.update({ where: { id }, data: { position: index } }),
+      )
+      .filter((w): w is NonNullable<typeof w> => w !== null),
+  );
+  // resync flattens to 0..n-1 (dropping rows that finished mid-drag) and
+  // rewrites the Redis rotation to match what the host just arranged.
+  const order = await resyncQueue(venueId);
+
+  getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { reordered: order.map((e) => e.id) });
+  return res.json({ order });
+});
+
+// Move a queued song to another table and/or another singer.
+const assignSchema = z.object({
+  queueEntryId: z.string(),
+  tableId: z.string().optional(),
+  userId: z.string().optional(),
+  singerName: z.string().max(40).optional(),
+});
+
+queueRouter.post('/:tenantId/assign', ...staffQueueScope, async (req, res) => {
+  const venueId = req.tenantId!;
+  const parsed = assignSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const { queueEntryId, tableId: tableRef } = parsed.data;
+  if (!tableRef && !parsed.data.userId && !parsed.data.singerName) {
+    return res.status(400).json({ error: 'Di a qué mesa o cantante la mueves.' });
+  }
+
+  const entry = await loadEntry(venueId, queueEntryId);
+  if (!entry) return res.status(404).json({ error: 'Canción no encontrada en este bar.' });
+  if (entry.status === 'PLAYING') {
+    return res.status(409).json({ error: 'Está sonando ahora mismo. Complétala o sáltala primero.' });
+  }
+  if (entry.status !== 'PENDING') return res.status(409).json({ error: 'Esa canción ya salió de la lista.' });
+
+  const data: Record<string, unknown> = {};
+  if (tableRef) {
+    const table = await resolveTable(venueId, tableRef);
+    if (!table) return res.status(404).json({ error: 'Mesa no encontrada en este bar.' });
+    if (table.id !== entry.tableId) data.tableId = table.id;
+  }
+  if (parsed.data.userId || parsed.data.singerName) {
+    const singer = await resolveSinger(venueId, parsed.data);
+    if (!singer.ok) return res.status(400).json({ error: singer.error });
+    if (singer.userId !== entry.requestedById) data.requestedById = singer.userId;
+  }
+  if (!Object.keys(data).length) return res.json({ ...entry, unchanged: true });
+
+  const updated = await prisma.queueEntry.update({
+    where: { id: entry.id },
+    data,
+    include: { table: { select: { label: true } }, requestedBy: { select: { displayName: true } } },
+  });
+
+  // A new table means a new slot in the density rotation.
+  await resyncQueue(venueId);
+  getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { updated });
+  return res.json(updated);
+});
+
+// Take a song out of the list. Kept as a row (status SKIPPED) rather than
+// deleted, so the night's history and the vote maths stay honest.
+queueRouter.delete('/:tenantId/entries/:queueEntryId', ...staffQueueScope, async (req, res) => {
+  const venueId = req.tenantId!;
+
+  const entry = await loadEntry(venueId, req.params.queueEntryId);
+  if (!entry) return res.status(404).json({ error: 'Canción no encontrada en este bar.' });
+  if (entry.status === 'PLAYING') return res.status(409).json({ error: 'Está sonando ahora mismo — usa Saltar.' });
+  if (entry.status !== 'PENDING') return res.json(entry);
+
+  const removed = await prisma.queueEntry.update({ where: { id: entry.id }, data: { status: 'SKIPPED' } });
+  await resyncQueue(venueId);
+  getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId: entry.id, removed: true });
+
+  return res.json(removed);
+});

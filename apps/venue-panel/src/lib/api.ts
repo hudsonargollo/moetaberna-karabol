@@ -1,5 +1,20 @@
 import { API_URL } from './config';
 
+/** Turns an api failure into one readable line — the staff endpoints answer
+ *  with `{ error: '…' }`, but a proxy hiccup answers with a whole HTML page. */
+function describeError(res: Response, raw: string) {
+  let detail = raw.trim();
+  try {
+    const parsed = JSON.parse(detail);
+    if (typeof parsed?.error === 'string') detail = parsed.error;
+    else if (parsed?.error) detail = JSON.stringify(parsed.error);
+  } catch {
+    detail = detail.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  if (!detail) detail = res.statusText || 'el servidor no respondió';
+  return `${res.status} · ${detail.slice(0, 180)}`;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('token');
   const res = await fetch(`${API_URL}${path}`, {
@@ -10,7 +25,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       ...options.headers,
     },
   });
-  if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
+  if (!res.ok) throw new Error(describeError(res, await res.text().catch(() => '')));
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
@@ -42,6 +57,44 @@ export interface VenueStaff {
   role: 'VENUE_ADMIN' | 'VENUE_STAFF';
 }
 
+/** One row of La Lista as the staff editor sees it (api/queue attachEtas shape). */
+export interface ManagedEntry {
+  id: string;
+  venueId: string;
+  tableId: string;
+  tableLabel?: string;
+  requestedById: string;
+  singerName?: string;
+  title: string;
+  youtubeVideoId: string;
+  status: 'PENDING' | 'PLAYING' | 'COMPLETED' | 'SKIPPED';
+  mode: 'SOLO' | 'DUO' | 'BATTLE';
+  position: number;
+  createdAt: string;
+  eta?: string;
+  votingClosesAt?: string | null;
+}
+
+export interface ManagedTable {
+  id: string;
+  label: string;
+  pending: number;
+}
+
+export interface ManagedSinger {
+  id: string;
+  displayName: string;
+  songs: number;
+  pending: number;
+}
+
+export interface YoutubeResult {
+  youtubeVideoId: string;
+  title: string;
+  channelTitle: string;
+  thumbnailUrl: string | null;
+}
+
 export const api = {
   login: (identifier: string, password: string) =>
     request<{ token: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }),
@@ -68,6 +121,44 @@ export const api = {
     request(`/queue/${venueId}/complete/${queueEntryId}`, { method: 'POST' }),
   skipSong: (venueId: string, queueEntryId: string) =>
     request(`/queue/${venueId}/skip/${queueEntryId}`, { method: 'POST' }),
+
+  // --- staff queue editing (3.2) ---
+  manageQueue: (venueId: string) =>
+    request<{ entries: ManagedEntry[]; tables: ManagedTable[]; singers: ManagedSinger[] }>(`/queue/${venueId}/manage`),
+  searchSongs: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}`),
+  addSong: (
+    venueId: string,
+    payload: {
+      tableId: string;
+      video: string;
+      title: string;
+      mode?: 'SOLO' | 'DUO' | 'BATTLE';
+      singerName?: string;
+      userId?: string;
+      head?: boolean;
+    },
+  ) => request<ManagedEntry>(`/queue/${venueId}/entries`, { method: 'POST', body: JSON.stringify(payload) }),
+  editSong: (
+    venueId: string,
+    queueEntryId: string,
+    payload: { title?: string; video?: string; mode?: 'SOLO' | 'DUO' | 'BATTLE'; singerName?: string; userId?: string },
+  ) =>
+    request<ManagedEntry>(`/queue/${venueId}/entries/${queueEntryId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  removeSong: (venueId: string, queueEntryId: string) =>
+    request<ManagedEntry>(`/queue/${venueId}/entries/${queueEntryId}`, { method: 'DELETE' }),
+  // The whole pending order, top first — what the drag-and-drop list holds.
+  reorderQueue: (venueId: string, order: string[]) =>
+    request<{ order: { id: string; position: number }[] }>(`/queue/${venueId}/reorder`, {
+      method: 'POST',
+      body: JSON.stringify({ order }),
+    }),
+  assignSong: (
+    venueId: string,
+    payload: { queueEntryId: string; tableId?: string; userId?: string; singerName?: string },
+  ) => request<ManagedEntry>(`/queue/${venueId}/assign`, { method: 'POST', body: JSON.stringify(payload) }),
 
   verifyReward: (qrCode: string) => request<RewardRedemption>(`/wallet/verify/${qrCode}`),
   redeemReward: (qrCode: string) => request<RewardRedemption>(`/wallet/redeem/${qrCode}`, { method: 'POST' }),

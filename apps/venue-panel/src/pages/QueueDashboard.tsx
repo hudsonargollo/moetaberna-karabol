@@ -1,94 +1,663 @@
-import { useEffect, useState } from 'react';
-import { SocketEvent, type QueueEntry, type VoteTally } from '@karaokebo/shared';
-import { api } from '../lib/api';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SocketEvent, type VoteTally } from '@karaokebo/shared';
+import { api, type ManagedEntry, type ManagedSinger, type ManagedTable } from '../lib/api';
 import { getSocket } from '../lib/socket';
+import { SongSearch } from '../components/SongSearch';
 
-// 3.2 Live Queue Dashboard — master view with manual override controls and
-// the live crowd-vote tally (3.4) for whoever is on stage.
+type Mode = 'SOLO' | 'DUO' | 'BATTLE';
+
+const MODES: { value: Mode; label: string }[] = [
+  { value: 'SOLO', label: 'Solo' },
+  { value: 'DUO', label: 'Dúo' },
+  { value: 'BATTLE', label: 'Battle' },
+];
+
+const POLL_MS = 6000;
+
+function moveId(ids: string[], id: string, to: number): string[] {
+  const from = ids.indexOf(id);
+  if (from === -1) return ids;
+  const next = ids.slice();
+  next.splice(from, 1);
+  next.splice(Math.max(0, Math.min(next.length, to)), 0, id);
+  return next;
+}
+
+function label(entry: ManagedEntry) {
+  return entry.tableLabel || 'Mesa sin nombre';
+}
+
+/**
+ * 3.2 Live Queue Dashboard — the host's copy of La Lista. Patrons queue from
+ * their phones; everything the bar needs to fix on the night happens here:
+ * add a walk-up song, correct a title or swap a dead video, drag the running
+ * order, move a song to another table or singer, and pull one out.
+ *
+ * Reordering is optimistic: the row follows the finger immediately and the
+ * full order is posted on drop. `position` in Postgres is what the TV board and
+ * the app sort by, and the api rewrites the Redis rotation from it, so the drag
+ * changes who actually goes on stage next — not just what this screen shows.
+ */
 export function QueueDashboard({ venueId, token }: { venueId: string; token: string }) {
-  const [entries, setEntries] = useState<QueueEntry[]>([]);
-  const [nowPlaying, setNowPlaying] = useState<QueueEntry | null>(null);
+  const [entries, setEntries] = useState<ManagedEntry[]>([]);
+  const [tables, setTables] = useState<ManagedTable[]>([]);
+  const [singers, setSingers] = useState<ManagedSinger[]>([]);
   const [tally, setTally] = useState<VoteTally | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [live, setLive] = useState(false);
+  const [openRow, setOpenRow] = useState<{ mode: 'edit' | 'assign'; id: string } | null>(null);
+  const [showAdd, setShowAdd] = useState(false);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [order, setOrder] = useState<string[]>([]);
+
+  const listRef = useRef<HTMLDivElement>(null);
+  const noticeTimer = useRef<number | null>(null);
+
+  const flash = useCallback((message: string) => {
+    setNotice(message);
+    if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
+    noticeTimer.current = window.setTimeout(() => setNotice(null), 2600);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    try {
+      const data = await api.manageQueue(venueId);
+      setEntries(data.entries);
+      setTables(data.tables);
+      setSingers(data.singers);
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo leer la lista');
+    }
+  }, [venueId]);
 
   useEffect(() => {
-    api.getQueue(venueId).then((data) => setEntries(data as QueueEntry[]));
+    refresh();
 
     const socket = getSocket(token);
     socket.emit(SocketEvent.QUEUE_JOIN, venueId);
-
-    socket.on(SocketEvent.QUEUE_STATE, () => {
-      api.getQueue(venueId).then((data) => setEntries(data as QueueEntry[]));
-    });
-    socket.on(SocketEvent.NOW_PLAYING, (entry: QueueEntry) => {
-      setNowPlaying(entry);
+    const onState = () => refresh();
+    const onPlaying = (entry: ManagedEntry) => {
       setTally(null);
-    });
-    socket.on(SocketEvent.VOTE_UPDATE, (payload: { queueEntryId: string; tally: VoteTally }) => {
-      setNowPlaying((cur) => {
-        if (cur?.id === payload.queueEntryId) setTally(payload.tally);
-        return cur;
-      });
-    });
+      refresh();
+      if (entry?.id) setOpenRow((cur) => (cur?.mode === 'assign' && cur.id === entry.id ? null : cur));
+    };
+    const onVote = (payload: { queueEntryId: string; tally: VoteTally }) => {
+      setTally(payload.tally);
+    };
+    socket.on(SocketEvent.QUEUE_STATE, onState);
+    socket.on(SocketEvent.QUEUE_SKIP, onState);
+    socket.on(SocketEvent.NOW_PLAYING, onPlaying);
+    socket.on(SocketEvent.VOTE_UPDATE, onVote);
+    socket.on('connect', () => setLive(true));
+    socket.on('disconnect', () => setLive(false));
 
+    const timer = window.setInterval(refresh, POLL_MS);
     return () => {
       socket.emit(SocketEvent.QUEUE_LEAVE, venueId);
-      socket.off(SocketEvent.QUEUE_STATE);
-      socket.off(SocketEvent.NOW_PLAYING);
-      socket.off(SocketEvent.VOTE_UPDATE);
+      socket.off(SocketEvent.QUEUE_STATE, onState);
+      socket.off(SocketEvent.QUEUE_SKIP, onState);
+      socket.off(SocketEvent.NOW_PLAYING, onPlaying);
+      socket.off(SocketEvent.VOTE_UPDATE, onVote);
+      socket.off('connect');
+      socket.off('disconnect');
+      window.clearInterval(timer);
+      if (noticeTimer.current) window.clearTimeout(noticeTimer.current);
     };
-  }, [venueId, token]);
+  }, [venueId, token, refresh, flash]);
+
+  const byId = useMemo(() => new Map(entries.map((e) => [e.id, e])), [entries]);
+  const pendingIds = useMemo(
+    () =>
+      entries
+        .filter((e) => e.status === 'PENDING')
+        .sort((a, b) => a.position - b.position || a.createdAt.localeCompare(b.createdAt))
+        .map((e) => e.id),
+    [entries],
+  );
+  const playing = useMemo(() => entries.find((e) => e.status === 'PLAYING') ?? null, [entries]);
+
+  // Keep the on-screen order glued to the server, except while a drag is in flight.
+  useEffect(() => {
+    if (!dragId) setOrder(pendingIds);
+  }, [pendingIds, dragId]);
+
+  const rows = order.map((id) => byId.get(id)).filter((e): e is ManagedEntry => Boolean(e));
+
+  async function run(key: string, action: () => Promise<unknown>, message?: string) {
+    setBusy(key);
+    try {
+      await action();
+      if (message) flash(message);
+      await refresh();
+      return true;
+    } catch (err) {
+      // Refresh first: a successful read clears `error`, and the reason the save
+      // failed is exactly what the host needs to see on screen.
+      await refresh();
+      setError(err instanceof Error ? err.message : 'No se pudo guardar el cambio');
+      return false;
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function commitOrder(next: string[], silent = false) {
+    setOrder(next);
+    return run(
+      'reorder',
+      () => api.reorderQueue(venueId, next),
+      silent ? undefined : 'Orden guardado — el escenario sigue esta lista',
+    );
+  }
+
+  function nudge(id: string, delta: number) {
+    const at = order.indexOf(id);
+    const to = at + delta;
+    if (at === -1 || to < 0 || to >= order.length) return;
+    commitOrder(moveId(order, id, to), true);
+  }
+
+  // --- drag and drop (pointer events: mouse, pen and touch alike) ---
+  function gripDown(e: React.PointerEvent, id: string) {
+    if (e.button !== undefined && e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    setDragId(id);
+    setError(null);
+  }
+
+  function listMove(e: React.PointerEvent) {
+    if (!dragId) return;
+    const nodes = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-row]') ?? []);
+    if (!nodes.length) return;
+    const from = nodes.findIndex((n) => n.dataset.row === dragId);
+    let to = nodes.length - 1;
+    for (let i = 0; i < nodes.length; i++) {
+      const rect = nodes[i].getBoundingClientRect();
+      if (e.clientY < rect.top + rect.height / 2) {
+        to = i;
+        break;
+      }
+    }
+    if (to !== from) setOrder((cur) => moveId(cur, dragId, to));
+  }
+
+  function listUp() {
+    if (!dragId) return;
+    const dropped = dragId;
+    setDragId(null);
+    commitOrder(order, order.indexOf(dropped) === -1);
+  }
+
+  const singerOptions = singers.map((s) => s.displayName);
 
   return (
     <div className="page">
-      <h1>Live Queue</h1>
+      <div className="queue-head">
+        <div>
+          <h1>La Lista</h1>
+          <p className="queue-sub">
+            {rows.length} {rows.length === 1 ? 'canción en espera' : 'canciones en espera'}
+            {playing ? ` · sonando ${playing.title}` : ' · escenario libre'}
+            <span className={`live-dot ${live ? 'on' : ''}`}>{live ? 'en vivo' : 'sin conexión'}</span>
+          </p>
+        </div>
+        <div className="field-row">
+          <button className="btn btn-ghost" onClick={refresh} disabled={busy === 'refresh'}>
+            ↻ Actualizar
+          </button>
+          <button className="btn" onClick={() => setShowAdd((v) => !v)} disabled={showAdd}>
+            {showAdd ? 'Ocultar' : '＋ Añadir canción'}
+          </button>
+        </div>
+      </div>
+
+      {error && <p className="msg-error">{error}</p>}
+      {notice && <p className="msg-success">{notice}</p>}
+
+      <datalist id="moe-singers">
+        {singerOptions.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+
+      {showAdd && (
+        <AddSongCard
+          venueId={venueId}
+          tables={tables}
+          busy={busy === 'add'}
+          onAdded={() => {
+            setShowAdd(false);
+            flash('Canción añadida a la lista');
+          }}
+          run={(fn) => run('add', fn)}
+        />
+      )}
 
       <div className="card">
-        <h2>Now Playing</h2>
-        {nowPlaying ? (
-          <div>
-            <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 14 }}>
-              <p style={{ fontSize: '1.1rem', fontWeight: 700 }}>{nowPlaying.title}</p>
-              <span className="score-num" title={tally ? `${tally.voteCount} votes` : 'no votes yet'}>
-                {tally?.averageVote != null ? `★ ${tally.averageVote.toFixed(1)}` : '★ —'}
-                {tally && tally.voteCount > 0 && <small style={{ marginLeft: 8, opacity: 0.6 }}>({tally.voteCount})</small>}
-              </span>
+        <h2>Sonando ahora</h2>
+        {playing ? (
+          <div className="queue-playing">
+            <div className="queue-playing-main">
+              <p className="queue-playing-title">{playing.title}</p>
+              <p className="queue-playing-meta">
+                🎤 {playing.singerName || 'Cantante'} · {label(playing)} ·{' '}
+                {MODES.find((m) => m.value === playing.mode)?.label ?? 'Solo'}
+              </p>
             </div>
+            <span className="score-num" title={tally ? `${tally.voteCount} votos` : 'sin votos todavía'}>
+              {tally?.averageVote != null ? `★ ${tally.averageVote.toFixed(1)}` : '★ —'}
+              {tally && tally.voteCount > 0 && <small style={{ marginLeft: 8, opacity: 0.6 }}>({tally.voteCount})</small>}
+            </span>
             <div className="field-row">
-              <button className="btn" onClick={() => api.completeSong(venueId, nowPlaying.id)}>
-                Complete
+              <button className="btn" onClick={() => run('complete', () => api.completeSong(venueId, playing.id), 'Completada — siguiente en subir')}>
+                ✔ Completar
               </button>
-              <button className="btn btn-ghost" onClick={() => api.skipSong(venueId, nowPlaying.id)}>
-                Skip
+              <button className="btn btn-ghost" onClick={() => run('skip', () => api.skipSong(venueId, playing.id), 'Saltada')}>
+                ⏭ Saltar
+              </button>
+              <button
+                className="btn btn-ghost"
+                onClick={() => setOpenRow(openRow?.id === playing.id ? null : { mode: 'edit', id: playing.id })}
+              >
+                ✎ Corregir
               </button>
             </div>
           </div>
         ) : (
-          <button className="btn" onClick={() => api.advanceQueue(venueId)}>
-            Play next
-          </button>
+          <div className="field-row" style={{ alignItems: 'center' }}>
+            <p className="empty-state" style={{ flex: 1 }}>
+              Nadie en el escenario. El botón arranca la lista con la canción que esté arriba.
+            </p>
+            <button className="btn" onClick={() => run('advance', () => api.advanceQueue(venueId), '¡Que suba el siguiente!')}>
+              ▶ Seguir con la lista
+            </button>
+          </div>
         )}
       </div>
 
       <div className="card">
-        <h2>Pending ({entries.length})</h2>
-        {entries.length === 0 ? (
-          <p className="empty-state">No one in the queue right now.</p>
+        <h2>En espera ({rows.length})</h2>
+        {!rows.length ? (
+          <p className="empty-state">La lista está vacía. Añade la primera canción o espera a que escaneen el QR.</p>
         ) : (
-          <div className="table-scroll">
-            <table className="data-table">
-              <tbody>
-                {entries.map((entry) => (
-                  <tr key={entry.id}>
-                    <td style={{ width: 100, fontFamily: 'var(--font-mono)', color: 'var(--ink-soft)' }}>
-                      Table {entry.tableId}
-                    </td>
-                    <td>{entry.title}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <p className="queue-hint">Arrastra desde ⠿ para cambiar el orden · o usa ▲▼ · lo de arriba es lo que suena después.</p>
+            <div
+              className="queue-list"
+              ref={listRef}
+              onPointerMove={listMove}
+              onPointerUp={listUp}
+              onPointerCancel={listUp}
+              onPointerLeave={() => dragId && listUp()}
+            >
+              {rows.map((entry, i) => (
+                <div key={entry.id} className={`queue-row ${dragId === entry.id ? 'dragging' : ''}`} data-row={entry.id}>
+                  <div className="queue-row-main">
+                    <button
+                      type="button"
+                      className="queue-grip"
+                      title="Arrastra para reordenar"
+                      aria-label={`Reordenar ${entry.title}`}
+                      onPointerDown={(e) => gripDown(e, entry.id)}
+                    >
+                      ⠿
+                    </button>
+                    <span className={`queue-rank ${i === 0 ? 'next' : ''}`}>
+                      {i + 1}
+                      {i === 0 && <small>NEXT</small>}
+                    </span>
+                    <div className="queue-text">
+                      <span className="queue-title">{entry.title}</span>
+                      <span className="queue-meta">
+                        <span className="q-chip">🎤 {entry.singerName || 'Cantante'}</span>
+                        <span className="q-chip table">{label(entry)}</span>
+                        {entry.mode !== 'SOLO' && (
+                          <span className={`q-chip mode ${entry.mode.toLowerCase()}`}>
+                            {entry.mode === 'BATTLE' ? '⚔ BATTLE' : '👥 DÚO'}
+                          </span>
+                        )}
+                      </span>
+                    </div>
+                    <span className="queue-eta">{entry.eta || `~${(i + 1) * 4} min`}</span>
+                    <div className="queue-actions">
+                      <button type="button" className="q-btn" title="Subir" disabled={i === 0 || busy !== null} onClick={() => nudge(entry.id, -1)}>
+                        ▲
+                      </button>
+                      <button
+                        type="button"
+                        className="q-btn"
+                        title="Bajar"
+                        disabled={i === rows.length - 1 || busy !== null}
+                        onClick={() => nudge(entry.id, 1)}
+                      >
+                        ▼
+                      </button>
+                      <button
+                        type="button"
+                        className="q-btn"
+                        title="Cambiar mesa o cantante"
+                        onClick={() => setOpenRow(openRow?.id === entry.id && openRow.mode === 'assign' ? null : { mode: 'assign', id: entry.id })}
+                      >
+                        ⇄
+                      </button>
+                      <button
+                        type="button"
+                        className="q-btn"
+                        title="Editar canción"
+                        onClick={() => setOpenRow(openRow?.id === entry.id && openRow.mode === 'edit' ? null : { mode: 'edit', id: entry.id })}
+                      >
+                        ✎
+                      </button>
+                      <button
+                        type="button"
+                        className="q-btn danger"
+                        title="Quitar de la lista"
+                        disabled={busy !== null}
+                        onClick={() => run(`remove:${entry.id}`, () => api.removeSong(venueId, entry.id), 'Fuera de la lista')}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+
+                  {openRow?.id === entry.id && openRow.mode === 'edit' && (
+                    <EditSongForm
+                      entry={entry}
+                      busy={busy === `edit:${entry.id}`}
+                      onCancel={() => setOpenRow(null)}
+                      onSave={(payload) =>
+                        run(`edit:${entry.id}`, () => api.editSong(venueId, entry.id, payload), 'Canción actualizada').then((ok) => {
+                          if (ok) setOpenRow(null);
+                        })
+                      }
+                    />
+                  )}
+
+                  {openRow?.id === entry.id && openRow.mode === 'assign' && (
+                    <AssignForm
+                      entry={entry}
+                      tables={tables}
+                      singers={singers}
+                      busy={busy === `assign:${entry.id}`}
+                      onCancel={() => setOpenRow(null)}
+                      onSave={(payload) =>
+                        run(`assign:${entry.id}`, () => api.assignSong(venueId, payload), 'Canción reasignada').then((ok) => {
+                          if (ok) setOpenRow(null);
+                        })
+                      }
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </>
         )}
+      </div>
+    </div>
+  );
+}
+
+function AddSongCard({
+  venueId,
+  tables,
+  busy,
+  onAdded,
+  run,
+}: {
+  venueId: string;
+  tables: ManagedTable[];
+  busy: boolean;
+  onAdded: () => void;
+  run: (action: () => Promise<unknown>) => Promise<boolean>;
+}) {
+  const [tableId, setTableId] = useState(tables[0]?.id ?? '');
+  const [singerName, setSingerName] = useState('');
+  const [mode, setMode] = useState<Mode>('SOLO');
+  const [head, setHead] = useState(false);
+  const [picked, setPicked] = useState<{ videoId: string; title: string } | null>(null);
+
+  useEffect(() => {
+    if (!tableId && tables.length) setTableId(tables[0].id);
+  }, [tables, tableId]);
+
+  const canSave = Boolean(tableId && picked?.videoId && picked.title.trim() && singerName.trim());
+
+  async function save() {
+    if (!tableId || !picked?.videoId || !picked.title.trim()) return;
+    const { videoId, title: songTitle } = picked;
+    const ok = await run(() =>
+      api.addSong(venueId, {
+        tableId,
+        video: videoId,
+        title: songTitle.trim(),
+        mode,
+        singerName: singerName.trim() || undefined,
+        head,
+      }),
+    );
+    if (ok) {
+      setPicked(null);
+      setSingerName('');
+      setHead(false);
+      onAdded();
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Añadir a la lista</h2>
+      <p className="queue-hint">Para el que llegó sin celular y te lo pidió de palabra.</p>
+
+      <div className="field-grid" style={{ marginBottom: 14 }}>
+        <label className="q-field">
+          <span>Mesa</span>
+          <select value={tableId} onChange={(e) => setTableId(e.target.value)}>
+            {tables.length === 0 && <option value="">Sin mesas…</option>}
+            {tables.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+                {t.pending ? ` · ${t.pending} en lista` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="q-field">
+          <span>Cantante</span>
+          <input
+            list="moe-singers"
+            placeholder="Nombre o apodo"
+            value={singerName}
+            onChange={(e) => setSingerName(e.target.value)}
+          />
+        </label>
+      </div>
+      <p className="queue-hint" style={{ marginTop: -6, marginBottom: 12 }}>
+        {!singerName.trim()
+          ? 'Escribe quién canta: es el nombre que sale en la pantalla y el que recibe el puntaje.'
+          : !picked
+            ? 'Busca la canción o pega el enlace de YouTube.'
+            : 'Lista para añadir.'}
+      </p>
+
+      <SongSearch onPick={(p) => setPicked({ videoId: p.youtubeVideoId, title: p.title })} />
+
+      {picked && (
+        <div className="q-picked">
+          <img
+            src={`https://i.ytimg.com/vi/${picked.videoId}/default.jpg`}
+            alt=""
+            onError={(e) => ((e.currentTarget.style.display = 'none'))}
+          />
+          <div className="q-picked-fields">
+            <input
+              value={picked.title}
+              onChange={(e) => setPicked({ ...picked, title: e.target.value })}
+              placeholder="Título que se ve en la pantalla"
+              autoFocus={!picked.title}
+            />
+            <p className="queue-hint">
+              Video <code>{picked.videoId}</code> ·{' '}
+              <button type="button" className="q-link" onClick={() => setPicked(null)}>
+                elegir otro
+              </button>
+            </p>
+          </div>
+        </div>
+      )}
+
+      <div className="field-row" style={{ marginTop: 14, alignItems: 'center' }}>
+        <select value={mode} onChange={(e) => setMode(e.target.value as Mode)} style={{ width: 120 }}>
+          {MODES.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+        <label className="q-check">
+          <input type="checkbox" checked={head} onChange={(e) => setHead(e.target.checked)} />
+          poner la primera
+        </label>
+        <span style={{ flex: 1 }} />
+        <button className="btn" onClick={save} disabled={!canSave || busy}>
+          {busy ? 'Añadiendo…' : 'Añadir'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function EditSongForm({
+  entry,
+  busy,
+  onCancel,
+  onSave,
+}: {
+  entry: ManagedEntry;
+  busy: boolean;
+  onCancel: () => void;
+  onSave: (payload: { title?: string; video?: string; mode?: Mode; singerName?: string }) => void;
+}) {
+  const [title, setTitle] = useState(entry.title);
+  const [mode, setMode] = useState<Mode>(entry.mode);
+  const [video, setVideo] = useState<string | null>(null);
+
+  return (
+    <div className="q-form">
+      <div className="field-row">
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Título" style={{ flex: 1, minWidth: 200 }} />
+        <select value={mode} onChange={(e) => setMode(e.target.value as Mode)} style={{ width: 120 }}>
+          {MODES.map((m) => (
+            <option key={m.value} value={m.value}>
+              {m.label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <SongSearch
+        placeholder={`Otra versión de "${entry.title}"…`}
+        onPick={(p) => setVideo(p.youtubeVideoId || null)}
+      />
+      {video && <p className="queue-hint">Video nuevo: <code>{video}</code></p>}
+      <div className="field-row">
+        <button
+          className="btn"
+          disabled={busy || (!title.trim() && !video)}
+          onClick={() => onSave({ title: title.trim() || undefined, video: video ?? undefined, mode })}
+        >
+          {busy ? 'Guardando…' : 'Guardar cambios'}
+        </button>
+        <button className="btn btn-ghost" onClick={onCancel} disabled={busy}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function AssignForm({
+  entry,
+  tables,
+  singers,
+  busy,
+  onCancel,
+  onSave,
+}: {
+  entry: ManagedEntry;
+  tables: ManagedTable[];
+  singers: ManagedSinger[];
+  busy: boolean;
+  onCancel: () => void;
+  onSave: (payload: { queueEntryId: string; tableId?: string; userId?: string; singerName?: string }) => void;
+}) {
+  const [tableId, setTableId] = useState(entry.tableId);
+  const [userId, setUserId] = useState('');
+  const [singerName, setSingerName] = useState('');
+
+  const changed = tableId !== entry.tableId || Boolean(userId) || Boolean(singerName.trim());
+
+  return (
+    <div className="q-form">
+      <div className="field-grid">
+        <label className="q-field">
+          <span>Pasar a mesa</span>
+          <select value={tableId} onChange={(e) => setTableId(e.target.value)}>
+            {tables.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.label}
+                {t.id === entry.tableId ? ' (actual)' : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="q-field">
+          <span>Cantante de hoy</span>
+          <select
+            value={userId}
+            onChange={(e) => {
+              setUserId(e.target.value);
+              setSingerName('');
+            }}
+          >
+            <option value="">— sin cambiar —</option>
+            {singers.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.displayName} ({s.pending} en lista)
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div className="field-row" style={{ marginTop: 10, alignItems: 'center' }}>
+        <input
+          list="moe-singers"
+          placeholder="…o escribe otro nombre"
+          value={singerName}
+          onChange={(e) => {
+            setSingerName(e.target.value);
+            setUserId('');
+          }}
+          style={{ flex: 1, minWidth: 180 }}
+        />
+        <button
+          className="btn"
+          disabled={!changed || busy}
+          onClick={() =>
+            onSave({
+              queueEntryId: entry.id,
+              tableId: tableId !== entry.tableId ? tableId : undefined,
+              userId: userId || undefined,
+              singerName: singerName.trim() || undefined,
+            })
+          }
+        >
+          {busy ? 'Moviendo…' : 'Mover'}
+        </button>
+        <button className="btn btn-ghost" onClick={onCancel} disabled={busy}>
+          Cancelar
+        </button>
       </div>
     </div>
   );

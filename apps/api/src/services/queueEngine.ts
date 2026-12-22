@@ -23,9 +23,17 @@ export class QueueEngine {
     };
   }
 
-  /** Called when a patron adds a song to a table's queue. */
-  async enqueue(tableId: string, queueEntryId: string): Promise<void> {
-    await redis.rpush(this.k.pending(tableId), queueEntryId);
+  /**
+   * Called when a patron adds a song to a table's queue. `head` puts it at the
+   * front of that table's block — what staff use when they slot a request in
+   * ahead of the waiting list instead of at the end.
+   */
+  async enqueue(tableId: string, queueEntryId: string, opts: { head?: boolean } = {}): Promise<void> {
+    if (opts.head) {
+      await redis.lpush(this.k.pending(tableId), queueEntryId);
+    } else {
+      await redis.rpush(this.k.pending(tableId), queueEntryId);
+    }
     const added = await redis.sadd(this.k.tablesWithPending, tableId);
 
     const active = await redis.hgetall(this.k.active);
@@ -33,7 +41,61 @@ export class QueueEngine {
 
     // New table joining the density pool — queue it for its turn unless it's already active.
     if (added === 1 && active.tableId !== tableId && !rotationHasTable) {
-      await redis.rpush(this.k.rotation, tableId);
+      if (opts.head) await redis.lpush(this.k.rotation, tableId);
+      else await redis.rpush(this.k.rotation, tableId);
+    }
+  }
+
+  /** Non-blocking KEYS for this venue's per-table pending lists. */
+  private async pendingKeys(): Promise<string[]> {
+    const pattern = `venue:${this.venueId}:pending:*`;
+    const found: string[] = [];
+    let cursor = '0';
+    do {
+      const [next, batch] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
+      cursor = next;
+      found.push(...batch);
+    } while (cursor !== '0');
+    return found;
+  }
+
+  /**
+   * Re-seeds the whole rotation from an explicit song order. The HTTP queue
+   * routes own `position` in Postgres (that is what the board and the app
+   * display), but the stage plays from these Redis lists — so any staff edit
+   * that changes order or table assignment has to rewrite the lists here or
+   * the drag in the panel would be cosmetic.
+   *
+   * `entries` is the pending set in final order; tables keep the order of their
+   * first song in the rotation, which is what "move Mesa 3 up the list" means
+   * to a host. The table currently singing stays out of the rotation (that is
+   * `rotateAway`'s job when its block ends) so it can't get two turns in a row.
+   */
+  async rebuild(entries: { id: string; tableId: string }[], playingTableId: string | null): Promise<void> {
+    const stale = await this.pendingKeys();
+    if (stale.length) await redis.del(...stale);
+    await redis.del(this.k.tablesWithPending, this.k.rotation);
+
+    const seen = new Set<string>();
+    const rotation: string[] = [];
+    for (const entry of entries) {
+      await redis.rpush(this.k.pending(entry.tableId), entry.id);
+      if (!seen.has(entry.tableId)) {
+        seen.add(entry.tableId);
+        if (entry.tableId !== playingTableId) rotation.push(entry.tableId);
+      }
+    }
+
+    if (seen.size) await redis.sadd(this.k.tablesWithPending, ...seen);
+    if (rotation.length) await redis.rpush(this.k.rotation, ...rotation);
+
+    const active = await redis.hgetall(this.k.active);
+    if (!playingTableId) {
+      await redis.del(this.k.active);
+    } else if (active.tableId !== playingTableId) {
+      // The song on stage changed under us (staff swapped the running entry) —
+      // its table owns the slot again, starting a fresh block.
+      await redis.hset(this.k.active, { tableId: playingTableId, sungInBlock: 0 });
     }
   }
 
