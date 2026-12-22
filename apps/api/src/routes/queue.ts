@@ -86,7 +86,7 @@ async function advanceVenue(venueId: string, engine = new QueueEngine(venueId)) 
 const requestSchema = z.object({
   venueId: z.string(),
   tableId: z.string(),
-  youtubeVideoId: z.string().regex(/^[\\w-]{11}$/, 'not a YouTube video id'),
+  youtubeVideoId: z.string().regex(/^[\w-]{11}$/, 'not a YouTube video id'),
   title: z.string(),
   singerName: z.string().min(1).optional(),
   mode: z.enum(['SOLO', 'DUO', 'BATTLE']).default('SOLO'),

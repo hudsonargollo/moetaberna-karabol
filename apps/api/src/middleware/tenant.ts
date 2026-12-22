@@ -33,11 +33,12 @@ const venueWhere = (identifier: string) => ({
  *      up by id or slug from the route's tenant param).
  *   2. Authenticated non-super-admin on a route carrying a tenant in the URL
  *      param (e.g. /:tenantId, /:tenantId/board) → the URL-param tenant is the
- *      authoritative tenant for that request; the caller's own venue must
- *      match it or the request is rejected as cross-tenant.
+ *      authoritative tenant for that request; a staff caller's own venue must
+ *      match it, while a PATRON has no venue to match against.
  *   3. Routes without a tenant in the URL (e.g. POST /queue, where the tenant
- *      lives in the request body) → the caller's own venue. The route handler
- *      must still enforce that the caller may act on the resolved tenant.
+ *      lives in the request body) → staff use their own venue from the JWT; a
+ *      PATRON names the bar in the body, since a patron is never bound to one.
+ *      The route handler still validates the venue and the table inside it.
  */
 export async function tenantMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
   const { role, venueId } = req.auth ?? {};
@@ -80,15 +81,34 @@ export async function tenantMiddleware(req: Request, res: Response, next: NextFu
     return;
   }
 
-  // No tenant in the URL (route has no :tenantId, e.g. POST /queue):
-  // Non-super-admins use their own venue (the JWT). SUPER_ADMIN's req.tenantId
-  // is set to their own venue; the route handler first checks the role and, for
-  // SUPER_ADMIN, resolves the target tenant itself from the request body.
-  if (venueId === null) {
+  // No tenant in the URL (route has no :tenantId, e.g. POST /queue).
+  // A PATRON is never bound to a venue in the JWT — this house is Moe Taberna and
+  // the bar travels with the request, in the body, from the QR they scanned. Staff
+  // keep their own venue as the only answer: letting a staff token name one would
+  // turn every write into a cross-tenant one.
+  if (role === 'PATRON') {
+    const bodyVenue = typeof req.body?.venueId === 'string' ? req.body.venueId : '';
+    if (!bodyVenue.trim()) {
+      res.status(400).json({ error: 'Falta el bar — escanea el QR de tu mesa.' });
+      return;
+    }
+    const venue = await prisma.venue.findFirst({ where: venueWhere(bodyVenue), select: { id: true } });
+    if (!venue) {
+      res.status(404).json({ error: 'Tenant not found' });
+      return;
+    }
+    req.tenantId = venue.id;
+    next();
+    return;
+  }
+
+  // SUPER_ADMIN's req.tenantId is set to their own venue; the route handler first
+  // checks the role and, for SUPER_ADMIN, resolves the target tenant from the body.
+  if (!venueId) {
     res.status(403).json({ error: 'Restricted to a tenant' });
     return;
   }
-  req.tenantId = venueId!;
+  req.tenantId = venueId;
   next();
   return;
 }
@@ -109,7 +129,18 @@ export function withTenantScope(req: Request, res: Response, next: NextFunction)
     return;
   }
 
-  // PATRON / VENUE_ADMIN / VENUE_STAFF: must act on their own venue.
+  // PATRON: not bound to a venue, so the tenant resolved for this request is
+  // their scope — the URL param on a /:tenantId route, or the body venue above.
+  if (role === 'PATRON') {
+    if (!tenantId) {
+      res.status(403).json({ error: 'Restricted to a tenant' });
+      return;
+    }
+    next();
+    return;
+  }
+
+  // VENUE_ADMIN / VENUE_STAFF: must act on their own venue.
   if (!tenantId || venueId === null) {
     res.status(403).json({ error: 'Restricted to a tenant' });
     return;
