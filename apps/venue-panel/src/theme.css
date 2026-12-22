@@ -1221,6 +1221,9 @@ table.data-table tr:hover td { background: var(--surface-2); }
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  /* A short screen must still reach the title: centring an overflowing flex
+     column pushes its head above the scroll area, where nothing can grab it. */
+  justify-content: safe center;
   background: radial-gradient(circle at center, color-mix(in srgb, var(--purple) 18%, var(--bg)) 0%, var(--bg) 100%);
   color: #fff;
   text-align: center;
@@ -1402,12 +1405,14 @@ table.data-table tr:hover td { background: var(--surface-2); }
 .board-idle-qr-container {
   position: relative;
   z-index: 2;
+  /* The QR is the whole point of this screen, so it owns the centre line of the
+     stage and the steps read under it — side by side they centred the pair and
+     pushed the code off to the left. */
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(24px, 4vw, 48px);
-  flex-wrap: wrap;
+  gap: clamp(14px, 2.2vh, 24px);
   margin-top: 10px;
 }
 
@@ -1482,32 +1487,34 @@ table.data-table tr:hover td { background: var(--surface-2); }
 
 .board-idle-steps {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  flex-direction: row;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: clamp(10px, 1.2vw, 16px);
   text-align: left;
-  max-width: 320px;
+  max-width: 100%;
 }
 
 .board-idle-step {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   background: rgba(11, 12, 16, 0.72);
   border: 1px solid rgba(255, 255, 255, 0.14);
   backdrop-filter: blur(8px);
-  padding: 12px 16px;
+  padding: 8px 13px;
   border-radius: 12px;
 }
 
 .board-idle-step-num {
-  width: 34px;
-  height: 34px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   background: var(--lime);
   color: var(--lime-ink);
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: 1.1rem;
+  font-size: 0.95rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1517,18 +1524,95 @@ table.data-table tr:hover td { background: var(--surface-2); }
 .board-idle-step-text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .board-idle-step-text strong {
   font-family: var(--font-display);
-  font-size: 0.98rem;
+  font-size: 0.9rem;
   color: #fff;
+  white-space: nowrap;
 }
 
 .board-idle-step-text span {
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+/* The bar's second screen is a 1366×768 / 1280×720 panel, and every size above
+   is budgeted for a 1080 floor: on a short stage the same block runs past the
+   fold, and nobody scrolls a wall-mounted screen to reach the code. Scale the
+   vertical rhythm to the viewport instead. Kept after the base rules because a
+   media query carries no specificity of its own. */
+@media (min-width: 900px) and (max-height: 900px) {
+  .board-idle-splash {
+    padding: clamp(14px, 3.2vh, 28px) clamp(20px, 4vw, 60px);
+  }
+
+  .board-idle-header {
+    margin-bottom: 10px;
+  }
+
+  .board-idle-logo {
+    max-height: min(112px, 14vh);
+    margin-bottom: 8px;
+  }
+
+  .board-idle-splash h2 {
+    font-size: min(3.2rem, 6vh);
+    margin-bottom: 6px;
+  }
+
+  .board-idle-splash p {
+    font-size: min(1.35rem, 2.6vh);
+  }
+
+  .board-idle-stage-row {
+    min-height: min(46vh, 620px);
+  }
+
+  .board-mascot-img {
+    height: min(560px, 44vh);
+  }
+
+  .board-idle-qr-container {
+    gap: clamp(12px, 1.8vh, 18px);
+    margin-top: 0;
+  }
+
+  .board-idle-qr-card {
+    padding: 12px 18px 14px;
+  }
+
+  .board-idle-qr-badge {
+    margin-bottom: 8px;
+  }
+
+  .board-idle-qr-img {
+    width: clamp(150px, min(20vw, 24vh), 220px);
+    height: clamp(150px, min(20vw, 24vh), 220px);
+  }
+
+  /* Under the card the steps share the floor line with the hosts' captions, and
+     a narrow stage has no room for both — keep the titles, drop the sub-line and
+     hold the strip inside the gap between the mascots. */
+  .board-idle-steps {
+    max-width: min(100%, 46vw);
+  }
+
+  .board-idle-step {
+    padding: 7px 12px;
+  }
+
+  .board-idle-step-text span {
+    display: none;
+  }
+
+  .board-mascot-badge {
+    font-size: 0.78rem;
+    padding: 3px 11px;
+  }
 }
 
 /* On-screen Live QR Badge during video playback */
