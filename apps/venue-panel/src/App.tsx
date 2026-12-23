@@ -3,26 +3,32 @@ import { Login } from './pages/Login';
 import { QueueDashboard } from './pages/QueueDashboard';
 import { RedeemPage } from './pages/RedeemPage';
 import { AdminPage } from './pages/AdminPage';
+import { CustomersPage } from './pages/CustomersPage';
 import { BrandMark } from './components/BrandMark';
 import { decodeToken } from './lib/auth';
 import { api, type Venue } from './lib/api';
 
 const DEV_VENUE_ID = import.meta.env.VITE_DEV_VENUE_ID ?? '';
 
-type Tab = 'queue' | 'redeem' | 'admin';
+type Tab = 'queue' | 'redeem' | 'clientes' | 'admin';
 
 export function App() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
   const claims = useMemo(() => (token ? decodeToken(token) : null), [token]);
   const isSuperAdmin = claims?.role === 'SUPER_ADMIN';
-  const isAdminPath = typeof window !== 'undefined' && window.location.pathname.includes('/admin');
-  const [tab, setTab] = useState<Tab>(isSuperAdmin || isAdminPath ? 'admin' : 'queue');
+  const path = typeof window !== 'undefined' ? window.location.pathname : '';
+  const isAdminPath = path.includes('/admin');
+  const isCustomersPath = path.includes('/clientes');
+  const [tab, setTab] = useState<Tab>(
+    isCustomersPath ? 'clientes' : isSuperAdmin || isAdminPath ? 'admin' : 'queue',
+  );
   const [venues, setVenues] = useState<Venue[]>([]);
   const [selectedVenueId, setSelectedVenueId] = useState<string>('');
 
   useEffect(() => {
-    if (isSuperAdmin || isAdminPath) setTab('admin');
-  }, [isSuperAdmin, isAdminPath]);
+    if (isCustomersPath) setTab('clientes');
+    else if (isSuperAdmin || isAdminPath) setTab('admin');
+  }, [isSuperAdmin, isAdminPath, isCustomersPath]);
 
   useEffect(() => {
     if (!token) return;
@@ -63,6 +69,9 @@ export function App() {
         <button className="tab-btn" onClick={() => setTab('queue')} disabled={tab === 'queue'}>
           La Lista
         </button>
+        <button className="tab-btn" onClick={() => setTab('clientes')} disabled={tab === 'clientes'}>
+          Clientes
+        </button>
         <button className="tab-btn" onClick={() => setTab('redeem')} disabled={tab === 'redeem'}>
           Canjes
         </button>
@@ -86,6 +95,12 @@ export function App() {
       </nav>
       {tab === 'admin' && isSuperAdmin ? (
         <AdminPage />
+      ) : tab === 'clientes' ? (
+        activeVenueId ? (
+          <CustomersPage venueId={activeVenueId} canSwitchVenue={isSuperAdmin} />
+        ) : (
+          <div className="page-note">Cargando la sede…</div>
+        )
       ) : tab === 'queue' ? (
         activeVenueId ? (
           <QueueDashboard venueId={activeVenueId} token={token} />

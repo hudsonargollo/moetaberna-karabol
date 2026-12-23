@@ -10,6 +10,7 @@ import { env } from '../config/env.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { encryptSecret } from '../utils/crypto.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
+import { nightOf, venueClock } from '../utils/venueClock.js';
 import { LoyverseClient } from '../services/loyverseClient.js';
 import { getIo, venueRoom } from '../sockets/io.js';
 
@@ -181,8 +182,9 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
     return res.status(403).json({ error: 'No eres staff de este bar.' });
   }
 
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
+  // "Esta noche" on the bar's clock, not the container's: the API runs UTC, so a
+  // set that finishes at 02:00 would otherwise land on the wrong night.
+  const startOfToday = venueClock().startOfLocalDay;
 
   const [users, scores, entries, attendances, voteRows] = await Promise.all([
     prisma.user.findMany({
@@ -219,8 +221,13 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
     pointsTonight: number;
     pointsTotal: number;
     votesCast: number;
+    votesReceived: number;
+    votesTonight: number;
+    turnsScored: number;
     starWeighted: number;
     starWeight: number;
+    starsTonightWeighted: number;
+    starsTonightWeight: number;
     titlesTonight: Set<string>;
     titlesTotal: Set<string>;
     lastSeen: Date;
@@ -241,8 +248,13 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
       pointsTonight: 0,
       pointsTotal: 0,
       votesCast: 0,
+      votesReceived: 0,
+      votesTonight: 0,
+      turnsScored: 0,
       starWeighted: 0,
       starWeight: 0,
+      starsTonightWeighted: 0,
+      starsTonightWeight: 0,
       titlesTonight: new Set(),
       titlesTotal: new Set(),
       lastSeen: new Date(0),
@@ -280,7 +292,18 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
   for (const s of scores) {
     const row = rowOf(s.userId);
     row.pointsTotal += s.points;
-    if (s.createdAt >= startOfToday) row.pointsTonight += s.points;
+    // What the room actually handed this singer: every ballot cast on their turns,
+    // and how many of those turns reached a tally at all.
+    row.votesReceived += s.voteCount;
+    row.turnsScored += 1;
+    if (s.createdAt >= startOfToday) {
+      row.pointsTonight += s.points;
+      row.votesTonight += s.voteCount;
+      if (s.averageVote !== null) {
+        row.starsTonightWeighted += s.averageVote * s.voteCount;
+        row.starsTonightWeight += s.voteCount;
+      }
+    }
     if (s.averageVote !== null) {
       row.starWeighted += s.averageVote * s.voteCount;
       row.starWeight += s.voteCount;
@@ -307,13 +330,129 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
       pointsTonight: r.pointsTonight,
       pointsTotal: r.pointsTotal,
       votesCast: r.votesCast,
+      votesReceived: r.votesReceived,
+      votesTonight: r.votesTonight,
+      turnsScored: r.turnsScored,
       average: r.starWeight ? Math.round((r.starWeighted / r.starWeight) * 10) / 10 : null,
+      averageTonight: r.starsTonightWeight
+        ? Math.round((r.starsTonightWeighted / r.starsTonightWeight) * 10) / 10
+        : null,
     }))
     .sort((a, b) => b.pointsTonight - a.pointsTonight || b.pointsTotal - a.pointsTotal || b.visitsTotal - a.visitsTotal);
 
   return res.json({
     customers,
     podium: customers.filter((c) => c.pointsTonight > 0).slice(0, 3),
+  });
+});
+
+/**
+ * Un cliente, completo. La lista de arriba responde "quiénes vienen"; esto es lo
+ * que se abre cuando alguien quiere acordarse de una cara concreta: las noches
+ * que vino y en qué mesa se sentó, qué cantó, qué le dio el público y qué canjes
+ * tiene encima.
+ *
+ * Nights are bucketed on the bar's own clock, not UTC — a set that runs past
+ * 03:00 still belongs to Thursday. A patron who changes tables mid-evening sat
+ * one night, so the joins count and the night count are reported apart.
+ */
+venuesRouter.get('/:id/customers/:userId', requireAuth, async (req, res) => {
+  const clean = req.params.id.trim();
+  const venue = await prisma.venue.findFirst({
+    where: { OR: [{ id: clean }, { slug: { equals: clean, mode: 'insensitive' } }] },
+    select: { id: true },
+  });
+  if (!venue) return res.status(404).json({ error: 'Venue not found' });
+  if (req.auth!.role !== 'SUPER_ADMIN' && req.auth!.venueId !== venue.id) {
+    return res.status(403).json({ error: 'No eres staff de este bar.' });
+  }
+
+  const userId = req.params.userId.trim();
+  const [profile, attendances, entries, votesCast, rewards] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true, displayName: true, phone: true, email: true, avatar: true, role: true, createdAt: true },
+    }),
+    prisma.attendance.findMany({
+      where: { userId, table: { venueId: venue.id } },
+      select: { visitDate: true, table: { select: { label: true } } },
+      orderBy: { visitDate: 'asc' },
+    }),
+    prisma.queueEntry.findMany({
+      where: { venueId: venue.id, requestedById: userId },
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        mode: true,
+        createdAt: true,
+        score: { select: { value: true, points: true, averageVote: true, voteCount: true, tier: true } },
+        _count: { select: { votes: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    }),
+    prisma.performanceVote.count({ where: { voterId: userId, queueEntry: { venueId: venue.id } } }),
+    prisma.rewardRedemption.findMany({
+      where: { userId, score: { queueEntry: { venueId: venue.id } } },
+      select: { id: true, tier: true, discountPercent: true, createdAt: true, redeemedAt: true },
+      orderBy: { createdAt: 'desc' },
+    }),
+  ]);
+
+  // A stranger's id must not read as an empty record: the bar only shows faces
+  // that actually passed through it.
+  if (!profile || (attendances.length === 0 && entries.length === 0 && votesCast === 0)) {
+    return res.status(404).json({ error: 'Nada registrado de este cliente en esta sede.' });
+  }
+
+  const nights = new Map<string, { date: string; tables: string[]; joins: number }>();
+  for (const a of attendances) {
+    const key = nightOf(a.visitDate).toISOString();
+    const night = nights.get(key) ?? { date: key, tables: [], joins: 0 };
+    night.joins += 1;
+    if (!night.tables.includes(a.table.label)) night.tables.push(a.table.label);
+    nights.set(key, night);
+  }
+
+  let starWeighted = 0;
+  let starWeight = 0;
+  let points = 0;
+  let best: { points: number; title: string } | null = null;
+  for (const e of entries) {
+    const scored = e.score;
+    if (!scored) continue;
+    points += scored.points;
+    if (scored.averageVote !== null) {
+      starWeighted += scored.averageVote * scored.voteCount;
+      starWeight += scored.voteCount;
+    }
+    if (!best || scored.points > best.points) best = { points: scored.points, title: cleanSongTitle(e.title) };
+  }
+
+  return res.json({
+    profile,
+    nights: [...nights.values()].sort((a, b) => b.date.localeCompare(a.date)),
+    songs: entries.map((e) => ({
+      id: e.id,
+      title: cleanSongTitle(e.title),
+      status: e.status,
+      mode: e.mode,
+      createdAt: e.createdAt,
+      votes: e._count.votes,
+      score: e.score,
+    })),
+    votesCast,
+    rewards,
+    totals: {
+      nights: nights.size,
+      joins: attendances.length,
+      songs: entries.length,
+      songsDistinct: new Set(entries.map((e) => cleanSongTitle(e.title).toLowerCase())).size,
+      points,
+      average: starWeight ? Math.round((starWeighted / starWeight) * 10) / 10 : null,
+      best,
+      lastNight: nights.size ? [...nights.values()].sort((a, b) => b.date.localeCompare(a.date))[0].date : null,
+    },
   });
 });
 

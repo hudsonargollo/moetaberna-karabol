@@ -128,7 +128,60 @@ export interface CustomerRow {
   pointsTonight: number;
   pointsTotal: number;
   votesCast: number;
+  votesReceived: number;
+  votesTonight: number;
+  turnsScored: number;
   average: number | null;
+  averageTonight: number | null;
+}
+
+/** The whole record of one patron at one venue, from
+ *  GET /venues/:id/customers/:userId — the nights they sat, the songs they sang,
+ *  what the room gave them and which canjes are still open. */
+export interface CustomerRecord {
+  profile: {
+    id: string;
+    displayName: string | null;
+    phone: string | null;
+    email: string | null;
+    avatar: string | null;
+    role: string;
+    createdAt: string;
+  };
+  nights: { date: string; tables: string[]; joins: number }[];
+  songs: {
+    id: string;
+    title: string;
+    status: 'PENDING' | 'PLAYING' | 'COMPLETED' | 'SKIPPED';
+    mode: 'SOLO' | 'DUO' | 'BATTLE';
+    createdAt: string;
+    votes: number;
+    score: {
+      value: number;
+      points: number;
+      averageVote: number | null;
+      voteCount: number;
+      tier: 'BRONZE' | 'SILVER' | 'GOLD' | null;
+    } | null;
+  }[];
+  votesCast: number;
+  rewards: {
+    id: string;
+    tier: 'BRONZE' | 'SILVER' | 'GOLD';
+    discountPercent: number;
+    createdAt: string;
+    redeemedAt: string | null;
+  }[];
+  totals: {
+    nights: number;
+    joins: number;
+    songs: number;
+    songsDistinct: number;
+    points: number;
+    average: number | null;
+    best: { points: number; title: string } | null;
+    lastNight: string | null;
+  };
 }
 
 export const api = {
@@ -142,6 +195,10 @@ export const api = {
   listVenues: () => request<Venue[]>('/venues'),
   listCustomers: (venueId: string) =>
     request<{ customers: CustomerRow[]; podium: CustomerRow[] }>(`/venues/${encodeURIComponent(venueId)}/customers`),
+  customerRecord: (venueId: string, userId: string) =>
+    request<CustomerRecord>(
+      `/venues/${encodeURIComponent(venueId)}/customers/${encodeURIComponent(userId)}`,
+    ),
   createVenue: (name: string) => request<Venue>('/venues', { method: 'POST', body: JSON.stringify({ name }) }),
   createVenueStaff: (
     venueId: string,

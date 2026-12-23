@@ -1,0 +1,25 @@
+// The bar books its nights in America/La_Paz (UTC-4, no DST). Fixed offset on
+// purpose: the API container runs UTC, so `new Date().getDay()` would flip
+// "tonight" four hours late and credit the wrong night.
+const VENUE_OFFSET_MS = 4 * 60 * 60 * 1000;
+
+export function venueClock(now = new Date()) {
+  const local = new Date(now.getTime() - VENUE_OFFSET_MS);
+  const startOfLocalDay = new Date(
+    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + VENUE_OFFSET_MS,
+  );
+  return { day: local.getUTCDay(), startOfLocalDay };
+}
+
+/** Open mic is Wed + Thu. Every day maps to the show night a booking is for. */
+export function showNight(day: number): 'miercoles' | 'jueves' {
+  return day === 4 || day === 5 || day === 6 ? 'jueves' : 'miercoles';
+}
+
+/** The bar-local calendar day a timestamp belongs to, as an instant. */
+export function nightOf(at: Date): Date {
+  const local = new Date(at.getTime() - VENUE_OFFSET_MS);
+  return new Date(
+    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + VENUE_OFFSET_MS,
+  );
+}

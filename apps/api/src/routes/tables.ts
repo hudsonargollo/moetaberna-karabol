@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../config/db.js';
 import { redis, RedisKeys } from '../config/redis.js';
 import { requireAuth, requireRole, optionalAuth } from '../middleware/auth.js';
+import { showNight, venueClock } from '../utils/venueClock.js';
 
 export const tablesRouter = Router();
 
@@ -34,23 +35,8 @@ async function resolveVenue(raw: string) {
   return venue;
 }
 
-// The bar books its nights in America/La_Paz (UTC-4, no DST). Fixed offset on
-// purpose: the API container runs UTC, so `new Date().getDay()` would flip
-// "tonight" four hours late and credit the wrong night.
-const VENUE_OFFSET_MS = 4 * 60 * 60 * 1000;
-
-function venueClock(now = new Date()) {
-  const local = new Date(now.getTime() - VENUE_OFFSET_MS);
-  const startOfLocalDay = new Date(
-    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + VENUE_OFFSET_MS,
-  );
-  return { day: local.getUTCDay(), startOfLocalDay };
-}
-
-/** Open mic is Wed + Thu. Every day maps to the show night a booking is for. */
-export function showNight(day: number): 'miercoles' | 'jueves' {
-  return day === 4 || day === 5 || day === 6 ? 'jueves' : 'miercoles';
-}
+// The bar's own clock lives in utils/venueClock — the customers record groups a
+// patron's nights with the same helper this route uses to count who is seated.
 
 // 3.1 Table Association — a patron scans a QR code (qrToken), types the table
 // PIN, or taps their table in the app's list (tableId).
