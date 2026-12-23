@@ -92,6 +92,11 @@ export interface QueueEntry {
   createdAt: string;
   /** The seat, as the bar labels it. Never show `tableId` to a patron. */
   table?: { label: string } | null;
+  /** Present on the rows the queue endpoint returns; absent on the open ballot. */
+  tableLabel?: string;
+  singerName?: string;
+  /** The open ballot endpoint carries the singer here instead of `singerName`. */
+  requestedBy?: { displayName: string | null } | null;
   votingClosesAt?: string | null;
 }
 

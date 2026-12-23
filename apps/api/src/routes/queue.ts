@@ -60,6 +60,27 @@ async function startEntry(venueId: string, queueEntryId: string) {
 }
 
 /**
+ * A song the TV stopped reporting on is still a song the room heard. The board
+ * poll used to flip these straight to COMPLETED, which left no `votingClosesAt`,
+ * no VOTE_OPEN and no ballot for anyone to vote on — completing here goes through
+ * the same door the finish buttons use.
+ */
+async function closeStalePlaying(venueId: string) {
+  const stale = await prisma.queueEntry.findMany({
+    where: { venueId, status: 'PLAYING', startedAt: { lt: new Date(Date.now() - 10 * 60 * 1000) } },
+    select: { id: true },
+  });
+  for (const { id } of stale) {
+    const completed = await prisma.queueEntry.update({
+      where: { id },
+      data: { status: 'COMPLETED', completedAt: new Date() },
+    });
+    await scheduleVoteClose(completed.id);
+  }
+  return stale.length;
+}
+
+/**
  * Pops the density rotation and starts the next entry, or returns null when the
  * venue queue is empty.
  *
@@ -312,16 +333,8 @@ queueRouter.get(
     const venueId = await resolveBoardTenant(req.query.venue as string | undefined);
     if (!venueId) return res.status(404).json({ error: 'Venue not found' });
 
-    // 1. Clean up stale PLAYING entries older than 10 minutes
-    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-    await prisma.queueEntry.updateMany({
-      where: {
-        venueId,
-        status: 'PLAYING',
-        startedAt: { lt: tenMinutesAgo },
-      },
-      data: { status: 'COMPLETED', completedAt: new Date() },
-    });
+    // 1. A song the board stopped reporting on still gets its ballot.
+    await closeStalePlaying(venueId);
 
     // 2. If no song is playing right now but there are pending songs, auto start
     // the first one — except while a ballot is open, which is the point of the gap
@@ -410,16 +423,8 @@ queueRouter.get(
     const venueId = await resolveBoardTenant(req.params.tenantId);
     if (!venueId) return res.status(404).json({ error: 'Venue not found' });
 
-    // 1. Clean up stale PLAYING entries older than 10 minutes
-    const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-    await prisma.queueEntry.updateMany({
-      where: {
-        venueId,
-        status: 'PLAYING',
-        startedAt: { lt: tenMinutesAgo },
-      },
-      data: { status: 'COMPLETED', completedAt: new Date() },
-    });
+    // 1. A song the board stopped reporting on still gets its ballot.
+    await closeStalePlaying(venueId);
 
     // 2. If no song is playing right now but there are pending songs, auto start
     // the first one — except while a ballot is open, which is the point of the gap

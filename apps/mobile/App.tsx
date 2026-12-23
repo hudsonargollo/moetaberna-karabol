@@ -1,6 +1,8 @@
+import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { DarkTheme, NavigationContainer, type Theme } from '@react-navigation/native';
+import { createNavigationContainerRef, DarkTheme, NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { ballotStore } from './src/lib/ballotStore';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { CrewPickScreen } from './src/screens/CrewPickScreen';
@@ -38,6 +40,12 @@ export type RootStackParamList = {
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
+// The ballot opens itself, and the store that notices it has no screen of its
+// own to navigate from.
+export const navigationRef = createNavigationContainerRef<RootStackParamList>();
+
+const TAB_ROUTES = new Set(['Home', 'Queue', 'Battle', 'Profile']);
+
 const karabolTheme: Theme = {
   ...DarkTheme,
   colors: {
@@ -51,10 +59,21 @@ const karabolTheme: Theme = {
 };
 
 export default function App() {
+  // A ballot may only open itself while the patron is parked on one of the four
+  // tabs. On stage, mid song-picker, in the join wizard or already voting, the
+  // jump would interrupt something.
+  useEffect(() => {
+    ballotStore.setNavigator(({ venueId, tableId }) => {
+      if (!navigationRef.isReady()) return;
+      const current = navigationRef.getCurrentRoute()?.name;
+      if (current && TAB_ROUTES.has(current)) navigationRef.navigate('Vote', { venueId, tableId });
+    });
+  }, []);
+
   return (
     <View style={styles.webBackdrop}>
       <View style={styles.phoneFrame}>
-        <NavigationContainer theme={karabolTheme}>
+        <NavigationContainer ref={navigationRef} theme={karabolTheme}>
           <Stack.Navigator
             initialRouteName="Splash"
             screenOptions={{

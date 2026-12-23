@@ -5,7 +5,9 @@ import { cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type PerformanceMode, type QueueEntry, type YoutubeResult } from '../lib/api';
 import { authStore } from '../lib/authStore';
+import { ballotStore } from '../lib/ballotStore';
 import { crewAvatar } from '../lib/crew';
+import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { karabol } from '../assets/karabol';
@@ -63,6 +65,17 @@ export function HomeScreen({ route, navigation }: Props) {
     }, 450);
     return () => clearTimeout(timer);
   }, [query]);
+
+  // The ballot belongs to the room, not to a tab: keep the watch alive while
+  // this screen is up, and hold it off while the patron is mid song-picker so an
+  // auto-open never yanks them out of a choice they were making.
+  useEffect(() => {
+    ballotStore.focus(venueId, tableId);
+  }, [venueId, tableId]);
+
+  useEffect(() => {
+    ballotStore.setDistracted(step > 0);
+  }, [step]);
 
   useEffect(() => {
     authStore.getUser().then((u) => {
@@ -239,6 +252,8 @@ export function HomeScreen({ route, navigation }: Props) {
           {/* The host stands in this slack: Eliana fills the middle of the screen
               behind the cards, down to the bar's floor. */}
           <View style={styles.spacer} />
+
+          <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
 
           <BottomNav active="Home" navigation={navigation} venueId={venueId} tableId={tableId} />
           </View>

@@ -4,7 +4,9 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { api, type UserStats } from '../lib/api';
 import { authStore } from '../lib/authStore';
+import { ballotStore } from '../lib/ballotStore';
 import { crewById } from '../lib/crew';
+import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
@@ -27,6 +29,10 @@ export function ProfileScreen({ route, navigation }: Props) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(bio);
   const [stats, setStats] = useState<UserStats | null>(null);
+
+  useEffect(() => {
+    ballotStore.focus(venueId, tableId);
+  }, [venueId, tableId]);
 
   useEffect(() => {
     authStore.getUser().then((u) => setName(u?.displayName ?? 'Cantante'));
@@ -113,6 +119,8 @@ export function ProfileScreen({ route, navigation }: Props) {
           <Text style={[styles.linkBtnText, { color: colors.danger }]}>Cerrar sesión</Text>
         </Pressable>
       </View>
+
+      <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
 
       <BottomNav active="Profile" navigation={navigation} venueId={venueId} tableId={tableId} />
     </View>

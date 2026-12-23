@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
+import { ballotStore } from '../lib/ballotStore';
+import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
 import { TypedBubble } from '../components/TypedBubble';
 import { karabol } from '../assets/karabol';
@@ -28,6 +30,12 @@ export function BattleScreen({ route, navigation }: Props) {
   const [pow, setPow] = useState(false);
   const total = votePink + voteLime;
   const pinkPct = Math.round((votePink / total) * 100);
+
+  // A ballot has to reach the patron wherever they are parked, and this is one of
+  // the four tabs they can sit on.
+  useEffect(() => {
+    ballotStore.focus(venueId, tableId);
+  }, [venueId, tableId]);
 
   function vote(setter: (fn: (v: number) => number) => void) {
     setter((v) => v + 1);
@@ -98,6 +106,8 @@ export function BattleScreen({ route, navigation }: Props) {
       <Pressable style={styles.closeBtn} onPress={closeVoting}>
         <Text style={styles.closeBtnText}>CERRAR VOTACIÓN</Text>
       </Pressable>
+
+      <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
 
       <BottomNav active="Battle" navigation={navigation} venueId={venueId} tableId={tableId} />
     </View>

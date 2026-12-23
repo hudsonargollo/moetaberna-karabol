@@ -5,7 +5,8 @@ import { SocketEvent, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type OpenPerformance, type QueueEntry } from '../lib/api';
 import { authStore } from '../lib/authStore';
-import { getSocket } from '../lib/socket';
+import { ballotStore } from '../lib/ballotStore';
+import { joinVenue } from '../lib/socket';
 import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { karabol } from '../assets/karabol';
@@ -37,7 +38,8 @@ export function VoteScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     reload();
-    let cancelled = false;
+    let disposed = false;
+    let socket: ReturnType<typeof joinVenue> | null = null;
     const onOpen = () => reload();
     const onUpdate = (p: { queueEntryId: string; tally: VoteTally }) =>
       setOpen((cur) => (cur?.entry && cur.entry.id === p.queueEntryId ? { ...cur, tally: p.tally } : cur));
@@ -47,23 +49,18 @@ export function VoteScreen({ route, navigation }: Props) {
     };
 
     authStore.getToken().then((token) => {
-      if (!token || cancelled) return;
-      const socket = getSocket(token);
-      socket.emit(SocketEvent.QUEUE_JOIN, venueId);
+      if (!token || disposed) return;
+      socket = joinVenue(token, venueId);
       socket.on(SocketEvent.VOTE_OPEN, onOpen);
       socket.on(SocketEvent.VOTE_FINAL, onFinal);
       socket.on(SocketEvent.VOTE_UPDATE, onUpdate);
     });
 
     return () => {
-      cancelled = true;
-      authStore.getToken().then((token) => {
-        if (!token) return;
-        const socket = getSocket(token);
-        socket.off(SocketEvent.VOTE_OPEN, onOpen);
-        socket.off(SocketEvent.VOTE_FINAL, onFinal);
-        socket.off(SocketEvent.VOTE_UPDATE, onUpdate);
-      });
+      disposed = true;
+      socket?.off(SocketEvent.VOTE_OPEN, onOpen);
+      socket?.off(SocketEvent.VOTE_FINAL, onFinal);
+      socket?.off(SocketEvent.VOTE_UPDATE, onUpdate);
     };
   }, [venueId, reload]);
 
@@ -74,9 +71,14 @@ export function VoteScreen({ route, navigation }: Props) {
     try {
       const tally = await api.castVote(open.entry.id, value);
       setOpen({ ...open, tally, myVote: value });
+      ballotStore.refresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
-      setError(msg.includes('409') ? 'La votación ya cerró' : msg.includes('403') ? 'No puedes votarte a ti mismo' : 'No se pudo enviar tu voto');
+      // Both 403s come from the server already phrased for the patron — voting on
+      // your own song and not being seated at a table are different problems, and
+      // guessing at one of them here sent people to the wrong fix.
+      const detail = msg.replace(/^\d+\s+/, '');
+      setError(msg.includes('409') ? 'La votación ya cerró' : msg.includes('403') && detail ? detail : 'No se pudo enviar tu voto');
     } finally {
       setSending(null);
     }
@@ -84,7 +86,7 @@ export function VoteScreen({ route, navigation }: Props) {
 
   const entry: QueueEntry | null = open?.entry ?? null;
   const tally = open?.tally ?? null;
-  const seat = entry?.table?.label || 'Tu mesa';
+  const seat = entry?.table?.label || entry?.tableLabel || 'Tu mesa';
   const chosen = open?.myVote ?? 0;
 
   return (

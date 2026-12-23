@@ -5,7 +5,7 @@ import { EMPTY_TALLY, SocketEvent, VOTING_GRACE_SECONDS, type VoteTally } from '
 import type { RootStackParamList } from '../../App';
 import { api } from '../lib/api';
 import { authStore } from '../lib/authStore';
-import { getSocket } from '../lib/socket';
+import { joinVenue } from '../lib/socket';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { MascotBlock } from '../components/MascotBlock';
@@ -24,22 +24,22 @@ export function PerformanceScreen({ route, navigation }: Props) {
   const [finishing, setFinishing] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
+    let disposed = false;
+    let socket: ReturnType<typeof joinVenue> | null = null;
     const onUpdate = (payload: { queueEntryId: string; tally: VoteTally }) => {
       if (payload.queueEntryId === queueEntryId) setTally(payload.tally);
     };
 
-    api.getTally(queueEntryId).then((t) => !cancelled && setTally(t)).catch(() => {});
+    api.getTally(queueEntryId).then((t) => !disposed && setTally(t)).catch(() => {});
     authStore.getToken().then((token) => {
-      if (!token || cancelled) return;
-      const socket = getSocket(token);
-      socket.emit(SocketEvent.QUEUE_JOIN, venueId);
+      if (!token || disposed) return;
+      socket = joinVenue(token, venueId);
       socket.on(SocketEvent.VOTE_UPDATE, onUpdate);
     });
 
     return () => {
-      cancelled = true;
-      authStore.getToken().then((token) => token && getSocket(token).off(SocketEvent.VOTE_UPDATE, onUpdate));
+      disposed = true;
+      socket?.off(SocketEvent.VOTE_UPDATE, onUpdate);
     };
   }, [queueEntryId, venueId]);
 

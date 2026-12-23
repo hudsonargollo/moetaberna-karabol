@@ -5,7 +5,9 @@ import { SocketEvent, cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type QueueEntry } from '../lib/api';
 import { authStore } from '../lib/authStore';
-import { getSocket } from '../lib/socket';
+import { ballotStore } from '../lib/ballotStore';
+import { joinVenue } from '../lib/socket';
+import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
@@ -31,63 +33,47 @@ export function QueueScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [entries, setEntries] = useState<QueueEntry[]>([]);
   const [nowPlaying, setNowPlaying] = useState<QueueEntry | null>(null);
-  const [ballot, setBallot] = useState<QueueEntry | null>(null);
-  const [, setTick] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [lineIdx, setLineIdx] = useState(0);
 
   useEffect(() => {
-    let cancelled = false;
+    ballotStore.focus(venueId, tableId);
+  }, [venueId, tableId]);
+
+  useEffect(() => {
+    let disposed = false;
+    let socket: ReturnType<typeof joinVenue> | null = null;
 
     function refresh() {
       api
         .getQueue(venueId)
-        .then((data) => !cancelled && setEntries(data))
-        .catch(() => !cancelled && setError('No se pudo cargar la lista'));
+        .then((data) => !disposed && setEntries(data))
+        .catch(() => !disposed && setError('No se pudo cargar la lista'));
     }
     refresh();
 
-    // The ballot is a separate thing from the stage: it opens when a song ends
-    // and closes 60s later, so the phone asks for it on its own clock.
-    function checkBallot() {
-      api
-        .getOpenPerformance(venueId)
-        .then((d) => !cancelled && setBallot(d.entry && d.entry.status !== 'PLAYING' ? d.entry : null))
-        .catch(() => {});
-    }
-    checkBallot();
+    const onNowPlaying = (entry: QueueEntry) => {
+      setNowPlaying(entry);
+      if (entry.tableId === tableId) {
+        navigation.navigate('YourTurn', { queueEntryId: entry.id, venueId, tableId, title: entry.title });
+      }
+    };
 
+    // These listeners live on a shared, long-lived socket, so they have to come
+    // off on unmount: every tab switch would otherwise stack another pair.
     authStore.getToken().then((token) => {
-      if (!token || cancelled) return;
-      const socket = getSocket(token);
-      socket.emit(SocketEvent.QUEUE_JOIN, venueId);
+      if (!token || disposed) return;
+      socket = joinVenue(token, venueId);
       socket.on(SocketEvent.QUEUE_STATE, refresh);
-      socket.on(SocketEvent.VOTE_OPEN, checkBallot);
-      socket.on(SocketEvent.VOTE_FINAL, checkBallot);
-      socket.on(SocketEvent.NOW_PLAYING, (entry: QueueEntry) => {
-        setNowPlaying(entry);
-        setBallot(null);
-        if (entry.tableId === tableId) {
-          navigation.navigate('YourTurn', { queueEntryId: entry.id, venueId, tableId, title: entry.title });
-        }
-      });
+      socket.on(SocketEvent.NOW_PLAYING, onNowPlaying);
     });
 
     return () => {
-      cancelled = true;
+      disposed = true;
+      socket?.off(SocketEvent.QUEUE_STATE, refresh);
+      socket?.off(SocketEvent.NOW_PLAYING, onNowPlaying);
     };
   }, [venueId, tableId, navigation]);
-
-  // Only runs while a ballot is actually open, so the countdown can expire on screen.
-  useEffect(() => {
-    if (!ballot?.votingClosesAt) return;
-    const timer = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(timer);
-  }, [ballot?.votingClosesAt]);
-
-  const secondsLeft = ballot?.votingClosesAt
-    ? Math.max(0, Math.round((new Date(ballot.votingClosesAt).getTime() - Date.now()) / 1000))
-    : 0;
 
   const upcoming = entries.filter((e) => e.status === 'PENDING');
   // The list rows carry the label the bar gave the table; a raw id never belongs
@@ -139,19 +125,10 @@ export function QueueScreen({ route, navigation }: Props) {
         </View>
       )}
 
-      {/* The call-back to vote: a song just finished and the room has 60s. */}
-      {ballot && ballot.tableId !== tableId && (
-        <Pressable style={styles.ballotCta} onPress={() => navigation.navigate('Vote', { venueId, tableId })}>
-          <Text style={styles.ballotEmoji}>👑</Text>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.ballotTitle}>VOTA LO QUE ACABAS DE OÍR</Text>
-            <Text style={styles.ballotSub} numberOfLines={1}>
-              {cleanSongTitle(ballot.title)}
-            </Text>
-          </View>
-          <Text style={styles.ballotClock}>{secondsLeft}s</Text>
-        </Pressable>
-      )}
+      {/* The call-back to vote: a song just finished and the room has 60s. The
+          singer's own table is not excluded — a tablemate who didn't pick the
+          song still votes, and the API only refuses the one who requested it. */}
+      <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
 
       <Text style={styles.sectionLabel}>SIGUIENTES EN LA LISTA</Text>
       <FlatList
@@ -217,12 +194,6 @@ const styles = StyleSheet.create({
   },
   nowLabel: { color: colors.cyan, fontSize: 11, letterSpacing: 1 },
   nowTitle: { color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 2 },
-  ballotCta: { marginHorizontal: spacing.xl, marginTop: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: spacing.md,
-    borderWidth: 1, borderColor: colors.lime, backgroundColor: 'rgba(199,243,0,0.12)', padding: spacing.md },
-  ballotEmoji: { fontSize: 26 },
-  ballotTitle: { color: colors.lime, fontSize: 12, fontWeight: '800', letterSpacing: 0.6 },
-  ballotSub: { color: colors.inkFaint, fontSize: 12, marginTop: 2 },
-  ballotClock: { color: colors.lime, fontSize: 18, fontWeight: '800' },
   sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2, paddingHorizontal: spacing.xl, marginTop: spacing.lg },
   list: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
   empty: { color: colors.inkFaint, fontSize: 14, paddingVertical: spacing.lg, textAlign: 'center' },
