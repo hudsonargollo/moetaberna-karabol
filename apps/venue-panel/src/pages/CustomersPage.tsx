@@ -35,6 +35,12 @@ function timeLabel(iso: string) {
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+/** "1 canción / 3 canciones" — the chips count real people, so a lone night must
+ *  not read as "1 noches". */
+function count(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
 /**
  * La ficha del cliente — quién se sentó, qué cantó y qué le dio el público.
  *
@@ -377,12 +383,12 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
               </div>
 
               <div className="record-chips">
-                <span className="pill">{record.totals.nights} noches</span>
-                <span className="pill">{record.totals.songs} canciones</span>
-                <span className="pill">{record.totals.songsDistinct} distintas</span>
+                <span className="pill">{count(record.totals.nights, 'noche', 'noches')}</span>
+                <span className="pill">{count(record.totals.songs, 'canción', 'canciones')}</span>
+                <span className="pill">{count(record.totals.songsDistinct, 'distinta', 'distintas')}</span>
                 <span className="pill">{record.totals.points} pts</span>
                 <span className="pill">{record.totals.average !== null ? `★ ${record.totals.average.toFixed(1)}` : 'sin ★'}</span>
-                <span className="pill">{record.votesCast} votos emitidos</span>
+                <span className="pill">{count(record.votesCast, 'voto emitido', 'votos emitidos')}</span>
                 {record.totals.best && (
                   <span className="pill pill-live">
                     mejor: {record.totals.best.title} · {record.totals.best.points} pts
