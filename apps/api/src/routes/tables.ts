@@ -61,53 +61,32 @@ const joinSchema = z.object({
   venueSlug: z.string(),
 });
 
-tablesRouter.post('/join', requireAuth, async (req, res) => {
-  const parsed = joinSchema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
-  const { qrToken, pin, tableId, venueSlug } = parsed.data;
-  if (!qrToken && !pin && !tableId) {
-    return res.status(400).json({ error: 'qrToken, pin or tableId is required' });
-  }
+type JoinCreds = { qrToken?: string; pin?: string; tableId?: string };
+type TableRef = { id: string; venueId: string; label: string };
+type JoinTarget =
+  | { ok: true; venueId: string; venueName: string; table: TableRef }
+  | { ok: false; status: number; error: string };
 
-  const cleanSlug = venueSlug.trim();
-  const cleanPin = pin?.trim();
-  const cleanQr = qrToken?.trim();
-  const cleanTableId = tableId?.trim();
+/**
+ * Which table a set of join credentials points at, and who owns it.
+ *
+ * `createFallback` belongs to /join alone: the TV board's QR names the bar and no
+ * table, so a join still has to land somewhere. /preview runs it off, because
+ * answering "where would this seat you?" must not build a table on the way.
+ */
+async function findJoinTarget(
+  venueSlug: string,
+  creds: JoinCreds,
+  opts: { createFallback?: boolean } = {},
+): Promise<JoinTarget> {
+  const cleanPin = creds.pin?.trim();
+  const cleanQr = creds.qrToken?.trim();
+  const cleanTableId = creds.tableId?.trim();
 
-  let venue = await prisma.venue.findFirst({
-    where: {
-      OR: [
-        { slug: { equals: cleanSlug, mode: 'insensitive' } },
-        { name: { equals: cleanSlug, mode: 'insensitive' } },
-        { id: cleanSlug },
-      ],
-    },
-  });
+  let venue = await resolveVenue(venueSlug);
+  if (!venue) return { ok: false, status: 404, error: `Venue '${venueSlug}' not found` };
 
-  // Fallback if venue not found by exact slug - try to find by name fragment
-  if (!venue) {
-    venue = await prisma.venue.findFirst({
-      where: {
-        OR: [
-          { slug: { contains: cleanSlug, mode: 'insensitive' } },
-          { name: { contains: cleanSlug, mode: 'insensitive' } },
-        ],
-      },
-    }) || await prisma.venue.findFirst();
-  }
-
-  if (!venue) return res.status(404).json({ error: `Venue '${venueSlug}' not found` });
-
-  // requireAuth only proves the JWT signature. A token whose user row was
-  // deleted (test cleanup, account removal) would blow the foreign key on
-  // Attendance below, so answer it here with something the app can recover from.
-  const actor = await prisma.user.findUnique({
-    where: { id: req.auth!.userId },
-    select: { id: true },
-  });
-  if (!actor) return res.status(401).json({ error: 'Sesión expirada — vuelve a entrar' });
-
-  let table: { id: string; venueId: string; label: string } | null = null;
+  let table: TableRef | null = null;
 
   if (cleanTableId) {
     // Direct pick: the table has to belong to the venue the app is naming.
@@ -134,19 +113,46 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
     });
   }
 
-  if (!table) {
-    if (cleanPin) {
-      return res.status(404).json({ error: `Table PIN '${cleanPin}' not found at ${venue.name}` });
-    }
-    if (cleanTableId) {
-      return res.status(404).json({ error: 'Esa mesa ya no está en la lista — pide el QR al personal' });
-    }
-    const newPin = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
-    const newQrToken = randomBytes(16).toString('hex');
-    table = await prisma.table.create({
-      data: { venueId: venue.id, label: 'Escenario / General', pin: newPin, qrToken: newQrToken },
-    });
+  if (table) return { ok: true, venueId: venue.id, venueName: venue.name, table };
+
+  if (cleanPin) {
+    return { ok: false, status: 404, error: `Table PIN '${cleanPin}' not found at ${venue.name}` };
   }
+  if (cleanTableId) {
+    return { ok: false, status: 404, error: 'Esa mesa ya no está en la lista — pide el QR al personal' };
+  }
+  if (!opts.createFallback) {
+    return { ok: false, status: 404, error: 'Esa mesa ya no está en la lista — pide el QR al personal' };
+  }
+
+  const newPin = String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6, '0');
+  const newQrToken = randomBytes(16).toString('hex');
+  const created = await prisma.table.create({
+    data: { venueId: venue.id, label: 'Escenario / General', pin: newPin, qrToken: newQrToken },
+  });
+  return { ok: true, venueId: venue.id, venueName: venue.name, table: created };
+}
+
+tablesRouter.post('/join', requireAuth, async (req, res) => {
+  const parsed = joinSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const { qrToken, pin, tableId, venueSlug } = parsed.data;
+  if (!qrToken && !pin && !tableId) {
+    return res.status(400).json({ error: 'qrToken, pin or tableId is required' });
+  }
+
+  // requireAuth only proves the JWT signature. A token whose user row was
+  // deleted (test cleanup, account removal) would blow the foreign key on
+  // Attendance below, so answer it here with something the app can recover from.
+  const actor = await prisma.user.findUnique({
+    where: { id: req.auth!.userId },
+    select: { id: true },
+  });
+  if (!actor) return res.status(401).json({ error: 'Sesión expirada — vuelve a entrar' });
+
+  const found = await findJoinTarget(venueSlug, { qrToken, pin, tableId }, { createFallback: true });
+  if (!found.ok) return res.status(found.status).json({ error: found.error });
+  const { venueId, table } = found;
 
   // 3.2 Vote Integrity: persist table attendance for today's session
   const startOfToday = new Date();
@@ -167,7 +173,23 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
     console.error('[tables] attendance write failed', err);
   }
 
-  return res.json({ tableId: table.id, venueId: venue.id, label: table.label });
+  return res.json({ tableId: table.id, venueId, label: table.label });
+});
+
+// Where a set of credentials would seat this patron — without seating them. The
+// app asks this before it moves someone who already owns a table tonight, so
+// scanning another table's QR is a decision they make, not a silent relocation.
+tablesRouter.post('/preview', requireAuth, async (req, res) => {
+  const parsed = joinSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
+  const { qrToken, pin, tableId, venueSlug } = parsed.data;
+  if (!qrToken && !pin && !tableId) {
+    return res.status(400).json({ error: 'qrToken, pin or tableId is required' });
+  }
+
+  const found = await findJoinTarget(venueSlug, { qrToken, pin, tableId });
+  if (!found.ok) return res.status(found.status).json({ error: found.error });
+  return res.json({ venueId: found.venueId, tableId: found.table.id, label: found.table.label });
 });
 
 // List the venue's tables so the interactive 3D scene can label + target them,

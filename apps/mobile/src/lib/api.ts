@@ -155,6 +155,14 @@ export const api = {
       body: JSON.stringify({ venueSlug, ...credentials }),
     }),
 
+  // Where these credentials would seat this patron, without seating them — so the
+  // wizard can ask before it moves someone who already owns a table tonight.
+  previewTable: (venueSlug: string, credentials: { pin: string } | { qrToken: string } | { tableId: string }) =>
+    request<{ tableId: string; venueId: string; label: string }>('/tables/preview', {
+      method: 'POST',
+      body: JSON.stringify({ venueSlug, ...credentials }),
+    }),
+
   // Public table list. Asked anonymously on purpose: browsing which tables a bar
   // has should not mint a guest account before the patron picks one.
   listTables: (venueSlug: string) =>

@@ -4,6 +4,9 @@ import type { AuthUser } from './api';
 const TOKEN_KEY = 'karaokebo:token';
 const USER_KEY = 'karaokebo:user';
 const CREW_KEY = 'karaokebo:crew';
+const TABLE_KEY = 'karaokebo:table';
+
+export type StoredTable = { venueId: string; tableId: string; label: string };
 
 export const authStore = {
   getToken: () => AsyncStorage.getItem(TOKEN_KEY),
@@ -17,5 +20,14 @@ export const authStore = {
   // bio, and read back to pick the mascot shown around the app.
   getCrew: () => AsyncStorage.getItem(CREW_KEY),
   setCrew: (crewId: string) => AsyncStorage.setItem(CREW_KEY, crewId),
-  clear: () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, CREW_KEY]),
+  // A table is this person's seat for the whole night, and until now it lived
+  // only in navigation params — so a reload walked them back through the wizard
+  // to ask for another song. On the phone, the seat survives the reload.
+  getTable: async (): Promise<StoredTable | null> => {
+    const raw = await AsyncStorage.getItem(TABLE_KEY);
+    return raw ? (JSON.parse(raw) as StoredTable) : null;
+  },
+  setTable: (table: StoredTable) => AsyncStorage.setItem(TABLE_KEY, JSON.stringify(table)),
+  clearTable: () => AsyncStorage.removeItem(TABLE_KEY),
+  clear: () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, CREW_KEY, TABLE_KEY]),
 };

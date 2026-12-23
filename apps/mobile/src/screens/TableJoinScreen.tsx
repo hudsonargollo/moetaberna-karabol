@@ -211,6 +211,10 @@ export function TableJoinScreen({ navigation }: Props) {
   const scannedRef = useRef(false);
   const [name, setName] = useState('');
   const [storedName, setStoredName] = useState<string | null>(null);
+  // A QR that points somewhere other than the table this phone already owns for
+  // tonight is a change of plans, so it gets asked for rather than taken.
+  const [moveAsk, setMoveAsk] = useState<{ target: { tableId: string; label: string }; current: string } | null>(null);
+  const moveAnswerRef = useRef<((value: 'go' | 'stay') => void) | null>(null);
   // Where the patron is about to be sat, held until the name step confirms it.
   const pendingRef = useRef<Credentials | null>(arrival.credentials);
   // Which rung the name step hands them back to; null when a QR linked them in.
@@ -258,7 +262,10 @@ export function TableJoinScreen({ navigation }: Props) {
           : 'qrToken' in credentials
             ? { qrToken: credentials.qrToken.trim() }
             : { tableId: credentials.tableId.trim() };
-      const { venueId, tableId } = await api.joinTable(cleanSlug, credentialsClean);
+      const { venueId, tableId, label } = await api.joinTable(cleanSlug, credentialsClean);
+      // The seat is theirs for the whole night, so it goes on the phone: a reload
+      // lands them back at their table instead of at the wizard's front door.
+      await authStore.setTable({ venueId, tableId, label });
       navigation.replace('Home', { venueId, tableId });
     } catch (err: any) {
       const msg = err?.message?.replace(/^\d+\s*/, '') || 'No pudimos entrar a esa mesa — pide el QR al personal';
@@ -354,7 +361,42 @@ export function TableJoinScreen({ navigation }: Props) {
       setStep('pick');
       return;
     }
+    if ((await askBeforeMoving(credentials)) === 'stay') {
+      const seated = await authStore.getTable();
+      if (seated) {
+        navigation.replace('Home', { venueId: seated.venueId, tableId: seated.tableId });
+        return;
+      }
+      setStep('pick');
+      return;
+    }
     await join(credentials);
+  }
+
+  /**
+   * The seat is this person's for the whole night, so a scan that points at a
+   * different table has to be confirmed — never taken silently. 'go' means there
+   * was nothing to ask, or they chose to move; 'stay' means they kept their table.
+   */
+  async function askBeforeMoving(credentials: Credentials): Promise<'go' | 'stay'> {
+    const seated = await authStore.getTable();
+    if (!seated) return 'go';
+
+    // A preview that failed must never block a join that would still work.
+    const target = await api.previewTable(slugRef.current, credentials).catch(() => null);
+    if (!target || target.tableId === seated.tableId) return 'go';
+
+    return new Promise((resolve) => {
+      moveAnswerRef.current = resolve;
+      setMoveAsk({ target, current: seated.label });
+    });
+  }
+
+  function answerMove(value: 'go' | 'stay') {
+    const resolve = moveAnswerRef.current;
+    moveAnswerRef.current = null;
+    setMoveAsk(null);
+    resolve?.(value);
   }
 
   function askName(credentials: Credentials, from: 'pick' | 'scan') {
@@ -452,6 +494,33 @@ export function TableJoinScreen({ navigation }: Props) {
           </View>
           <Text style={styles.railText}>PASO {stepNo} DE {total}</Text>
         </View>
+
+        {moveAsk && (
+          <View style={styles.moveCard}>
+            <Text style={styles.moveTitle}>¿Cambiar de mesa?</Text>
+            <Text style={styles.moveText}>
+              Esta noche ya estás en <Text style={styles.moveSeat}>{moveAsk.current}</Text>, y el QR que leíste es de{' '}
+              <Text style={styles.moveSeat}>{moveAsk.target.label}</Text>.
+            </Text>
+            <Text style={styles.moveHint}>
+              Tu lugar, tu nombre y tus puntos siguen en tu mesa. Cambiar solo tiene sentido si te sentaste en otra.
+            </Text>
+            <View style={styles.moveActions}>
+              <Pressable
+                style={({ pressed }) => [styles.moveBtn, pressed && styles.moveBtnPressed]}
+                onPress={() => answerMove('stay')}
+              >
+                <Text style={styles.moveBtnText}>Volver a mi mesa</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [styles.moveBtnGhost, pressed && styles.moveBtnPressed]}
+                onPress={() => answerMove('go')}
+              >
+                <Text style={styles.moveBtnGhostText}>Sí, cambiar</Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
 
         {step === 'welcome' && (
           <>
@@ -645,7 +714,7 @@ export function TableJoinScreen({ navigation }: Props) {
             <Button
               title={submitting ? 'ENTRANDO…' : 'ENTRAR AL SHOW'}
               onPress={confirmName}
-              disabled={submitting || !name.trim()}
+              disabled={submitting || !name.trim() || Boolean(moveAsk)}
               loading={submitting}
             />
           </>
@@ -768,5 +837,28 @@ const styles = StyleSheet.create({
   cornerTR: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
   cornerBL: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 },
   cornerBR: { bottom: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
+  moveCard: {
+    borderWidth: 1,
+    borderColor: colors.gold,
+    backgroundColor: colors.surface,
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  moveTitle: { color: colors.ink, fontSize: 20, fontWeight: '800' },
+  moveText: { color: colors.inkSoft, fontSize: 14, lineHeight: 20 },
+  moveSeat: { color: colors.gold, fontWeight: '800' },
+  moveHint: { color: colors.inkFaint, fontSize: 11 },
+  moveActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  moveBtn: { flex: 1, backgroundColor: colors.lime, paddingVertical: spacing.md, alignItems: 'center' },
+  moveBtnText: { color: colors.limeInk, fontSize: 14, fontWeight: '800', textAlign: 'center' },
+  moveBtnGhost: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.lineStrong,
+    paddingVertical: spacing.md,
+    alignItems: 'center',
+  },
+  moveBtnGhostText: { color: colors.ink, fontSize: 14, fontWeight: '700', textAlign: 'center' },
+  moveBtnPressed: { opacity: 0.75 },
   error: { color: colors.danger, fontSize: 13 },
 });

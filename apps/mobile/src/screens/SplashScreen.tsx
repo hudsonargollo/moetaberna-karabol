@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
+import { authStore } from '../lib/authStore';
 import { karabol } from '../assets/karabol';
 import { colors, spacing } from '../theme';
 
@@ -29,9 +30,26 @@ export function SplashScreen({ navigation }: Props) {
   // A scanned QR already answered the question this screen asks. Only TableJoin
   // reads the link, so parking a patron here makes them tap through to the screen
   // that knows their table — and "Solo mirar la lista" throws the scan away.
+  //
+  // A phone that already owns a seat goes straight back to it. The table is theirs
+  // for the whole night, so reopening the app to ask for another song must not
+  // make them walk the wizard again.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.location) return;
-    if (/[?&]slug=/.test(window.location.search || '')) navigation.replace('TableJoin');
+    if (/[?&]slug=/.test(window.location.search || '')) {
+      navigation.replace('TableJoin');
+      return;
+    }
+    let alive = true;
+    Promise.all([authStore.getToken(), authStore.getTable()])
+      .then(([token, table]) => {
+        if (!alive || !token || !table) return;
+        navigation.replace('Home', { venueId: table.venueId, tableId: table.tableId });
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, [navigation]);
 
   const shadowRadius = glow.interpolate({ inputRange: [0, 1], outputRange: [16, 34] });
