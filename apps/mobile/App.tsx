@@ -85,7 +85,7 @@ export default function App() {
             }}
           >
             <Stack.Screen name="Splash" component={SplashScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="Auth" component={AuthScreen} options={{ title: 'Welcome' }} />
+            <Stack.Screen name="Auth" component={AuthScreen} options={{ headerShown: false }} />
             <Stack.Screen name="CrewPick" component={CrewPickScreen} options={{ title: 'Elige tu crew' }} />
             <Stack.Screen name="TableJoin" component={TableJoinScreen} options={{ title: 'Tu mesa' }} />
             <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
@@ -93,11 +93,11 @@ export default function App() {
             <Stack.Screen name="YourTurn" component={YourTurnScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Battle" component={BattleScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="Performance" component={PerformanceScreen} options={{ title: 'Your turn!' }} />
+            <Stack.Screen name="Performance" component={PerformanceScreen} options={{ title: '¡Te toca!' }} />
             <Stack.Screen name="Vote" component={VoteScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Winner" component={WinnerScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: 'Ranking' }} />
-            <Stack.Screen name="Wallet" component={WalletScreen} options={{ title: 'My rewards' }} />
+            <Stack.Screen name="Wallet" component={WalletScreen} options={{ title: 'Mis premios' }} />
           </Stack.Navigator>
         </NavigationContainer>
       </View>
