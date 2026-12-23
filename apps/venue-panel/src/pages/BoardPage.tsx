@@ -9,6 +9,9 @@ import elpirataPose from '../assets/crew/elpirata-04.webp';
 import { API_URL } from '../lib/config';
 
 const POLL_MS = 4000;
+// Both hero cards hold this long — the title card before a song and the handover
+// after one — so the room can read the name and the song before the stage moves.
+const CARD_SECONDS = 10;
 const YT_ORIGIN = 'https://www.youtube.com';
 
 interface BoardEntry {
@@ -95,11 +98,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const [soundOn, setSoundOn] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
 
-  // Splash screen state (7 seconds on song change)
+  // Splash screen state (CARD_SECONDS on song change)
   const [splashSong, setSplashSong] = useState<BoardEntry | null>(null);
   const [showSplash, setShowSplash] = useState<boolean>(false);
 
-  // Who is up next, held on screen for 7 seconds the moment the video ends, so
+  // Who is up next, held on screen for CARD_SECONDS the moment the video ends, so
   // the room reads the next name instead of YouTube's suggested-videos wall.
   const [endCard, setEndCard] = useState<BoardEntry | null>(null);
 
@@ -196,6 +199,10 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   nowPlayingRef.current = nowPlaying;
   const upcoming = data?.entries.filter((e) => e.status === 'PENDING') ?? [];
   upcomingRef.current = upcoming;
+  // The song the next singer will take the stage with. The side TV reads it out
+  // while the current one is still playing, so a table can decide before their
+  // song is already up.
+  const nextUp = upcoming[0] ?? null;
 
   // The stage is dark between songs while a ballot is open, so this is the window
   // the interlude fills. Derived from the queue alone, never a local timer: a clock
@@ -235,8 +242,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     return () => clearInterval(timer);
   }, [data?.voting?.closesAt]);
 
-  // Hold the title card on screen for 7 seconds while the track stays paused, so
-  // the singer hears their song from the first note rather than from note seven.
+  // Hold the title card on screen for CARD_SECONDS while the track stays paused, so
+  // the singer hears their song from the first note rather than seconds into it.
   useEffect(() => {
     if (nowPlaying && nowPlaying.id !== lastPlayedSongIdRef.current) {
       lastPlayedSongIdRef.current = nowPlaying.id;
@@ -250,7 +257,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       const splashTimer = setTimeout(() => {
         setShowSplash(false);
         ytCommand(playerRef.current?.contentWindow, 'playVideo');
-      }, 7000);
+      }, CARD_SECONDS * 1000);
 
       return () => clearTimeout(splashTimer);
     }
@@ -348,7 +355,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   };
 
   /**
-   * The video ended. Cover the player with the next singer for 7 seconds before
+   * The video ended. Cover the player with the next singer for CARD_SECONDS before
    * asking the bar to move on, so YouTube's suggested-videos wall never reaches
    * the TV; with nobody queued the screen falls back to the idle QR splash.
    */
@@ -366,7 +373,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       endCardRef.current = null;
       setEndCard(null);
       triggerAutoAdvance();
-    }, 7000);
+    }, CARD_SECONDS * 1000);
   };
 
   // YouTube player event handling (auto-skip unplayable, time sync, auto-advance on ended)
@@ -472,7 +479,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       onMouseLeave={() => setSidebarHovered(false)}
     >
       <div className="board-stage">
-        {/* Title card: 7 seconds on the song that is about to start */}
+        {/* Title card: CARD_SECONDS on the song that is about to start */}
         {showSplash && splashSong && (
           <div className="board-splash">
             <div className="board-splash-bg-glow" />
@@ -488,7 +495,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           </div>
         )}
 
-        {/* Handover card: 7 seconds on the next singer while the queue moves on */}
+        {/* Handover card: CARD_SECONDS on the next singer while the queue moves on */}
         {endCard && !showSplash && (
           <div className="board-splash board-splash--next">
             <div className="board-splash-bg-glow" />
@@ -505,7 +512,29 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           </div>
         )}
 
-        <div className="board-video-wrap">
+        <div className={`board-video-wrap${voting && !nowPlaying ? ' board-video-wrap--voting' : ''}`}>
+          {/* A TV of its own on the side of the stage: the room reads the song the
+              next singer will take here while the current one plays, instead of
+              guessing what is coming from the list rail. */}
+          {nowPlaying && !voting && nextUp && (
+            <div className="board-next-tv">
+              <div className="board-next-tv-screen">
+                <div className="board-next-tv-tag">📺 A PUNTO</div>
+                <div className="board-next-tv-singer">🎤 {nextUp.singerName || 'Cantante'}</div>
+                <div className="board-next-tv-title">{cleanSongTitle(nextUp.title)}</div>
+                <div className="board-next-tv-meta">
+                  <span className="table-chip">{seatOf(nextUp)}</span>
+                  {nextUp.mode !== 'SOLO' && (
+                    <span className={`board-next-tv-mode ${nextUp.mode === 'BATTLE' ? 'battle' : 'duo'}`}>
+                      {nextUp.mode === 'BATTLE' ? '⚔️ BATTLE' : '👥 DÚO'}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="board-next-tv-chin">MOE TV · open mic en vivo</div>
+            </div>
+          )}
+
           {nowPlaying ? (
             <>
               <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
@@ -526,7 +555,10 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   onClick={enableSound}
                   style={{
                     position: 'absolute',
-                    top: 24,
+                    // Bottom-left, above the info strip: the top-left corner belongs
+                    // to the A PUNTO side TV, and a pill over it hides the song the
+                    // next singer is taking.
+                    bottom: 68,
                     left: 24,
                     zIndex: 40,
                     background: 'var(--lime, #C6FF3D)',
