@@ -10,4 +10,6 @@ export const VENUE_SLUG = process.env.EXPO_PUBLIC_VENUE_SLUG ?? 'moetaberna';
 // matching apps/api's GOOGLE_CLIENT_ID (same client, both sides check the same audience).
 // AuthScreen logs the redirect URI to add to that client's Authorized redirect URIs
 // on first run — Google rejects the sign-in request until it's whitelisted there.
-export const GOOGLE_CLIENT_ID = '867375962703-qd3ms77tvi8ap89j690esho9bvdulj5v.apps.googleusercontent.com';
+// Swapping this client means swapping the api's GOOGLE_CLIENT_ID/SECRET in the same
+// deploy: an id_token issued for one audience fails verification against the other.
+export const GOOGLE_CLIENT_ID = '522416738037-fr6kqqrg2a7njcn2br5kdda9i84f767g.apps.googleusercontent.com';

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import type { RootStackParamList } from '../../App';
 import { api } from '../lib/api';
 import { authStore } from '../lib/authStore';
-import { GOOGLE_CLIENT_ID } from '../lib/config';
+import { GOOGLE_CLIENT_ID, API_URL } from '../lib/config';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { MascotBlock } from '../components/MascotBlock';
@@ -31,6 +31,10 @@ const discovery = {
 // without its trailing slash, so the string is built from the origin instead: same host the
 // patron is already on, one shape, nothing inferring the path.
 const redirectUri = `${(typeof window !== 'undefined' && window.location?.origin) || ''}/app/`;
+
+// Terms and privacy live on the site root, next to /app/ — the same host the patron is
+// already on, so the links follow the API host instead of hardcoding a domain.
+const siteBase = API_URL.replace(/\/api\/?$/, '');
 
 // 3.1 The account gate. Nobody reaches the show without an account, and Google
 // is the front door: one tap, and the name the TV board prints is the one on
@@ -178,7 +182,8 @@ export function AuthScreen({ navigation }: Props) {
         {error && <Text style={styles.error}>{error}</Text>}
 
         <Text style={styles.mcText}>
-          <Text style={styles.mcLink}>Términos</Text> · <Text style={styles.mcLink}>Privacidad</Text>
+          <Text style={styles.mcLink} onPress={() => void Linking.openURL(`${siteBase}/terms`)}>Términos</Text> ·{' '}
+          <Text style={styles.mcLink} onPress={() => void Linking.openURL(`${siteBase}/privacidad`)}>Privacidad</Text>
         </Text>
       </ScrollView>
     </Screen>
