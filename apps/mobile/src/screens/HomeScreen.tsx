@@ -13,15 +13,6 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
-// Sample-only until there's a "trending at this venue" endpoint.
-const TRENDING = [
-  { n: '01', title: 'Llorando se fue', artist: 'Los Kjarkas', tag: 'HOT', color: colors.lime, why: '12 veces esta semana' },
-  { n: '02', title: 'De Música Ligera', artist: 'Soda Stereo', tag: 'CLASSIC', color: colors.cyan, why: 'versión original 1981' },
-  { n: '03', title: 'Bohemian Rhapsody', artist: 'Queen', tag: 'EPIC', color: colors.purple, why: 'nota alta al final' },
-  { n: '04', title: 'Como la flor', artist: 'Selena', tag: 'DUET', color: colors.magenta, why: '2 voces marcadas' },
-  { n: '05', title: 'La Bamba', artist: 'Ritchie Valens', tag: 'PARTY', color: colors.lime, why: 'pista bailable' },
-];
-
 type Step = 0 | 1 | 2 | 3;
 type Mode = 'solo' | 'duo' | 'battle';
 type PickRow = { n: string; title: string; artist: string; tag: string; color: string; why: string; video?: YoutubeResult };
@@ -50,9 +41,9 @@ export function HomeScreen({ route, navigation }: Props) {
   const [liveSearching, setLiveSearching] = useState(false);
   const searchSeq = useRef(0);
 
-  // The five TRENDING titles below are a shelf, not a library: a patron who
-  // types a song we never listed used to read "Sin resultados" and give up,
-  // because only the Enter key reached YouTube. Search as they type instead.
+  // Search as they type: the query is the only source of results, so a patron
+  // who asks for a song we never listed still gets YouTube's answer instead of
+  // "Sin resultados" from a shelf of canned titles.
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
@@ -178,9 +169,7 @@ export function HomeScreen({ route, navigation }: Props) {
     why: 'toca para confirmar',
     video: v,
   }));
-  const matches: PickRow[] = typing
-    ? liveRows
-    : TRENDING.filter((t) => t.title.toLowerCase().includes(query.trim().toLowerCase()));
+  const matches: PickRow[] = typing ? liveRows : [];
 
   return (
     <View style={styles.screen}>
@@ -247,29 +236,9 @@ export function HomeScreen({ route, navigation }: Props) {
             </Pressable>
           </View>
 
-          {/* The host stands in this slack: the rail drops to the bar's floor and
-              Eliana fills the middle of the screen behind the cards. */}
+          {/* The host stands in this slack: Eliana fills the middle of the screen
+              behind the cards, down to the bar's floor. */}
           <View style={styles.spacer} />
-
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionLabel}>HOT EN TU BAR</Text>
-            <Text style={styles.aiTag}>✦ MOE AI</Text>
-          </View>
-          <FlatList
-            horizontal
-            style={styles.hotScroll}
-            data={TRENDING}
-            keyExtractor={(item) => item.n}
-            contentContainerStyle={styles.hotList}
-            showsHorizontalScrollIndicator={false}
-            renderItem={({ item }) => (
-              <Pressable style={styles.hotCard} onPress={() => chooseTitle(item.title)}>
-                <Text style={[styles.hotTag, { color: item.color, borderColor: item.color }]}>{item.tag}</Text>
-                <Text style={styles.hotTitle} numberOfLines={2}>{item.title}</Text>
-                <Text style={styles.hotArtist}>{item.artist}</Text>
-              </Pressable>
-            )}
-          />
 
           <BottomNav active="Home" navigation={navigation} venueId={venueId} tableId={tableId} />
           </View>
@@ -313,9 +282,8 @@ export function HomeScreen({ route, navigation }: Props) {
               </View>
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionLabel}>
-                  {typing ? (liveSearching ? 'BUSCANDO…' : 'RESULTADOS') : 'TRENDING EN TU BAR'}
+                  {typing ? (liveSearching ? 'BUSCANDO…' : 'RESULTADOS') : 'ESCRIBE PARA BUSCAR'}
                 </Text>
-                <Text style={styles.aiTag}>✦ ORDENADO POR MOE AI</Text>
               </View>
               <FlatList
                 data={matches}
@@ -327,11 +295,11 @@ export function HomeScreen({ route, navigation }: Props) {
                       ? 'Buscando versiones…'
                       : typing
                         ? 'Sin resultados — prueba con el artista y el título.'
-                        : 'Sin resultados.'}
+                        : 'Escribe el nombre de la canción y te buscamos la versión karaoke.'}
                   </Text>
                 }
                 renderItem={({ item }) => (
-                  <Pressable style={styles.songRow} onPress={() => (item.video ? pickLive(item.video) : chooseTitle(item.title))}>
+                  <Pressable style={styles.songRow} onPress={() => item.video && pickLive(item.video)}>
                     <Text style={[styles.songN, { color: item.color }]}>{item.n}</Text>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.songTitle}>{item.title}</Text>
@@ -476,15 +444,6 @@ const styles = StyleSheet.create({
   dualBtnText: { fontSize: 12, fontWeight: '700' },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: spacing.xl, marginTop: spacing.lg },
   sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2 },
-  aiTag: { color: colors.purple, fontSize: 10, letterSpacing: 0.5 },
-  // flexGrow: 0 keeps the rail the height of its cards — otherwise the horizontal
-  // list eats the leftover screen and every card stretches into an empty column.
-  hotScroll: { flexGrow: 0 },
-  hotList: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.sm },
-  hotCard: { width: 140, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line, padding: spacing.sm },
-  hotTag: { fontSize: 10, borderWidth: 1, alignSelf: 'flex-start', paddingVertical: 2, paddingHorizontal: 6 },
-  hotTitle: { color: colors.ink, fontSize: 13, fontWeight: '600', marginTop: spacing.sm },
-  hotArtist: { color: colors.inkFaint, fontSize: 11 },
 
   pickerHeader: { paddingTop: spacing.xl, paddingHorizontal: spacing.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   pickerBack: { flexDirection: 'row', alignItems: 'center' },
