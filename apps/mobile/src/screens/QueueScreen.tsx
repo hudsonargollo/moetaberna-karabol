@@ -12,14 +12,14 @@ import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { EqBars } from '../components/EqBars';
-import { karabol } from '../assets/karabol';
+import { pickDuo } from '../lib/crew';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Queue'>;
 
-// El Pirata comments on the queue — tapping him cycles the line, matching
+// The crew comments on the queue — tapping them cycles the line, matching
 // the mockup's mascot commentary (no backend for this, just flavor text).
-const ELPIRATA_LINES = [
+const CREW_LINES = [
   '¡Qué notón! Next up en la lista 🎤',
   'Nadie se salva de cantar esta noche.',
   '¡Ese aplauso se sintió hasta la barra!',
@@ -35,6 +35,7 @@ export function QueueScreen({ route, navigation }: Props) {
   const [nowPlaying, setNowPlaying] = useState<QueueEntry | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lineIdx, setLineIdx] = useState(0);
+  const [pose] = useState(pickDuo);
 
   useEffect(() => {
     ballotStore.focus(venueId, tableId);
@@ -82,9 +83,9 @@ export function QueueScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      {/* An empty list is still the bar: El Pirata waits behind the rows. */}
+      {/* An empty list is still the bar: the crew waits behind the rows. */}
       <View pointerEvents="none" style={styles.hostBackdrop}>
-        <Image source={karabol.crew.elpirata[1]} style={styles.hostFigure} resizeMode="contain" />
+        <Image source={pose.img} style={styles.hostFigure} resizeMode="contain" />
       </View>
       <View style={styles.layerContent}>
       <View style={styles.header}>
@@ -99,13 +100,13 @@ export function QueueScreen({ route, navigation }: Props) {
       {nowPlaying && (
         <View style={styles.nowCard}>
           <MascotBlock
-            label="EL PIRATA"
+            label="MOE'S MOTTE"
             accent={colors.gold}
             variant="figure"
             size={118}
-            aspect={karabol.crewAspect.elpirata[5]}
-            source={karabol.crew.elpirata[5]}
-            onTap={() => setLineIdx((n) => (n + 1) % ELPIRATA_LINES.length)}
+            aspect={pose.aspect}
+            source={pose.img}
+            onTap={() => setLineIdx((n) => (n + 1) % CREW_LINES.length)}
           />
           <View style={{ flex: 1 }}>
             <Text style={styles.nowLabel}>AHORA CANTA</Text>
@@ -119,7 +120,7 @@ export function QueueScreen({ route, navigation }: Props) {
           </View>
           <TypedBubble
             accent={colors.gold}
-            text={ELPIRATA_LINES[lineIdx]}
+            text={CREW_LINES[lineIdx]}
             style={{ position: 'absolute', top: -14, right: 8 }}
           />
         </View>

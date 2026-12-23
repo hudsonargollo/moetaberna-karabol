@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useGoogleLogin } from '@react-oauth/google';
 import { api } from '../lib/api';
-import { LoginScene } from '../components/LoginScene';
 import { BrandMark } from '../components/BrandMark';
 
 export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
@@ -40,7 +39,6 @@ export function Login({ onLoggedIn }: { onLoggedIn: (token: string) => void }) {
 
   return (
     <div className="login-wrap">
-      <LoginScene />
       <form onSubmit={submit} className="login-card">
         <BrandMark variant="hero" />
         <h1>Entrar al panel</h1>

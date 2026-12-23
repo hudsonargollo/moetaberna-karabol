@@ -9,7 +9,7 @@ import { ballotStore } from '../lib/ballotStore';
 import { joinVenue } from '../lib/socket';
 import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
-import { karabol } from '../assets/karabol';
+import { pickDuo } from '../lib/crew';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Vote'>;
@@ -24,6 +24,7 @@ export function VoteScreen({ route, navigation }: Props) {
   const [closed, setClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState<number | null>(null);
+  const [pose] = useState(pickDuo);
 
   const reload = useCallback(() => {
     api
@@ -98,7 +99,7 @@ export function VoteScreen({ route, navigation }: Props) {
 
       {!entry ? (
         <View style={styles.center}>
-          <MascotBlock label="EL PIRATA" accent={colors.gold} variant="figure" size={172} aspect={karabol.crewAspect.elpirata[1]} source={karabol.crew.elpirata[1]} />
+          <MascotBlock label="MOE'S MOTTE" accent={colors.gold} variant="figure" size={172} aspect={pose.aspect} source={pose.img} />
           <Text style={styles.empty}>Nadie está cantando ahora mismo.</Text>
           <Text style={styles.emptyHint}>Te avisamos aquí en cuanto termine la canción.</Text>
         </View>

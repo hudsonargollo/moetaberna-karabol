@@ -6,6 +6,7 @@ import wordmarkHero from '../assets/wordmark.webp';
 import elianaPose from '../assets/crew/eliana-02.webp';
 import elpirataPose from '../assets/crew/elpirata-04.webp';
 
+import { pickDuo } from '../lib/duo';
 import { API_URL } from '../lib/config';
 
 const POLL_MS = 4000;
@@ -112,6 +113,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+  // Tonight's pair shot of the crew, stepped once per page load.
+  const [duoPose] = useState(pickDuo);
 
   // Splash screen state (CARD_SECONDS on song change)
   const [splashSong, setSplashSong] = useState<BoardEntry | null>(null);
@@ -498,7 +501,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         {showSplash && splashSong && (
           <div className="board-splash">
             <div className="board-splash-bg-glow" />
-            <img src={data?.logoUrl || elpirataPose} alt="" className="board-splash-mascot" />
+            <img src={data?.logoUrl || duoPose} alt="" className="board-splash-mascot" />
             <div className="board-splash-tag">⚡ ¡AHORA EN EL ESCENARIO!</div>
             <div className="board-splash-title scroll-text-wrap">
               <span className="scroll-text">{splashSong.title}</span>
@@ -515,7 +518,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         {endCard && !showSplash && (
           <div className="board-splash board-splash--next">
             <div className="board-splash-bg-glow" />
-            <img src={data?.logoUrl || elpirataPose} alt="" className="board-splash-mascot" />
+            <img src={data?.logoUrl || duoPose} alt="" className="board-splash-mascot" />
             <div className="board-splash-tag">🔥 EL PRÓXIMO TURNO</div>
             <div className="board-splash-performer board-splash-singer board-face-line">
               <SingerFace name={endCard.singerName} avatar={endCard.singerAvatar} size={52} />
@@ -827,6 +830,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         <div className="board-rows">
           {upcoming.length === 0 ? (
             <div className="board-empty-lista">
+              <img src={duoPose} alt="Moe's Motte" className="board-empty-duo" />
               <strong>La Lista está libre</strong>
               <p>Sé el primero en pedir canción y abrir el escenario</p>
             </div>

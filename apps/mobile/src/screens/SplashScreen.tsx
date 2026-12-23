@@ -1,20 +1,18 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { authStore } from '../lib/authStore';
+import { pickDuo } from '../lib/crew';
 import { karabol } from '../assets/karabol';
 import { colors, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 
-// Existing cutouts only: Eliana (arms crossed) + El Pirata (mic + thumbs up),
-// rendered at the same, larger size side by side.
-const ELIANA = karabol.crew.eliana[4];
-const PIRATA = karabol.crew.elpirata[1];
-
 export function SplashScreen({ navigation }: Props) {
   const glow = useRef(new Animated.Value(0)).current;
+  // The two owners photographed together, stepped on every page load.
+  const [pose] = useState(pickDuo);
 
   useEffect(() => {
     const loop = Animated.loop(
@@ -79,8 +77,7 @@ export function SplashScreen({ navigation }: Props) {
       <Image source={karabol.logo} style={styles.moeLogo} resizeMode="contain" />
 
       <View style={styles.duo}>
-        <Image source={ELIANA} style={styles.duoImg} resizeMode="contain" />
-        <Image source={PIRATA} style={styles.duoImg} resizeMode="contain" />
+        <Image source={pose.img} style={styles.duoImg} resizeMode="contain" />
       </View>
 
       <View style={styles.content}>
@@ -114,9 +111,9 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     paddingHorizontal: spacing.sm,
   },
-  // Both figures take the same share of the duo row's height so they render at
-  // the same size and scale up with the available space.
-  duoImg: { height: '92%', width: '48%', maxWidth: 200 },
+  // The pair shot keeps the row's full height so it reads as big as the two
+  // solos it replaced; `contain` centres the cutout inside the wider box.
+  duoImg: { height: '92%', width: '84%', maxWidth: 340 },
   content: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xl },
   openmic: { width: 230, height: 84, alignSelf: 'center' },
   tagline: { color: colors.ink, fontSize: 15, textAlign: 'center' },

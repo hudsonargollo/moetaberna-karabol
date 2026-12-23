@@ -4,7 +4,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
-import { karabol } from '../assets/karabol';
+import { pickDuo } from '../lib/crew';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'YourTurn'>;
@@ -26,6 +26,7 @@ const PREP_SECONDS = 10;
 export function YourTurnScreen({ route, navigation }: Props) {
   const { venueId, tableId, queueEntryId, title } = route.params;
   const [lineIdx, setLineIdx] = useState(0);
+  const [pose] = useState(pickDuo);
   const [secondsLeft, setSecondsLeft] = useState(PREP_SECONDS);
   const bar = useRef(new Animated.Value(0)).current;
 
@@ -45,12 +46,12 @@ export function YourTurnScreen({ route, navigation }: Props) {
 
       <View style={styles.mascotWrap}>
         <MascotBlock
-          label="ELIANA"
+          label="MOE'S MOTTE"
           accent={colors.magenta}
           variant="figure"
           size={330}
-          aspect={karabol.crewAspect.eliana[5]}
-          source={karabol.crew.eliana[5]}
+          aspect={pose.aspect}
+          source={pose.img}
           onTap={() => setLineIdx((n) => (n + 1) % HYPE_LINES.length)}
         />
         <View style={styles.otraTag}>

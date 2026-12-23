@@ -5,7 +5,7 @@ import type { RootStackParamList } from '../../App';
 import { api, type LeaderboardRow } from '../lib/api';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
-import { karabol } from '../assets/karabol';
+import { pickDuo } from '../lib/crew';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Leaderboard'>;
@@ -21,6 +21,7 @@ export function LeaderboardScreen({ route }: Props) {
   const { venueId } = route.params;
   const [scope, setScope] = useState<Scope>('tonight');
   const [rows, setRows] = useState<LeaderboardRow[] | null>(null);
+  const [pose] = useState(pickDuo);
 
   useEffect(() => {
     setRows(null);
@@ -34,9 +35,9 @@ export function LeaderboardScreen({ route }: Props) {
 
   return (
     <View style={styles.screen}>
-      {/* El Pirata waits at the podium behind the standings. */}
+      {/* The crew waits at the podium behind the standings. */}
       <View pointerEvents="none" style={styles.hostBackdrop}>
-        <Image source={karabol.crew.elpirata[2]} style={styles.hostFigure} resizeMode="contain" />
+        <Image source={pose.img} style={styles.hostFigure} resizeMode="contain" />
       </View>
       <View style={styles.layerContent}>
         <View style={styles.header}>
@@ -97,7 +98,7 @@ export function LeaderboardScreen({ route }: Props) {
         )}
 
         <View style={styles.mcRow}>
-          <MascotBlock label="EL PIRATA" accent={colors.gold} variant="figure" size={148} aspect={karabol.crewAspect.elpirata[3]} source={karabol.crew.elpirata[3]} />
+          <MascotBlock label="MOE'S MOTTE" accent={colors.gold} variant="figure" size={148} aspect={pose.aspect} source={pose.img} />
           <TypedBubble accent={colors.cyan} text="¿Quién se anima a subir al trono esta noche?" style={{ flex: 1, maxWidth: undefined }} />
         </View>
       </View>

@@ -39,3 +39,26 @@ export function pickHost(): CrewMember {
   }
   return CREW[(n - 1) % CREW.length];
 }
+
+export type DuoPose = { img: number; aspect: number };
+
+// Stepped on its own counter, so a pair shot changing does not shuffle who
+// answers the door. Held for the whole page load: every duo spot in the app
+// shows the same photo, and the next reload moves to the next one.
+let duoPose: DuoPose | null = null;
+
+export function pickDuo(): DuoPose {
+  if (duoPose) return duoPose;
+  const poses = karabol.crew.duo as number[];
+  const aspects = karabol.crewAspect.duo;
+  let n = 0;
+  try {
+    n = (parseInt(localStorage.getItem('moe.duoPose') ?? '0', 10) || 0) + 1;
+    localStorage.setItem('moe.duoPose', String(n));
+  } catch {
+    n = 1 + Math.floor(Math.random() * poses.length);
+  }
+  const i = (n - 1) % poses.length;
+  duoPose = { img: poses[i], aspect: aspects[i] };
+  return duoPose;
+}

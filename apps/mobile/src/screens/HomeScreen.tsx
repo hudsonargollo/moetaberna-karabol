@@ -10,6 +10,8 @@ import { syncAvatar } from '../lib/avatar';
 import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
 import { AvatarBlock } from '../components/AvatarBlock';
+import { RoomBackdrop } from '../components/RoomBackdrop';
+import { pickDuo } from '../lib/crew';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
@@ -17,6 +19,10 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 type Step = 0 | 1 | 2 | 3;
 type Mode = 'solo' | 'duo' | 'battle';
 type PickRow = { n: string; title: string; artist: string; tag: string; color: string; why: string; video?: YoutubeResult };
+
+// The pair figure only ever gets the slack left between the calls to action and
+// the nav rail, so it stays modest and the dashboard never needs to scroll.
+const DUO_H = 148;
 
 // 02 Home — Dashboard (step 0) plus a 3-step song picker: 1 search/browse,
 // 2 pick the real YouTube version (3.1 YouTube Integration), 3 confirm mode
@@ -28,6 +34,7 @@ export function HomeScreen({ route, navigation }: Props) {
   const [photo, setPhoto] = useState<string | null>(null);
   const [myEntry, setMyEntry] = useState<{ position: number; entry: QueueEntry } | null>(null);
   const [myRank, setMyRank] = useState<{ points: number; place: number } | null>(null);
+  const [pose] = useState(pickDuo);
 
   const [step, setStep] = useState<Step>(0);
   const [query, setQuery] = useState('');
@@ -185,6 +192,7 @@ export function HomeScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.screen}>
+      {step === 0 && <RoomBackdrop />}
       {step === 0 && (
         <>
           <View style={styles.header}>
@@ -244,9 +252,15 @@ export function HomeScreen({ route, navigation }: Props) {
             </Pressable>
           </View>
 
-          {/* The slack the host used to fill now simply keeps the ballot banner
-              and the nav rail pinned to the bottom of the screen. */}
-          <View style={styles.spacer} />
+          {/* The slack the host used to fill now carries tonight's pair shot and
+              keeps the ballot banner and the nav rail pinned to the bottom. */}
+          <View style={styles.spacer}>
+            <Image
+              source={pose.img}
+              style={{ width: Math.round(DUO_H * pose.aspect), height: DUO_H }}
+              resizeMode="contain"
+            />
+          </View>
 
           <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
 
@@ -404,7 +418,7 @@ export function HomeScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
-  spacer: { flexGrow: 1, minHeight: spacing.lg },
+  spacer: { flexGrow: 1, minHeight: spacing.lg, alignItems: 'center', justifyContent: 'flex-end' },
   header: { paddingTop: spacing.xl, paddingHorizontal: spacing.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerLeft: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
   eyebrow: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1.2, fontWeight: '600' },

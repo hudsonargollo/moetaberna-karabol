@@ -9,6 +9,7 @@ import { authStore } from '../lib/authStore';
 import { GOOGLE_CLIENT_ID, API_URL } from '../lib/config';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
+import { RoomBackdrop } from '../components/RoomBackdrop';
 import { pickHost } from '../lib/crew';
 import { karabol } from '../assets/karabol';
 import { colors, spacing } from '../theme';
@@ -133,6 +134,7 @@ export function AuthScreen({ navigation }: Props) {
 
   return (
     <Screen>
+      <RoomBackdrop scrim={0.55} />
       <View
         pointerEvents="none"
         style={[styles.hostFigure, { width: figureW, height: figureH, right: -Math.round(figureW * 0.2) }]}
