@@ -52,6 +52,9 @@ model User {
   email        String?  @unique
   passwordHash String?
   displayName  String?
+  // The patron's own photo, downscaled on the phone and stored as a data URL so
+  // the TV board can show a face instead of a bar mascot. Null means no photo.
+  avatar       String?
   role         Role     @default(PATRON)
   venueId      String? // null for PATRON / SUPER_ADMIN
   venue        Venue?   @relation(fields: [venueId], references: [id])

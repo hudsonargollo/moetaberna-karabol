@@ -242,13 +242,16 @@ queueRouter.post(
   },
 );
 
-function attachEtas<T extends { status: string; title?: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null } | null; singerName?: string }>(entries: T[]) {
+function attachEtas<T extends { status: string; title?: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null; avatar?: string | null } | null; singerName?: string }>(entries: T[]) {
   let pendingIdx = 0;
   return entries.map((e) => {
     const tableLabel = e.tableLabel || e.table?.label || 'Mesa Desconocida';
     const singerName = e.singerName || e.requestedBy?.displayName || 'Cantante';
+    // Flat next to singerName because that is how every board card already reads the
+    // singer; null means the patron never uploaded a photo, so the board shows initials.
+    const singerAvatar = e.requestedBy?.avatar ?? null;
     const title = e.title ? cleanSongTitle(e.title) : e.title;
-    const base = { ...e, title, tableLabel, singerName };
+    const base = { ...e, title, tableLabel, singerName, singerAvatar };
     if (e.status === 'PLAYING') {
       return { ...base, eta: 'AHORA' };
     }
@@ -382,7 +385,7 @@ queueRouter.get(
         orderBy: { position: 'asc' },
         include: {
           table: { select: { label: true } },
-          requestedBy: { select: { displayName: true } },
+          requestedBy: { select: { displayName: true, avatar: true } },
         },
       }),
       findOpenPerformance(venueId),
@@ -395,6 +398,7 @@ queueRouter.get(
           tableId: open.tableId,
           tableLabel: (open as any).table?.label || 'Mesa Desconocida',
           singerName: (open as any).requestedBy?.displayName || 'Cantante',
+          singerAvatar: (open as any).requestedBy?.avatar ?? null,
           closesAt: open.votingClosesAt,
           tally: await getTally(open.id),
         }
@@ -472,7 +476,7 @@ queueRouter.get(
         orderBy: { position: 'asc' },
         include: {
           table: { select: { label: true } },
-          requestedBy: { select: { displayName: true } },
+          requestedBy: { select: { displayName: true, avatar: true } },
         },
       }),
       findOpenPerformance(venueId),
@@ -485,6 +489,7 @@ queueRouter.get(
           tableId: open.tableId,
           tableLabel: (open as any).table?.label || 'Mesa Desconocida',
           singerName: (open as any).requestedBy?.displayName || 'Cantante',
+          singerAvatar: (open as any).requestedBy?.avatar ?? null,
           closesAt: open.votingClosesAt,
           tally: await getTally(open.id),
         }

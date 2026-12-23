@@ -3,7 +3,7 @@ import type { AuthUser } from './api';
 
 const TOKEN_KEY = 'karaokebo:token';
 const USER_KEY = 'karaokebo:user';
-const CREW_KEY = 'karaokebo:crew';
+const AVATAR_KEY = 'karaokebo:avatar';
 const TABLE_KEY = 'karaokebo:table';
 const ENTRY_KEY = 'karaokebo:entry';
 
@@ -17,10 +17,11 @@ export const authStore = {
     return raw ? (JSON.parse(raw) as AuthUser) : null;
   },
   setUser: (user: AuthUser) => AsyncStorage.setItem(USER_KEY, JSON.stringify(user)),
-  // Crew pick has no backend field yet — stored locally like the profile
-  // bio, and read back to pick the mascot shown around the app.
-  getCrew: () => AsyncStorage.getItem(CREW_KEY),
-  setCrew: (crewId: string) => AsyncStorage.setItem(CREW_KEY, crewId),
+  // The photo itself lives on the user row so the TV board can print it; this is
+  // only the copy the app paints before that round trip comes back.
+  getAvatar: () => AsyncStorage.getItem(AVATAR_KEY),
+  setAvatar: (avatar: string | null) =>
+    avatar === null ? AsyncStorage.removeItem(AVATAR_KEY) : AsyncStorage.setItem(AVATAR_KEY, avatar),
   // A table is this person's seat for the whole night, and until now it lived
   // only in navigation params — so a reload walked them back through the wizard
   // to ask for another song. On the phone, the seat survives the reload.
@@ -39,5 +40,5 @@ export const authStore = {
     if (raw) await AsyncStorage.removeItem(ENTRY_KEY);
     return raw;
   },
-  clear: () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, CREW_KEY, TABLE_KEY, ENTRY_KEY]),
+  clear: () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, AVATAR_KEY, TABLE_KEY, ENTRY_KEY]),
 };

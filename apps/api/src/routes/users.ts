@@ -1,8 +1,41 @@
 import { Router } from 'express';
+import { z } from 'zod';
 import { prisma } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 
 export const usersRouter = Router();
+
+// The phone downscales to a square before it gets here, so a photo that arrives bigger
+// than this is not a patron's selfie — it is someone posting through the endpoint.
+// express.json() caps every body at 100 kb, which is why the cap lives in characters.
+const AVATAR_MAX_CHARS = 90_000;
+// Raster only. An svg data URL is text, and text is what a renderer gets tricked into
+// running; the board never needs vector avatars.
+const AVATAR_SHAPE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=\s]+$/;
+
+const avatarSchema = z.object({ avatar: z.string().max(AVATAR_MAX_CHARS).nullable() });
+
+usersRouter.get('/me', requireAuth, async (req, res) => {
+  const user = await prisma.user.findUnique({
+    where: { id: req.auth!.userId },
+    select: { id: true, displayName: true, avatar: true },
+  });
+  if (!user) return res.status(404).json({ error: 'No such user' });
+  return res.json(user);
+});
+
+usersRouter.patch('/me/avatar', requireAuth, async (req, res) => {
+  const parsed = avatarSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Send { avatar: data} or null' });
+
+  const raw = parsed.data.avatar;
+  if (raw !== null) {
+    if (!AVATAR_SHAPE.test(raw)) return res.status(400).json({ error: 'Avatar must be a base64 jpeg, png or webp' });
+  }
+
+  await prisma.user.update({ where: { id: req.auth!.userId }, data: { avatar: raw } });
+  return res.json({ ok: true, bytes: raw ? raw.length : 0 });
+});
 
 // Profile/Home stats — real, computed from Score + QueueEntry. No battles
 // count here: there's no Battle model yet (BattleScreen is still a fixed

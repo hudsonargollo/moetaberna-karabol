@@ -5,10 +5,11 @@ import type { RootStackParamList } from '../../App';
 import { api, type UserStats } from '../lib/api';
 import { authStore } from '../lib/authStore';
 import { ballotStore } from '../lib/ballotStore';
-import { crewById } from '../lib/crew';
+import { canPickPhoto, pickPhoto, saveAvatar, syncAvatar } from '../lib/avatar';
+import { singerInitials } from '@karaokebo/shared';
 import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
-import { MascotBlock } from '../components/MascotBlock';
+import { AvatarBlock } from '../components/AvatarBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { karabol } from '../assets/karabol';
 import { colors, spacing, type } from '../theme';
@@ -23,8 +24,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Profile'>;
 export function ProfileScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [name, setName] = useState('');
-  const [crewName, setCrewName] = useState<string | null>(null);
-  const [crewId, setCrewId] = useState<string | null>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const [bio, setBio] = useState('Karaoke es vida, bro…');
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(bio);
@@ -36,12 +37,31 @@ export function ProfileScreen({ route, navigation }: Props) {
 
   useEffect(() => {
     authStore.getUser().then((u) => setName(u?.displayName ?? 'Cantante'));
-    authStore.getCrew().then((id) => {
-      setCrewId(id);
-      setCrewName(id ? crewById(id).name : null);
-    });
+    syncAvatar().then(setPhoto);
     api.getMyStats().then(setStats).catch(() => setStats(null));
   }, []);
+
+  async function choose() {
+    if (!canPickPhoto) return;
+    try {
+      const next = await pickPhoto();
+      if (next) await changePhoto(next);
+    } catch {
+      // Rejected file or a cancelled dialog: the tile simply keeps the current face.
+    }
+  }
+
+  async function changePhoto(next: string | null) {
+    setBusy(true);
+    try {
+      await saveAvatar(next);
+      setPhoto(next);
+    } catch {
+      // The upload is the only thing failing here: the tile keeps the old face.
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function logout() {
     await authStore.clear();
@@ -58,7 +78,7 @@ export function ProfileScreen({ route, navigation }: Props) {
       <View style={styles.header}>
         <View>
           <Text style={styles.name}>{name}</Text>
-          {crewName && <Text style={styles.crewLine}>Team {crewName}</Text>}
+          <Text style={styles.crewLine}>{photo ? 'Tu foto sale en el tablero' : 'Sin foto: el tablero solo ve tu nombre'}</Text>
           {editing ? (
             <TextInput
               style={styles.bioInput}
@@ -74,12 +94,9 @@ export function ProfileScreen({ route, navigation }: Props) {
             <Text style={styles.bio}>{bio}</Text>
           )}
         </View>
-        <MascotBlock
-          label={name.slice(0, 2) || '?'}
-          accent={colors.gold}
-          size={56}
-          source={crewId ? crewById(crewId).img : undefined}
-        />
+        <Pressable onPress={choose}>
+          <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.gold} size={56} />
+        </Pressable>
       </View>
 
       <View style={styles.statsGrid}>
@@ -115,6 +132,13 @@ export function ProfileScreen({ route, navigation }: Props) {
         <Pressable style={styles.linkBtn} onPress={() => navigation.navigate('Wallet')}>
           <Text style={styles.linkBtnText}>Ver mis premios</Text>
         </Pressable>
+        {canPickPhoto && (
+          <Pressable style={styles.linkBtn} onPress={() => (photo ? changePhoto(null) : choose())}>
+            <Text style={[styles.linkBtnText, { color: photo ? colors.danger : colors.lime }]}>
+              {busy ? 'GUARDANDO…' : photo ? 'Quitar mi foto' : 'Subir mi foto'}
+            </Text>
+          </Pressable>
+        )}
         <Pressable style={styles.linkBtn} onPress={logout}>
           <Text style={[styles.linkBtnText, { color: colors.danger }]}>Cerrar sesión</Text>
         </Pressable>

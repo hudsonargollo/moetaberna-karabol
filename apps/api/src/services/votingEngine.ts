@@ -209,6 +209,6 @@ export async function findOpenPerformance(venueId: string) {
   return prisma.queueEntry.findFirst({
     where: { venueId, status: 'COMPLETED', score: null, votingClosesAt: { gt: new Date() } },
     orderBy: { completedAt: 'desc' },
-    include: { table: { select: { label: true } }, requestedBy: { select: { displayName: true } } },
+    include: { table: { select: { label: true } }, requestedBy: { select: { displayName: true, avatar: true } } },
   });
 }

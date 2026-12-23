@@ -66,6 +66,7 @@ export interface AuthUser {
   id: string;
   role: string;
   displayName: string;
+  avatar?: string | null;
 }
 
 // One row of the bar's table list, as GET /tables returns it.
@@ -95,8 +96,10 @@ export interface QueueEntry {
   /** Present on the rows the queue endpoint returns; absent on the open ballot. */
   tableLabel?: string;
   singerName?: string;
+  /** The patron's own photo, when they added one. Null means the tile shows initials. */
+  singerAvatar?: string | null;
   /** The open ballot endpoint carries the singer here instead of `singerName`. */
-  requestedBy?: { displayName: string | null } | null;
+  requestedBy?: { displayName: string | null; avatar?: string | null } | null;
   votingClosesAt?: string | null;
 }
 
@@ -211,6 +214,12 @@ export const api = {
   getWallet: () => request<WalletItem[]>('/wallet'),
 
   getMyStats: () => request<UserStats>('/users/me/stats'),
+
+  // The face the TV board prints next to the name. The server keeps it, so a
+  // different phone sees the same photo; null clears it back to initials.
+  me: () => request<{ id: string; displayName: string | null; avatar: string | null }>('/users/me'),
+  setAvatar: (avatar: string | null) =>
+    request<{ ok: boolean; bytes: number }>('/users/me/avatar', { method: 'PATCH', body: JSON.stringify({ avatar }) }),
 
   getLeaderboard: (venueId: string, scope: 'tonight' | 'all' = 'tonight') =>
     request<{ scope: string; ranking: LeaderboardRow[] }>(`/venues/${venueId}/leaderboard?scope=${scope}`),

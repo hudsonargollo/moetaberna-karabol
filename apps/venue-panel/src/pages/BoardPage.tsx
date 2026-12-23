@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { VOTE_OPTIONS, cleanSongTitle } from '@karaokebo/shared';
+import { VOTE_OPTIONS, cleanSongTitle, singerInitials } from '@karaokebo/shared';
 import stageWide from '../assets/stage.webp';
 import logo from '../assets/logo.webp';
 import wordmarkHero from '../assets/wordmark.webp';
@@ -19,6 +19,7 @@ interface BoardEntry {
   tableId: string;
   tableLabel?: string;
   singerName?: string;
+  singerAvatar?: string | null;
   title: string;
   youtubeVideoId: string;
   status: 'PENDING' | 'PLAYING' | 'COMPLETED' | 'SKIPPED';
@@ -33,6 +34,7 @@ interface BoardVoting {
   tableId: string;
   tableLabel?: string;
   singerName?: string;
+  singerAvatar?: string | null;
   closesAt: string | null;
   tally: { value: number; voteCount: number; averageVote: number | null; distribution: number[] };
 }
@@ -52,6 +54,19 @@ interface InterludeTrack {
   youtubeVideoId: string;
   title: string;
   label: string;
+}
+
+// The singer's own face. A patron who never added a photo stays a pair of
+// initials in the same disc — the bar's hosts are not stand-ins for a person.
+function SingerFace({ name, avatar, size = 44 }: { name?: string; avatar?: string | null; size?: number }) {
+  const style = { width: size, height: size, fontSize: Math.round(size * 0.36) };
+  return avatar ? (
+    <img src={avatar} alt="" className="board-face" style={style} />
+  ) : (
+    <span className="board-face board-face--empty" style={style}>
+      {singerInitials(name)}
+    </span>
+  );
 }
 
 // IFrame Player API error codes that mean "this video will not play here".
@@ -488,8 +503,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <div className="board-splash-title scroll-text-wrap">
               <span className="scroll-text">{splashSong.title}</span>
             </div>
-            <div className="board-splash-performer">
-              🎤 {splashSong.singerName || 'Cantante'} · {seatOf(splashSong)}
+            <div className="board-splash-performer board-face-line">
+              <SingerFace name={splashSong.singerName} avatar={splashSong.singerAvatar} size={52} />
+              <span>🎤 {splashSong.singerName || 'Cantante'} · {seatOf(splashSong)}</span>
             </div>
             <div className="board-splash-progress" />
           </div>
@@ -501,8 +517,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <div className="board-splash-bg-glow" />
             <img src={data?.logoUrl || elpirataPose} alt="" className="board-splash-mascot" />
             <div className="board-splash-tag">🔥 EL PRÓXIMO TURNO</div>
-            <div className="board-splash-performer board-splash-singer">
-              🎤 {endCard.singerName || 'Cantante'} · {seatOf(endCard)}
+            <div className="board-splash-performer board-splash-singer board-face-line">
+              <SingerFace name={endCard.singerName} avatar={endCard.singerAvatar} size={52} />
+              <span>🎤 {endCard.singerName || 'Cantante'} · {seatOf(endCard)}</span>
             </div>
             <div className="board-splash-title scroll-text-wrap">
               <span className="scroll-text">{endCard.title}</span>
@@ -520,7 +537,10 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <div className="board-next-tv">
               <div className="board-next-tv-screen">
                 <div className="board-next-tv-tag">📺 A PUNTO</div>
-                <div className="board-next-tv-singer">🎤 {nextUp.singerName || 'Cantante'}</div>
+                <div className="board-next-tv-singer board-face-line">
+                  <SingerFace name={nextUp.singerName} avatar={nextUp.singerAvatar} size={34} />
+                  <span>🎤 {nextUp.singerName || 'Cantante'}</span>
+                </div>
                 <div className="board-next-tv-title">{cleanSongTitle(nextUp.title)}</div>
                 <div className="board-next-tv-meta">
                   <span className="table-chip">{seatOf(nextUp)}</span>
@@ -684,8 +704,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 <span className="board-ballot-tag">🗳️ VOTA LO QUE ACABAS DE OÍR</span>
                 <span className={`board-ballot-clock${secondsLeft <= 10 ? ' urgent' : ''}`}>{secondsLeft}s</span>
               </div>
-              <div className="board-ballot-who">
-                🎤 {voting.singerName || 'Cantante'} · {seatOf(voting)}
+              <div className="board-ballot-who board-face-line">
+                <SingerFace name={voting.singerName} avatar={voting.singerAvatar} size={56} />
+                <span>🎤 {voting.singerName || 'Cantante'} · {seatOf(voting)}</span>
               </div>
               <div className="board-ballot-title scroll-text-wrap">
                 <span className="scroll-text">{cleanSongTitle(voting.title)}</span>
@@ -818,6 +839,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 </div>
                 <div className="board-row-text">
                   <div className="board-row-name">
+                    <SingerFace name={entry.singerName} avatar={entry.singerAvatar} size={28} />
                     <span className="singer-label">🎤 {entry.singerName || 'Cantante'}</span>
                     <span className="table-chip">{seatOf(entry)}</span>
                     {entry.mode !== 'SOLO' && (

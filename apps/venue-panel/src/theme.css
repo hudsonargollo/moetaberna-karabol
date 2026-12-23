@@ -804,6 +804,36 @@ table.data-table tr:hover td { background: var(--surface-2); }
   border-radius: 999px;
 }
 
+/* The photo a patron added at the door, printed beside their name. Round and
+   hard-edged so it survives being read from the back of the bar. */
+.board-face {
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  border: 2px solid color-mix(in srgb, var(--cyan) 55%, transparent);
+  background: rgba(0, 0, 0, 0.45);
+}
+
+/* No photo yet: the same disc filled with initials, so nothing shifts when one
+   is uploaded mid-night. */
+.board-face--empty {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: var(--cyan);
+  line-height: 1;
+}
+
+/* A singer line that carries a face keeps the name on the disc's centre line. */
+.board-face-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+
 .board-splash-progress {
   position: absolute;
   bottom: 0;

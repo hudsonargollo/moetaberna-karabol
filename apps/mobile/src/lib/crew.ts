@@ -5,8 +5,6 @@ export type CrewMember = {
   id: string;
   name: string;
   img: number;
-  /** Tighter face crop for small avatars — falls back to `img` when absent. */
-  head?: number;
   /** width ÷ height of `img`, so a figure-sized MascotBlock can reserve the right column. */
   aspect: number;
   accent: string;
@@ -23,11 +21,6 @@ export const CREW: CrewMember[] = [
 
 export function crewById(id: string | null): CrewMember {
   return CREW.find((c) => c.id === id) ?? CREW[0];
-}
-
-export function crewAvatar(id: string | null): number {
-  const c = crewById(id);
-  return c.head ?? c.img;
 }
 
 /**

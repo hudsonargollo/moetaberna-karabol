@@ -29,6 +29,17 @@ export function resolveConsecutiveLimit(activeTableCount: number): number {
 }
 
 /**
+ * Two letters to stand in for a singer who has no photo — the TV board and the
+ * phone both show these, so a name reads the same on both screens.
+ */
+export function singerInitials(name: string | null | undefined): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[1][0]).toUpperCase();
+}
+
+/**
  * Cleans YouTube karaoke video titles to show artist and song cleanly
  * without noise words, tags, track numbers, or brackets.
  */

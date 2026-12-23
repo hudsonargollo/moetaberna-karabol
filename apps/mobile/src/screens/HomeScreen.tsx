@@ -1,16 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { cleanSongTitle } from '@karaokebo/shared';
+import { cleanSongTitle, singerInitials } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type PerformanceMode, type QueueEntry, type YoutubeResult } from '../lib/api';
 import { authStore } from '../lib/authStore';
 import { ballotStore } from '../lib/ballotStore';
-import { crewAvatar } from '../lib/crew';
+import { syncAvatar } from '../lib/avatar';
 import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
-import { MascotBlock } from '../components/MascotBlock';
-import { karabol } from '../assets/karabol';
+import { AvatarBlock } from '../components/AvatarBlock';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
@@ -26,7 +25,7 @@ export function HomeScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [name, setName] = useState('');
   const [singerName, setSingerName] = useState('');
-  const [crewImg, setCrewImg] = useState<number>(karabol.crew.eliana[1]);
+  const [photo, setPhoto] = useState<string | null>(null);
   const [myEntry, setMyEntry] = useState<{ position: number; entry: QueueEntry } | null>(null);
   const [myRank, setMyRank] = useState<{ points: number; place: number } | null>(null);
 
@@ -83,7 +82,7 @@ export function HomeScreen({ route, navigation }: Props) {
       setName(disp);
       setSingerName(disp);
     });
-    authStore.getCrew().then((id) => setCrewImg(crewAvatar(id)));
+    syncAvatar().then(setPhoto);
   }, []);
 
   useEffect(() => {
@@ -187,14 +186,10 @@ export function HomeScreen({ route, navigation }: Props) {
   return (
     <View style={styles.screen}>
       {step === 0 && (
-        <View style={styles.layer}>
-          <View pointerEvents="none" style={styles.hostBackdrop}>
-            <Image source={crewImg} style={styles.hostFigure} resizeMode="contain" />
-          </View>
-          <View style={styles.layerContent}>
+        <>
           <View style={styles.header}>
             <View style={styles.headerLeft}>
-              <MascotBlock label={name.slice(0, 2)} accent={colors.lime} size={48} source={crewImg} />
+              <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.lime} size={48} />
               <View>
                 <Text style={styles.eyebrow}>KARAOKE NIGHT</Text>
                 <Text style={styles.greeting}>Hola, {name}</Text>
@@ -219,7 +214,7 @@ export function HomeScreen({ route, navigation }: Props) {
 
           {myEntry && (
             <Pressable style={styles.turnCard} onPress={() => navigation.navigate('Queue', { venueId, tableId })}>
-              <MascotBlock label="EL PIRATA" accent={colors.gold} size={52} source={karabol.crew.elpirata[1]} />
+              <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.gold} size={52} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.turnLabel}>TU TURNO</Text>
                 <Text style={styles.turnTitle}>#{myEntry.position} en la lista</Text>
@@ -249,15 +244,14 @@ export function HomeScreen({ route, navigation }: Props) {
             </Pressable>
           </View>
 
-          {/* The host stands in this slack: Eliana fills the middle of the screen
-              behind the cards, down to the bar's floor. */}
+          {/* The slack the host used to fill now simply keeps the ballot banner
+              and the nav rail pinned to the bottom of the screen. */}
           <View style={styles.spacer} />
 
           <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
 
           <BottomNav active="Home" navigation={navigation} venueId={venueId} tableId={tableId} />
-          </View>
-        </View>
+        </>
       )}
 
       {step > 0 && (
@@ -410,13 +404,6 @@ export function HomeScreen({ route, navigation }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
-  // The host stands in the room behind the dashboard instead of only as a header
-  // chip: same cutout, scaled up, dimmed so the cards and text stay readable.
-  layer: { flex: 1, position: 'relative' },
-  // Full-bleed host: head in the open band above the HOT rail, legs behind it.
-  hostBackdrop: { position: 'absolute', right: -12, bottom: 52, width: 232, height: 528, opacity: 0.26, zIndex: 0 },
-  hostFigure: { width: '100%', height: '100%' },
-  layerContent: { flex: 1, position: 'relative', zIndex: 1 },
   spacer: { flexGrow: 1, minHeight: spacing.lg },
   header: { paddingTop: spacing.xl, paddingHorizontal: spacing.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerLeft: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },

@@ -9,7 +9,6 @@ import { authStore } from '../lib/authStore';
 import { GOOGLE_CLIENT_ID, API_URL } from '../lib/config';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
-import { MascotBlock } from '../components/MascotBlock';
 import { pickHost } from '../lib/crew';
 import { karabol } from '../assets/karabol';
 import { colors, spacing } from '../theme';
@@ -47,6 +46,13 @@ export function AuthScreen({ navigation }: Props) {
   const [googleError, setGoogleError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [host] = useState(pickHost);
+
+  // The host stands in the right margin of the gate instead of in the reading column:
+  // head at the wordmark, feet at the Google button, shoulder running off the edge.
+  // The band is measured from the top of the screen, not the viewport, because the copy
+  // above the button is flow-sized and always lands in the same place.
+  const figureH = 424;
+  const figureW = Math.round(figureH * host.aspect);
 
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
@@ -89,7 +95,7 @@ export function AuthScreen({ navigation }: Props) {
       .then(async ({ token, user, isNewUser }) => {
         await authStore.setToken(token);
         await authStore.setUser(user);
-        navigation.replace(isNewUser ? 'CrewPick' : 'TableJoin');
+        navigation.replace(isNewUser ? 'AvatarPick' : 'TableJoin');
       })
       .catch((err) => {
         // An unconfigured server (no GOOGLE_CLIENT_SECRET yet) or an refused code
@@ -117,7 +123,7 @@ export function AuthScreen({ navigation }: Props) {
       const { token, user } = await api.quickJoin(trimmed);
       await authStore.setToken(token);
       await authStore.setUser(user);
-      navigation.replace('CrewPick');
+      navigation.replace('AvatarPick');
     } catch {
       setError('No se pudo crear tu cuenta. Intenta de nuevo.');
     } finally {
@@ -127,6 +133,12 @@ export function AuthScreen({ navigation }: Props) {
 
   return (
     <Screen>
+      <View
+        pointerEvents="none"
+        style={[styles.hostFigure, { width: figureW, height: figureH, right: -Math.round(figureW * 0.2) }]}
+      >
+        <Image source={host.img} style={styles.hostImage} resizeMode="contain" />
+      </View>
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Image source={karabol.wordmark} style={styles.brand} resizeMode="contain" />
         <View style={styles.headBlock}>
@@ -137,9 +149,7 @@ export function AuthScreen({ navigation }: Props) {
           </Text>
         </View>
 
-        <View style={styles.hostWrap}>
-          <MascotBlock label={host.name} accent={host.accent} variant="figure" size={172} aspect={host.aspect} source={host.img} />
-        </View>
+        <View style={styles.hostBand} />
 
         <Pressable
           onPress={() => promptAsync()}
@@ -193,10 +203,16 @@ export function AuthScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   body: { gap: spacing.md, paddingBottom: spacing.xxl },
   brand: { width: 190, height: 120, alignSelf: 'center' },
-  headBlock: { gap: 4 },
+  headBlock: { gap: 4, paddingRight: 86 },
   title: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5, lineHeight: 30 },
   sub: { color: colors.inkFaint, fontSize: 13, lineHeight: 19 },
-  hostWrap: { alignItems: 'center' },
+  // Sits behind the copy in Screen's padding box: top:0 is the wordmark's own line, and
+  // the height reaches the Google button. Outside the ScrollView so the shoulder can
+  // bleed past the screen edge instead of being clipped by the scroll container.
+  hostFigure: { position: 'absolute', top: 0, zIndex: 0 },
+  hostImage: { width: '100%', height: '100%' },
+  // Keeps the button where it was while the host moved out of the reading column.
+  hostBand: { height: 172 },
   googleBtn: {
     flexDirection: 'row',
     alignItems: 'center',

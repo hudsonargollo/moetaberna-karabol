@@ -5,7 +5,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ballotStore } from './src/lib/ballotStore';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
-import { CrewPickScreen } from './src/screens/CrewPickScreen';
+import { AvatarPickScreen } from './src/screens/AvatarPickScreen';
 import { TableJoinScreen } from './src/screens/TableJoinScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { QueueScreen } from './src/screens/QueueScreen';
@@ -24,7 +24,7 @@ import { colors } from './src/theme';
 export type RootStackParamList = {
   Splash: undefined;
   Auth: undefined;
-  CrewPick: undefined;
+  AvatarPick: undefined;
   TableJoin: undefined;
   Home: { venueId: string; tableId: string };
   Queue: { venueId: string; tableId: string };
@@ -86,7 +86,7 @@ export default function App() {
           >
             <Stack.Screen name="Splash" component={SplashScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Auth" component={AuthScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="CrewPick" component={CrewPickScreen} options={{ title: 'Elige tu crew' }} />
+            <Stack.Screen name="AvatarPick" component={AvatarPickScreen} options={{ title: 'Tu foto' }} />
             <Stack.Screen name="TableJoin" component={TableJoinScreen} options={{ title: 'Tu mesa' }} />
             <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Queue" component={QueueScreen} options={{ headerShown: false }} />
