@@ -42,7 +42,20 @@ export function SplashScreen({ navigation }: Props) {
       .then(([token, user, table]) => {
         if (!alive) return;
         if (/[?&]code=/.test(search)) {
-          navigation.replace('Auth');
+          // Google comes home to the bare redirect URI, so the seat the patron scanned
+          // — held on the device before the round trip — goes back onto the address
+          // before any screen reads it.
+          authStore
+            .takeEntry()
+            .then((pending) => {
+              if (!alive) return;
+              if (pending && /[?&](slug|qr|pin)=/.test(pending)) {
+                const merged = `${pending}${pending.endsWith('?') ? '' : '&'}${search.replace(/^\?/, '')}`;
+                window.history.replaceState(null, '', `${window.location.pathname}${merged}`);
+              }
+              navigation.replace('Auth');
+            })
+            .catch(() => alive && navigation.replace('Auth'));
           return;
         }
         if (token && table) {

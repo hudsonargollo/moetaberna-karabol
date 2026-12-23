@@ -5,6 +5,7 @@ const TOKEN_KEY = 'karaokebo:token';
 const USER_KEY = 'karaokebo:user';
 const CREW_KEY = 'karaokebo:crew';
 const TABLE_KEY = 'karaokebo:table';
+const ENTRY_KEY = 'karaokebo:entry';
 
 export type StoredTable = { venueId: string; tableId: string; label: string };
 
@@ -29,5 +30,14 @@ export const authStore = {
   },
   setTable: (table: StoredTable) => AsyncStorage.setItem(TABLE_KEY, JSON.stringify(table)),
   clearTable: () => AsyncStorage.removeItem(TABLE_KEY),
-  clear: () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, CREW_KEY, TABLE_KEY]),
+  // A table QR seats the patron with ?slug=…/?qr=…, but a Google round trip comes back
+  // on the fixed redirect URI and cannot carry them. The arrival is held here until the
+  // browser lands and re-attached before any screen reads the address.
+  stashEntry: (search: string) => AsyncStorage.setItem(ENTRY_KEY, search),
+  takeEntry: async (): Promise<string | null> => {
+    const raw = await AsyncStorage.getItem(ENTRY_KEY);
+    if (raw) await AsyncStorage.removeItem(ENTRY_KEY);
+    return raw;
+  },
+  clear: () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, CREW_KEY, TABLE_KEY, ENTRY_KEY]),
 };

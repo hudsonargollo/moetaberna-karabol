@@ -26,12 +26,11 @@ const discovery = {
   tokenEndpoint: 'https://oauth2.googleapis.com/token',
 };
 
-// The app is served from /app/, so this resolves to exactly
-// https://moe.clubemkt.digital/app/ on the deployed build. Naming the path
-// rather than letting the library guess the current URL is what makes the
-// address stable enough to whitelist once in Google Console — and a QR arrival
-// adds ?slug=…/… after the exchange, not before it.
-const redirectUri = AuthSession.makeRedirectUri({ path: '/app/' });
+// Google matches a redirect URI byte for byte, so the address to whitelist is exactly the
+// one this screen sends. makeRedirectUri was seen returning the same build's URI with and
+// without its trailing slash, so the string is built from the origin instead: same host the
+// patron is already on, one shape, nothing inferring the path.
+const redirectUri = `${(typeof window !== 'undefined' && window.location?.origin) || ''}/app/`;
 
 // 3.1 The account gate. Nobody reaches the show without an account, and Google
 // is the front door: one tap, and the name the TV board prints is the one on
@@ -60,6 +59,11 @@ export function AuthScreen({ navigation }: Props) {
   );
 
   useEffect(() => {
+    // A QR arrival carries the seat in the address and Google returns to the fixed
+    // redirect URI without it, so the arrival is held on the device as soon as the gate
+    // is up — before any round trip, and whichever door the patron takes.
+    const search = typeof window !== 'undefined' ? window.location.search : '';
+    if (/[?&](slug|qr|pin)=/.test(search)) void authStore.stashEntry(search);
     if (__DEV__) console.log('[auth] Google redirect URI to whitelist:', redirectUri);
   }, []);
 
