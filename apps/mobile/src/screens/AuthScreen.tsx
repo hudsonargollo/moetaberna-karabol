@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
@@ -26,20 +26,22 @@ const discovery = {
   tokenEndpoint: 'https://oauth2.googleapis.com/token',
 };
 
-const redirectUri = AuthSession.makeRedirectUri();
+// The app is served from /app/, so this resolves to exactly
+// https://moe.clubemkt.digital/app/ on the deployed build. Naming the path
+// rather than letting the library guess the current URL is what makes the
+// address stable enough to whitelist once in Google Console — and a QR arrival
+// adds ?slug=…/… after the exchange, not before it.
+const redirectUri = AuthSession.makeRedirectUri({ path: '/app/' });
 
-// Moe Taberna open-mic sign-in: the primary path is a name-only quick join
-// (bar-goers scan the table QR and type a name — no password, no email, no
-// Google). Google is kept only as an optional secondary for patrons who want
-// to carry their account across venues. The server mints a fresh name-only
-// PATRON and returns a token, so this screen never handles a secret.
-// The login form features one owner at a time — Eliana or El Pirata — and the
-// pick comes from the shared rotation in lib/crew, which alternates so
-// consecutive loads show the other one.
-
+// 3.1 The account gate. Nobody reaches the show without an account, and Google
+// is the front door: one tap, and the name the TV board prints is the one on
+// their Google profile. The name-only path underneath is not a shortcut around
+// the gate — it creates the same kind of account, for the patron who has no
+// Google on this device or whose sign-in the browser refused.
 export function AuthScreen({ navigation }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [googleError, setGoogleError] = useState<string | null>(null);
   const [name, setName] = useState('');
   const [host] = useState(pickHost);
 
@@ -63,12 +65,12 @@ export function AuthScreen({ navigation }: Props) {
 
   useEffect(() => {
     if (response?.type !== 'success') {
-      if (response?.type === 'error') setError('No se pudo entrar con Google');
+      if (response?.type === 'error') setGoogleError('Google no terminó de entrar. Puedes seguir con tu nombre.');
       return;
     }
     const code = response.params.code;
     if (!code) {
-      setError('Google no devolvió un código válido');
+      setGoogleError('Google no devolvió un código válido. Puedes seguir con tu nombre.');
       return;
     }
 
@@ -81,14 +83,24 @@ export function AuthScreen({ navigation }: Props) {
         await authStore.setUser(user);
         navigation.replace(isNewUser ? 'CrewPick' : 'TableJoin');
       })
-      .catch(() => setError('No se pudo entrar con Google'))
+      .catch((err) => {
+        // An unconfigured server (no GOOGLE_CLIENT_SECRET yet) or an refused code
+        // both mean the same thing to the patron: this door is shut tonight, the
+        // other one works. Never leave them stranded on a gate with no way in.
+        const msg = err instanceof Error ? err.message : '';
+        setGoogleError(
+          msg.startsWith('500') || msg.includes('not configured')
+            ? 'Google todavía no está activo en este bar. Entra con tu nombre.'
+            : 'Google no terminó de entrar. Puedes seguir con tu nombre.',
+        );
+      })
       .finally(() => setSubmitting(false));
   }, [response, navigation]);
 
   async function quickJoin() {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Escribe tu nombre para entrar');
+      setError('Escribe tu nombre para crear tu cuenta');
       return;
     }
     setSubmitting(true);
@@ -106,72 +118,91 @@ export function AuthScreen({ navigation }: Props) {
   }
 
   return (
-    <Screen center>
-      <Image source={karabol.wordmark} style={styles.brand} resizeMode="contain" />
-      <Text style={styles.title}>Open Mic{'\n'}en vivo</Text>
-      <Text style={styles.sub}>Escanea el QR de tu mesa y entra con solo tu nombre. Sin contraseñas.</Text>
+    <Screen>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <Image source={karabol.wordmark} style={styles.brand} resizeMode="contain" />
+        <View style={styles.headBlock}>
+          <Text style={styles.title}>Crea tu cuenta</Text>
+          <Text style={styles.sub}>
+            Para entrar al open mic necesitas una. Con Google queda lista en un toque — el nombre de tu cuenta es el que
+            el bar canta cuando subes.
+          </Text>
+        </View>
 
-      <View style={styles.hostWrap}>
-        <MascotBlock label={host.name} accent={host.accent} variant="figure" size={228} aspect={host.aspect} source={host.img} />
-        <Text style={[styles.hostLine, { color: host.accent }]}>
-          {host.name}: {host.line}
-        </Text>
-      </View>
+        <View style={styles.hostWrap}>
+          <MascotBlock label={host.name} accent={host.accent} variant="figure" size={172} aspect={host.aspect} source={host.img} />
+        </View>
 
-      {error && <Text style={styles.error}>{error}</Text>}
+        <Pressable
+          onPress={() => promptAsync()}
+          disabled={!request || submitting}
+          style={({ pressed }) => [styles.googleBtn, { opacity: pressed || !request || submitting ? 0.65 : 1 }]}
+        >
+          <Text style={styles.googleMark}>G</Text>
+          <Text style={styles.googleText}>Continuar con Google</Text>
+        </Pressable>
 
-      <TextInput
-        style={styles.input}
-        placeholder="Tu nombre"
-        placeholderTextColor={colors.inkFaint}
-        value={name}
-        onChangeText={setName}
-        autoCapitalize="words"
-        autoCorrect={false}
-        maxLength={40}
-        editable={!submitting}
-        onSubmitEditing={quickJoin}
-        returnKeyType="go"
-      />
+        {googleError && <Text style={styles.googleNotice}>{googleError}</Text>}
 
-      <Button
-        title="Entrar al open mic"
-        onPress={quickJoin}
-        loading={submitting}
-        disabled={submitting || !name.trim()}
-      />
+        <View style={styles.orRow}>
+          <View style={styles.orLine} />
+          <Text style={styles.orText}>o entra con tu nombre</Text>
+          <View style={styles.orLine} />
+        </View>
 
-      <View style={styles.orRow}>
-        <View style={styles.orLine} />
-        <Text style={styles.orText}>o</Text>
-        <View style={styles.orLine} />
-      </View>
+        <TextInput
+          style={styles.input}
+          placeholder="Tu nombre"
+          placeholderTextColor={colors.inkFaint}
+          value={name}
+          onChangeText={setName}
+          autoCapitalize="words"
+          autoCorrect={false}
+          maxLength={40}
+          editable={!submitting}
+          onSubmitEditing={quickJoin}
+          returnKeyType="go"
+        />
 
-      <Pressable
-        onPress={() => GOOGLE_CLIENT_ID && promptAsync()}
-        disabled={!request || submitting || !GOOGLE_CLIENT_ID}
-        style={({ pressed }) => [styles.googleBtn, { opacity: pressed || !GOOGLE_CLIENT_ID ? 0.6 : 1 }]}
-      >
-        <Text style={styles.googleText}>Continuar con Google</Text>
-      </Pressable>
+        <Button
+          title="Crear cuenta y entrar"
+          onPress={quickJoin}
+          loading={submitting}
+          disabled={submitting || !name.trim()}
+        />
 
-      <View style={styles.mcRow}>
+        {error && <Text style={styles.error}>{error}</Text>}
+
         <Text style={styles.mcText}>
-          <Text style={styles.mcLink}>Términos</Text> ·{' '}
-          <Text style={styles.mcLink}>Privacidad</Text>
+          <Text style={styles.mcLink}>Términos</Text> · <Text style={styles.mcLink}>Privacidad</Text>
         </Text>
-      </View>
+      </ScrollView>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  brand: { width: 240, height: 150, marginBottom: spacing.md },
-  title: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5, lineHeight: 30, textAlign: 'center' },
-  sub: { color: colors.inkFaint, fontSize: 14, textAlign: 'center', marginTop: spacing.xs, marginBottom: spacing.lg },
-  error: { color: colors.danger, fontSize: 13, marginBottom: spacing.sm },
+  body: { gap: spacing.md, paddingBottom: spacing.xxl },
+  brand: { width: 190, height: 120, alignSelf: 'center' },
+  headBlock: { gap: 4 },
+  title: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5, lineHeight: 30 },
+  sub: { color: colors.inkFaint, fontSize: 13, lineHeight: 19 },
+  hostWrap: { alignItems: 'center' },
+  googleBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.ink,
+    paddingVertical: 15,
+  },
+  googleMark: { color: colors.lime, fontSize: 19, fontWeight: '900', width: 18, textAlign: 'center' },
+  googleText: { color: colors.bg, fontWeight: '800', fontSize: 15 },
+  googleNotice: { color: colors.gold, fontSize: 12, lineHeight: 17 },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
+  orLine: { flex: 1, height: 1, backgroundColor: colors.line },
+  orText: { color: colors.inkFaint, fontSize: 11, letterSpacing: 0.4 },
   input: {
-    width: '100%',
     backgroundColor: colors.surface2,
     color: colors.ink,
     borderWidth: 1,
@@ -179,31 +210,10 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     paddingHorizontal: 14,
     fontSize: 16,
+    marginTop: spacing.md,
     marginBottom: spacing.md,
   },
-  orRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, width: '100%', marginVertical: spacing.md },
-  orLine: { flex: 1, height: 1, backgroundColor: colors.line },
-  orText: { color: colors.inkFaint, fontSize: 12 },
-  googleBtn: {
-    width: '100%',
-    paddingVertical: 12,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-  },
-  googleText: { color: colors.ink, fontWeight: '600', fontSize: 14 },
-  mcRow: {
-    position: 'absolute',
-    bottom: spacing.xl,
-    left: spacing.xl,
-    right: spacing.xl,
-    flexDirection: 'row',
-    gap: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  hostWrap: { alignItems: 'center', marginBottom: spacing.md },
-  hostLine: { fontSize: 12, fontWeight: '700', marginTop: spacing.xs, textAlign: 'center' },
-  mcText: { flex: 1, color: colors.inkFaint, fontSize: 11, lineHeight: 16, textAlign: 'center' },
+  error: { color: colors.danger, fontSize: 13, marginTop: spacing.sm },
+  mcText: { color: colors.inkFaint, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: spacing.md },
   mcLink: { color: colors.ink, textDecorationLine: 'underline' },
 });
