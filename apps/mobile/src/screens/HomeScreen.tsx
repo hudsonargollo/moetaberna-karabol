@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { cleanSongTitle } from '@karaokebo/shared';
@@ -24,6 +24,7 @@ const TRENDING = [
 
 type Step = 0 | 1 | 2 | 3;
 type Mode = 'solo' | 'duo' | 'battle';
+type PickRow = { n: string; title: string; artist: string; tag: string; color: string; why: string; video?: YoutubeResult };
 
 // 02 Home — Dashboard (step 0) plus a 3-step song picker: 1 search/browse,
 // 2 pick the real YouTube version (3.1 YouTube Integration), 3 confirm mode
@@ -45,6 +46,32 @@ export function HomeScreen({ route, navigation }: Props) {
   const [mode, setMode] = useState<Mode>('solo');
   const [status, setStatus] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [live, setLive] = useState<YoutubeResult[] | null>(null);
+  const [liveSearching, setLiveSearching] = useState(false);
+  const searchSeq = useRef(0);
+
+  // The five TRENDING titles below are a shelf, not a library: a patron who
+  // types a song we never listed used to read "Sin resultados" and give up,
+  // because only the Enter key reached YouTube. Search as they type instead.
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      searchSeq.current += 1;
+      setLive(null);
+      setLiveSearching(false);
+      return;
+    }
+    const mine = ++searchSeq.current;
+    setLiveSearching(true);
+    const timer = setTimeout(() => {
+      api
+        .searchYoutube(q)
+        .then((list) => { if (mine === searchSeq.current) setLive(list ?? []); })
+        .catch(() => { if (mine === searchSeq.current) setLive([]); })
+        .finally(() => { if (mine === searchSeq.current) setLiveSearching(false); });
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [query]);
 
   useEffect(() => {
     authStore.getUser().then((u) => {
@@ -107,6 +134,15 @@ export function HomeScreen({ route, navigation }: Props) {
     setStep(3);
   }
 
+  // A typed result already IS a specific karaoke version, so it skips straight
+  // to the confirm step instead of asking the patron to choose it twice.
+  function pickLive(video: YoutubeResult) {
+    setChosenTitle(cleanSongTitle(video.title) || video.title);
+    setVideos(live);
+    setPickedVideo(video);
+    setStep(3);
+  }
+
   async function confirmQueue() {
     if (!pickedVideo) return;
     setAdding(true);
@@ -132,9 +168,19 @@ export function HomeScreen({ route, navigation }: Props) {
     }
   }
 
-  const matches = query.trim()
-    ? TRENDING.filter((t) => t.title.toLowerCase().includes(query.trim().toLowerCase()))
-    : TRENDING;
+  const typing = query.trim().length >= 2;
+  const liveRows: PickRow[] = (live ?? []).map((v) => ({
+    n: '♪',
+    title: cleanSongTitle(v.title) || v.title,
+    artist: v.channelTitle,
+    tag: 'KARAOKE',
+    color: colors.cyan,
+    why: 'toca para confirmar',
+    video: v,
+  }));
+  const matches: PickRow[] = typing
+    ? liveRows
+    : TRENDING.filter((t) => t.title.toLowerCase().includes(query.trim().toLowerCase()));
 
   return (
     <View style={styles.screen}>
@@ -257,7 +303,7 @@ export function HomeScreen({ route, navigation }: Props) {
                 <Text style={styles.searchIcon}>⌕</Text>
                 <TextInput
                   style={styles.searchInput}
-                  placeholder='Busca tu canción… "Llorando se fue"'
+                  placeholder='Busca tu canción… artista y título'
                   placeholderTextColor={colors.inkFaint}
                   value={query}
                   onChangeText={setQuery}
@@ -266,16 +312,26 @@ export function HomeScreen({ route, navigation }: Props) {
                 />
               </View>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionLabel}>{query ? 'RESULTADOS' : 'TRENDING EN TU BAR'}</Text>
+                <Text style={styles.sectionLabel}>
+                  {typing ? (liveSearching ? 'BUSCANDO…' : 'RESULTADOS') : 'TRENDING EN TU BAR'}
+                </Text>
                 <Text style={styles.aiTag}>✦ ORDENADO POR MOE AI</Text>
               </View>
               <FlatList
                 data={matches}
-                keyExtractor={(item) => item.n}
+                keyExtractor={(item, i) => `${item.n}-${i}-${item.title}`}
                 contentContainerStyle={styles.list}
-                ListEmptyComponent={<Text style={styles.empty}>Sin resultados.</Text>}
+                ListEmptyComponent={
+                  <Text style={styles.empty}>
+                    {liveSearching
+                      ? 'Buscando versiones…'
+                      : typing
+                        ? 'Sin resultados — prueba con el artista y el título.'
+                        : 'Sin resultados.'}
+                  </Text>
+                }
                 renderItem={({ item }) => (
-                  <Pressable style={styles.songRow} onPress={() => chooseTitle(item.title)}>
+                  <Pressable style={styles.songRow} onPress={() => (item.video ? pickLive(item.video) : chooseTitle(item.title))}>
                     <Text style={[styles.songN, { color: item.color }]}>{item.n}</Text>
                     <View style={{ flex: 1 }}>
                       <Text style={styles.songTitle}>{item.title}</Text>
