@@ -908,7 +908,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   animation: splashBounce 1s infinite alternate;
 }
 
-/* Hero cards: the title card and the handover card, both held CARD_SECONDS long */
+/* Hero card: the title card held CARD_SECONDS long before each song */
 .board-splash {
   position: absolute;
   inset: 0;
@@ -926,40 +926,9 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 /* The hero card's column must not let flex-shrink eat its content: .scroll-text-wrap
    is overflow:hidden, so its automatic minimum size is 0 and it absorbs every pixel
-   of overflow — which is how the handover card shipped a 1px-tall song title. */
+   of overflow. */
 .board-splash > * {
   flex-shrink: 0;
-}
-
-/* The handover reads as a change of singer, not a repeat of the last song. */
-.board-splash--next {
-  background: radial-gradient(circle at center, color-mix(in srgb, var(--magenta) 20%, var(--bg)) 0%, var(--bg) 100%);
-}
-
-.board-splash--next .board-splash-tag {
-  background: var(--magenta);
-  color: #fff;
-}
-
-.board-splash-singer {
-  font-family: var(--font-display);
-  font-size: clamp(1.6rem, 3.2vw, 2.8rem);
-  font-weight: 900;
-  letter-spacing: -0.01em;
-}
-
-.board-splash--next .board-splash-title {
-  font-size: clamp(1.3rem, 2.4vw, 2.1rem);
-  color: color-mix(in srgb, var(--ink) 78%, transparent);
-  margin-bottom: 0;
-}
-
-.board-splash-note {
-  font-family: var(--font-mono);
-  font-size: clamp(0.8rem, 1.1vw, 1rem);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: color-mix(in srgb, var(--gold) 80%, var(--ink));
 }
 
 .board-splash-bg-glow {

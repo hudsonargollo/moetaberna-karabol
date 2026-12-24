@@ -10,9 +10,13 @@ import { pickDuo } from '../lib/duo';
 import { API_URL } from '../lib/config';
 
 const POLL_MS = 4000;
-// Both hero cards hold this long — the title card before a song and the handover
-// after one — so the room can read the name and the song before the stage moves.
+// The title card holds this long before a song so the room reads the name and
+// the song before the stage moves.
 const CARD_SECONDS = 10;
+// How early the board cuts a song before its natural end: YouTube's
+// suggested-videos wall and the creator's end screen only exist in that final
+// moment, so cutting keeps them off the TV entirely.
+const END_GUARD_SECONDS = 1.2;
 const YT_ORIGIN = 'https://www.youtube.com';
 
 interface BoardEntry {
@@ -120,10 +124,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const [splashSong, setSplashSong] = useState<BoardEntry | null>(null);
   const [showSplash, setShowSplash] = useState<boolean>(false);
 
-  // Who is up next, held on screen for CARD_SECONDS the moment the video ends, so
-  // the room reads the next name instead of YouTube's suggested-videos wall.
-  const [endCard, setEndCard] = useState<BoardEntry | null>(null);
-
   // The between-songs track, so the room is never silent while the ballot is open.
   const [interlude, setInterlude] = useState<InterludeTrack | null>(null);
   // Bumped when the interlude finishes before the window closes, to replay it
@@ -151,10 +151,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const nowPlayingRef = useRef<BoardEntry | null>(null);
   const lastPlayedSongIdRef = useRef<string | null>(null);
   const isAdvancingRef = useRef<boolean>(false);
-  const endCardRef = useRef<BoardEntry | null>(null);
-  // The player-event listener is mounted once, so it reads the queue through a
-  // ref rather than closing over the list from the render it was created in.
-  const upcomingRef = useRef<BoardEntry[]>([]);
+  // The song has ended (or been cut just before its end): gate board-advance so
+  // YouTube's ENDED + the early cut can't both fire it for the same song.
+  const songEndedRef = useRef<boolean>(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -216,7 +215,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const nowPlaying = data?.entries.find((e) => e.status === 'PLAYING') ?? null;
   nowPlayingRef.current = nowPlaying;
   const upcoming = data?.entries.filter((e) => e.status === 'PENDING') ?? [];
-  upcomingRef.current = upcoming;
   // The song the next singer will take the stage with. The side TV reads it out
   // while the current one is still playing, so a table can decide before their
   // song is already up.
@@ -225,7 +223,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // The stage is dark between songs while a ballot is open, so this is the window
   // the interlude fills. Derived from the queue alone, never a local timer: a clock
   // here could advance the next singer while the server still holds the stage.
-  const interludeMode = !nowPlaying && !endCard && upcoming.length > 0;
+  const interludeMode = !nowPlaying && upcoming.length > 0;
 
   useEffect(() => {
     if (!interludeMode || !selectedVenue) {
@@ -265,6 +263,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   useEffect(() => {
     if (nowPlaying && nowPlaying.id !== lastPlayedSongIdRef.current) {
       lastPlayedSongIdRef.current = nowPlaying.id;
+      songEndedRef.current = false;
       setSplashSong(nowPlaying);
       setShowSplash(true);
       setCurrentTime(0);
@@ -373,25 +372,16 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   };
 
   /**
-   * The video ended. Cover the player with the next singer for CARD_SECONDS before
-   * asking the bar to move on, so YouTube's suggested-videos wall never reaches
-   * the TV; with nobody queued the screen falls back to the idle QR splash.
+   * The video ended (or was cut just before its end). Ask the bar to move on at
+   * once: the server holds the queue while the ballot is open, so the room votes
+   * on what it just heard before the next singer is ever presented. With nobody
+   * queued the screen falls back to the idle QR splash.
    */
   const handleSongEnded = () => {
-    if (endCardRef.current || isAdvancingRef.current) return;
-    const next = upcomingRef.current[0] ?? null;
-    if (!next) {
-      triggerAutoAdvance();
-      return;
-    }
-    endCardRef.current = next;
-    setEndCard(next);
+    if (songEndedRef.current || isAdvancingRef.current) return;
+    songEndedRef.current = true;
     ytCommand(playerRef.current?.contentWindow, 'pauseVideo');
-    setTimeout(() => {
-      endCardRef.current = null;
-      setEndCard(null);
-      triggerAutoAdvance();
-    }, CARD_SECONDS * 1000);
+    triggerAutoAdvance();
   };
 
   // YouTube player event handling (auto-skip unplayable, time sync, auto-advance on ended)
@@ -419,6 +409,15 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           }
           if (msg.info.playerState === 0) {
             // Player state 0 = ENDED
+            handleSongEnded();
+          } else if (
+            // Cut the song a breath before its natural end: the suggested-videos
+            // wall and the creator's end screen only exist in that final moment.
+            typeof msg.info.currentTime === 'number' &&
+            typeof msg.info.duration === 'number' &&
+            msg.info.duration > 0 &&
+            msg.info.duration - msg.info.currentTime < END_GUARD_SECONDS
+          ) {
             handleSongEnded();
           }
         } else if (msg.event === 'onStateChange') {
@@ -510,24 +509,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               <SingerFace name={splashSong.singerName} avatar={splashSong.singerAvatar} size={52} />
               <span>🎤 {splashSong.singerName || 'Cantante'} · {seatOf(splashSong)}</span>
             </div>
-            <div className="board-splash-progress" />
-          </div>
-        )}
-
-        {/* Handover card: CARD_SECONDS on the next singer while the queue moves on */}
-        {endCard && !showSplash && (
-          <div className="board-splash board-splash--next">
-            <div className="board-splash-bg-glow" />
-            <img src={data?.logoUrl || duoPose} alt="" className="board-splash-mascot" />
-            <div className="board-splash-tag">🔥 EL PRÓXIMO TURNO</div>
-            <div className="board-splash-performer board-splash-singer board-face-line">
-              <SingerFace name={endCard.singerName} avatar={endCard.singerAvatar} size={52} />
-              <span>🎤 {endCard.singerName || 'Cantante'} · {seatOf(endCard)}</span>
-            </div>
-            <div className="board-splash-title scroll-text-wrap">
-              <span className="scroll-text">{endCard.title}</span>
-            </div>
-            <div className="board-splash-note">Prepárate — sube al escenario</div>
             <div className="board-splash-progress" />
           </div>
         )}
