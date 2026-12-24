@@ -270,6 +270,18 @@ tablesRouter.post('/:tableId/reservations', optionalAuth, async (req, res) => {
   const table = await prisma.table.findUnique({ where: { id: req.params.tableId } });
   if (!table) return res.status(404).json({ error: 'Table not found' });
 
+  // One night, one booking: a table already apartada for that slot closes to
+  // further reservations, and the refusal tells the patron what happened.
+  const slotClean = slot.trim();
+  const taken = await prisma.reservation.findFirst({
+    where: { tableId: table.id, slot: slotClean, status: { not: 'CANCELLED' } },
+    select: { id: true },
+  });
+  if (taken) {
+    const slotLabel = slotClean === 'miercoles' ? 'el Miércoles' : slotClean === 'jueves' ? 'el Jueves' : 'esa noche';
+    return res.status(409).json({ error: `Esa mesa ya está apartada para ${slotLabel} — probá con otra.` });
+  }
+
   // optionalAuth only proves the JWT signature. A token whose patron row is
   // gone would break the Reservation_userId_fkey below, so book them as a
   // walk-in instead — the name on the form is what the staff actually need.
@@ -287,7 +299,7 @@ tablesRouter.post('/:tableId/reservations', optionalAuth, async (req, res) => {
       name: name.trim(),
       phone: phone?.trim() || null,
       partySize,
-      slot,
+      slot: slotClean,
       note: note?.trim() || null,
     },
     select: { id: true, tableId: true, name: true, partySize: true, slot: true, status: true },

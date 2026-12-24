@@ -219,6 +219,8 @@
   .rsv-msg{ font-size:0.85rem; min-height:1.2em; }
   .rsv-msg.ok{ color:var(--green, #2bd66b); }
   .rsv-msg.err{ color:var(--magenta); }
+  .rsv-taken{ display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--gold); color:var(--gold); font-family:'Sora',sans-serif; font-weight:700; font-size:0.8rem; letter-spacing:0.08em; padding:13px 14px; }
+  .rsv-dot{ width:9px; height:9px; border-radius:50%; background:var(--gold); box-shadow:0 0 10px var(--gold); }
 
   /* ---- download ---- */
   .download{ position:relative; text-align:center; display:flex; flex-direction:column; align-items:center; gap:20px; overflow:hidden; }
@@ -450,11 +452,12 @@
         <span><b>Arrastra</b> girar</span>
         <span><b>Rueda / pellizca</b> zoom</span>
         <span><b>Toca una mesa</b> reservar</span>
+        <span><b>Mesa dorada</b> = apartada</span>
       </div>
     </div>
   </div>
 </section>
-<script type="module" src="/bar3d.js?v=6"></script>
+<script type="module" src="/bar3d.js?v=7"></script>
 
 <section class="section-tight" style="background:var(--surface);">
   <div class="wrap strip" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:32px;">

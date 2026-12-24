@@ -524,7 +524,11 @@ export async function initBarScene(container) {
     const g = new THREE.Group();
     g.position.set(x, 0, z);
 
+    // A table already apartada for tonight keeps a steady gold glow so the
+    // room reads at a glance which ones are still bookable.
+    const reserved = Number(t.reservedTonight) > 0;
     const topMat = new THREE.MeshStandardMaterial({ color: PALETTE.wood, roughness: 0.45 });
+    if (reserved) { topMat.emissive = new THREE.Color(0x6b5200); topMat.emissiveIntensity = 0.9; }
     const top = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 1.0), topMat);
     top.position.y = 0.95;
     top.castShadow = true;
@@ -581,13 +585,30 @@ export async function initBarScene(container) {
     ash.position.set(-0.1, 1.02, 0.28);
     g.add(ash);
 
-    g.userData = { table: t, topMat, tent };
+    g.userData = { table: t, topMat, tent, reserved };
     top.userData.group = g;
     tent.userData.group = g;
     tableGroups.push(g);
     clickTargets.push(top, tent);
     scene.add(g);
   });
+
+  // After a booking lands, re-read the room so the just-apartada table turns
+  // gold without a reload.
+  async function refreshReserved() {
+    const fresh = await loadTables();
+    const byId = new Map(fresh.map((t) => [t.id, t]));
+    tableGroups.forEach((g) => {
+      const t = byId.get(g.userData.table.id);
+      if (!t) return;
+      g.userData.table = t;
+      g.userData.reserved = Number(t.reservedTonight) > 0;
+      if (hovered === g) return; // the hover repaint wins for the one under the cursor
+      g.userData.topMat.emissive?.setHex(g.userData.reserved ? 0x6b5200 : 0x000000);
+      g.userData.topMat.emissiveIntensity = g.userData.reserved ? 0.9 : 0;
+    });
+  }
+  onTablesChanged = refreshReserved;
 
   // ---- pointer interaction (orbit + tap-to-reserve) ----
   const ray = new THREE.Raycaster();
@@ -607,10 +628,13 @@ export async function initBarScene(container) {
   }
   function highlight(g) {
     if (hovered === g) return;
-    if (hovered) hovered.userData.topMat.emissive?.setHex(0x000000);
+    if (hovered) {
+      hovered.userData.topMat.emissive?.setHex(hovered.userData.reserved ? 0x6b5200 : 0x000000);
+      hovered.userData.topMat.emissiveIntensity = hovered.userData.reserved ? 0.9 : 0;
+    }
     hovered = g;
     if (hovered) {
-      hovered.userData.topMat.emissive?.setHex(0x553f00);
+      hovered.userData.topMat.emissive?.setHex(0x8a6a00);
       hovered.userData.topMat.emissiveIntensity = 1;
     }
     el.style.cursor = hovered ? 'pointer' : 'grab';
@@ -701,40 +725,51 @@ async function loadTables() {
   }
 }
 
+// Wired by initBarScene so a successful booking can repaint the room.
+let onTablesChanged = null;
+
 // ---- reservation modal ----
 function openReservation(table) {
   closeModal();
   const overlay = document.createElement('div');
   overlay.className = 'rsv-overlay';
+  const apartada = Number(table.reservedTonight) > 0;
   overlay.innerHTML = `
-    <div class="rsv-card" role="dialog" aria-modal="true" aria-label="Reservar mesa">
+    <div class="rsv-card" role="dialog" aria-modal="true" aria-label="${apartada ? 'Mesa apartada' : 'Reservar mesa'}">
       <button class="rsv-close" aria-label="Cerrar">✕</button>
       <div class="rsv-kicker">MOE TABERNA · RESERVA</div>
       <h3 class="rsv-title">${escapeHtml(table.label)}</h3>
-      <p class="rsv-sub">Aparta tu mesa para la noche de open mic. Te confirmamos por el bar.</p>
-      <form class="rsv-form">
-        <label>Nombre<input name="name" required minlength="2" maxlength="80" placeholder="Tu nombre" /></label>
-        <label>Teléfono (opcional)<input name="phone" maxlength="30" placeholder="+591 ..." /></label>
-        <div class="rsv-row">
-          <label>Personas<input name="partySize" type="number" min="1" max="20" value="2" required /></label>
-          <label>Noche
-            <select name="slot">
-              <option value="miercoles">Miércoles</option>
-              <option value="jueves">Jueves</option>
-            </select>
-          </label>
-        </div>
-        <button class="rsv-submit" type="submit">Reservar mesa 🍺</button>
-        <div class="rsv-msg" role="status"></div>
-      </form>
+      ${apartada ? `
+        <p class="rsv-sub">Esta mesa ya está apartada para esta noche. Tocá otra mesa y armá tu plan. 🤘</p>
+        <div class="rsv-taken"><span class="rsv-dot"></span> APARTADA ESTA NOCHE</div>
+      ` : `
+        <p class="rsv-sub">Aparta tu mesa para la noche de open mic. Te confirmamos por el bar.</p>
+        <form class="rsv-form">
+          <label>Nombre<input name="name" required minlength="2" maxlength="80" placeholder="Tu nombre" /></label>
+          <label>Teléfono (opcional)<input name="phone" maxlength="30" placeholder="+591 ..." /></label>
+          <div class="rsv-row">
+            <label>Personas<input name="partySize" type="number" min="1" max="20" value="2" required /></label>
+            <label>Noche
+              <select name="slot">
+                <option value="miercoles">Miércoles</option>
+                <option value="jueves">Jueves</option>
+              </select>
+            </label>
+          </div>
+          <button class="rsv-submit" type="submit">Reservar mesa 🍺</button>
+          <div class="rsv-msg" role="status"></div>
+        </form>
+      `}
     </div>`;
   document.body.appendChild(overlay);
   overlay.addEventListener('click', (e) => { if (e.target === overlay) closeModal(); });
   overlay.querySelector('.rsv-close').addEventListener('click', closeModal);
 
-  overlay.querySelector('form').addEventListener('submit', async (e) => {
+  const form = overlay.querySelector('form');
+  if (!form) return; // an apartada table has nothing left to book
+
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const form = e.currentTarget;
     const msg = form.querySelector('.rsv-msg');
     const submit = form.querySelector('.rsv-submit');
     const body = {
@@ -751,11 +786,18 @@ function openReservation(table) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
-      if (!r.ok) throw new Error('failed');
+      if (!r.ok) {
+        // The API's refusal (someone beat them to it, or the table closed)
+        // is the message worth showing — not a generic failure.
+        let apiError = '';
+        try { apiError = (await r.json())?.error || ''; } catch { /* non-JSON error body */ }
+        throw new Error(apiError);
+      }
       msg.textContent = `¡Listo! ${table.label} apartada para ${body.name}. Nos vemos el ${body.slot}. 🤘`;
       msg.classList.add('ok');
-    } catch {
-      msg.textContent = 'No pudimos enviarla. Escanea el QR de tu mesa o intenta de nuevo.';
+      onTablesChanged?.();
+    } catch (err) {
+      msg.textContent = err?.message || 'No pudimos enviarla. Escanea el QR de tu mesa o intenta de nuevo.';
       msg.classList.add('err');
     } finally {
       submit.disabled = false;
