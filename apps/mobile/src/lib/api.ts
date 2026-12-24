@@ -221,6 +221,13 @@ export const api = {
   setAvatar: (avatar: string | null) =>
     request<{ ok: boolean; bytes: number }>('/users/me/avatar', { method: 'PATCH', body: JSON.stringify({ avatar }) }),
 
+  // The line the bar reaches the patron on, asked once right after signup.
+  setWhatsapp: (whatsapp: string | null) =>
+    request<{ ok: boolean; whatsapp: string | null }>('/users/me/whatsapp', {
+      method: 'PATCH',
+      body: JSON.stringify({ whatsapp }),
+    }),
+
   getLeaderboard: (venueId: string, scope: 'tonight' | 'all' = 'tonight') =>
     request<{ scope: string; ranking: LeaderboardRow[] }>(`/venues/${venueId}/leaderboard?scope=${scope}`),
 };

@@ -117,6 +117,7 @@ export interface CustomerRow {
   userId: string;
   displayName: string | null;
   phone: string | null;
+  whatsapp: string | null;
   joinedAt: string;
   lastSeen: string | null;
   visitsTonight: number;
@@ -143,6 +144,7 @@ export interface CustomerRecord {
     id: string;
     displayName: string | null;
     phone: string | null;
+    whatsapp: string | null;
     email: string | null;
     avatar: string | null;
     role: string;

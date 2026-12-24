@@ -189,7 +189,7 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
   const [users, scores, entries, attendances, voteRows] = await Promise.all([
     prisma.user.findMany({
       where: { OR: [{ queueEntries: { some: { venueId: venue.id } } }, { scores: { some: { queueEntry: { venueId: venue.id } } } }, { attendances: { some: { table: { venueId: venue.id } } } }] },
-      select: { id: true, displayName: true, phone: true, createdAt: true },
+      select: { id: true, displayName: true, phone: true, whatsapp: true, createdAt: true },
     }),
     prisma.score.findMany({
       where: { queueEntry: { venueId: venue.id } },
@@ -213,6 +213,7 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
     userId: string;
     displayName: string | null;
     phone: string | null;
+    whatsapp: string | null;
     joinedAt: Date;
     visitsTonight: number;
     visitsTotal: number;
@@ -240,6 +241,7 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
       userId: id,
       displayName: null,
       phone: null,
+      whatsapp: null,
       joinedAt: new Date(0),
       visitsTonight: 0,
       visitsTotal: 0,
@@ -270,6 +272,7 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
     const row = rowOf(u.id);
     row.displayName = u.displayName;
     row.phone = u.phone;
+    row.whatsapp = u.whatsapp;
     row.joinedAt = u.createdAt;
     seen(row, u.createdAt);
   }
@@ -319,6 +322,7 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
       userId: r.userId,
       displayName: r.displayName,
       phone: r.phone,
+      whatsapp: r.whatsapp,
       joinedAt: r.joinedAt,
       lastSeen: r.lastSeen.getTime() ? r.lastSeen : null,
       visitsTonight: r.visitsTonight,
@@ -371,7 +375,7 @@ venuesRouter.get('/:id/customers/:userId', requireAuth, async (req, res) => {
   const [profile, attendances, entries, votesCast, rewards] = await Promise.all([
     prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, displayName: true, phone: true, email: true, avatar: true, role: true, createdAt: true },
+      select: { id: true, displayName: true, phone: true, whatsapp: true, email: true, avatar: true, role: true, createdAt: true },
     }),
     prisma.attendance.findMany({
       where: { userId, table: { venueId: venue.id } },

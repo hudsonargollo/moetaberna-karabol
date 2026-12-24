@@ -50,6 +50,10 @@ model User {
   id           String   @id @default(cuid())
   phone        String?  @unique
   email        String?  @unique
+  // The patron's WhatsApp line, asked once right after signup so the bar can
+  // reach them later (prizes, next open-mic nights). Stored normalized as
+  // +<digits>, country code included. Null means they skipped it.
+  whatsapp     String?
   passwordHash String?
   displayName  String?
   // The patron's own photo, downscaled on the phone and stored as a data URL so

@@ -390,6 +390,15 @@ table.data-table tr:hover td { background: var(--surface-2); }
   color: var(--ink-faint);
   font-weight: 400;
 }
+/* The line the bar reaches the patron on — brighter than the plain phone
+   number, because it is the one the owners will actually write to. */
+.client-whatsapp {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
 
 /* ---- clientes: la ficha del cliente ---- */
 .stat-strip {

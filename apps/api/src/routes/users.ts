@@ -37,6 +37,33 @@ usersRouter.patch('/me/avatar', requireAuth, async (req, res) => {
   return res.json({ ok: true, bytes: raw ? raw.length : 0 });
 });
 
+// The line the bar reaches the patron on. Normalized to +<digits> so the
+// Clientes roster shows one shape; null clears it (they skipped, or removed it).
+const WHATSAPP_MIN_DIGITS = 8;
+const WHATSAPP_MAX_DIGITS = 15;
+
+const whatsappSchema = z.object({ whatsapp: z.string().nullable() });
+
+usersRouter.patch('/me/whatsapp', requireAuth, async (req, res) => {
+  const parsed = whatsappSchema.safeParse(req.body ?? {});
+  if (!parsed.success) return res.status(400).json({ error: 'Send { whatsapp: "+591..." } or null' });
+
+  const raw = parsed.data.whatsapp;
+  if (raw !== null) {
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length < WHATSAPP_MIN_DIGITS || digits.length > WHATSAPP_MAX_DIGITS) {
+      return res.status(400).json({
+        error: `El número debe tener entre ${WHATSAPP_MIN_DIGITS} y ${WHATSAPP_MAX_DIGITS} dígitos, con el código de país.`,
+      });
+    }
+    await prisma.user.update({ where: { id: req.auth!.userId }, data: { whatsapp: `+${digits}` } });
+    return res.json({ ok: true, whatsapp: `+${digits}` });
+  }
+
+  await prisma.user.update({ where: { id: req.auth!.userId }, data: { whatsapp: null } });
+  return res.json({ ok: true, whatsapp: null });
+});
+
 // Profile/Home stats — real, computed from Score + QueueEntry. No battles
 // count here: there's no Battle model yet (BattleScreen is still a fixed
 // local demo), so that stat stays a dash on the client rather than being

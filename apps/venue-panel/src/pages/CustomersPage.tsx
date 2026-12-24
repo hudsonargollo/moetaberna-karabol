@@ -123,7 +123,7 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
     return (rows ?? [])
       .filter((c) => (onlyTonight ? c.visitsTonight > 0 : true))
       .filter((c) =>
-        !q ? true : (c.displayName ?? '').toLowerCase().includes(q) || (c.phone ?? '').includes(q),
+        !q ? true : (c.displayName ?? '').toLowerCase().includes(q) || (c.phone ?? '').includes(q) || (c.whatsapp ?? '').includes(q),
       )
       .sort((a, b) => {
         if (sort === 'stars') return (b[starKey] ?? 0) - (a[starKey] ?? 0) || b[voteKey] - a[voteKey];
@@ -308,6 +308,7 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
                   >
                     <td style={{ fontWeight: 700 }}>
                       {c.displayName ?? 'Sin nombre'}
+                      {c.whatsapp && <span className="client-whatsapp">wa {c.whatsapp}</span>}
                       {c.phone && <span className="client-phone">{c.phone}</span>}
                     </td>
                     <td>
@@ -372,6 +373,7 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
                     <h2>{record.profile.displayName ?? 'Sin nombre'}</h2>
                     <p className="page-sub">
                       Cliente desde {dayLabel(record.profile.createdAt)}
+                      {record.profile.whatsapp ? ` · wa ${record.profile.whatsapp}` : ''}
                       {record.profile.phone ? ` · ${record.profile.phone}` : ''}
                       {record.profile.email ? ` · ${record.profile.email}` : ''}
                     </p>
