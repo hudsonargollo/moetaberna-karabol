@@ -603,6 +603,7 @@ function AddSongCard({
               <option key={t.id} value={t.id}>
                 {t.label}
                 {t.pending ? ` · ${t.pending} en lista` : ''}
+                {t.reservedTonight > 0 ? ' · Apartada' : ''}
               </option>
             ))}
           </select>
@@ -751,6 +752,7 @@ function AssignForm({
               <option key={t.id} value={t.id}>
                 {t.label}
                 {t.id === entry.tableId ? ' (actual)' : ''}
+                {t.reservedTonight > 0 ? ' · Apartada' : ''}
               </option>
             ))}
           </select>

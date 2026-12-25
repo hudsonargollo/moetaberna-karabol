@@ -13,6 +13,7 @@ import { QueueEngine } from '../services/queueEngine.js';
 import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke } from '../services/youtubeClient.js';
 import { currentInterlude } from '../services/interlude.js';
 import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose } from '../services/votingEngine.js';
+import { showNight, venueClock } from '../utils/venueClock.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
 import { getIo, venueRoom } from '../sockets/io.js';
 
@@ -822,8 +823,9 @@ async function loadEntry(venueId: string, queueEntryId: string) {
 queueRouter.get('/:tenantId/manage', ...staffQueueScope, async (req, res) => {
   const venueId = req.tenantId!;
   const since = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  const night = showNight(venueClock().day);
 
-  const [entries, tables, singerRows] = await Promise.all([
+  const [entries, tables, singerRows, reserved] = await Promise.all([
     prisma.queueEntry.findMany({
       where: { venueId, status: { in: ['PENDING', 'PLAYING'] } },
       orderBy: { position: 'asc' },
@@ -837,6 +839,12 @@ queueRouter.get('/:tenantId/manage', ...staffQueueScope, async (req, res) => {
     prisma.queueEntry.groupBy({
       by: ['requestedById'],
       where: { venueId, createdAt: { gte: since } },
+      _count: { _all: true },
+    }),
+    // Tonight's holds from the 3D scene, so staff can see which tables are apartadas.
+    prisma.reservation.groupBy({
+      by: ['tableId'],
+      where: { venueId, slot: night, status: { not: 'CANCELLED' } },
       _count: { _all: true },
     }),
   ]);
@@ -857,9 +865,15 @@ queueRouter.get('/:tenantId/manage', ...staffQueueScope, async (req, res) => {
     if (entry.status === 'PENDING') pendingCount.set(entry.tableId, (pendingCount.get(entry.tableId) ?? 0) + 1);
   }
 
+  const reservedById = new Map(reserved.map((r) => [r.tableId, r._count._all]));
+
   return res.json({
     entries: attachEtas(entries),
-    tables: tables.map((t) => ({ ...t, pending: pendingCount.get(t.id) ?? 0 })),
+    tables: tables.map((t) => ({
+      ...t,
+      pending: pendingCount.get(t.id) ?? 0,
+      reservedTonight: reservedById.get(t.id) ?? 0,
+    })),
     singers,
   });
 });

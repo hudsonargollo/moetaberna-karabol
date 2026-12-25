@@ -80,6 +80,7 @@ export interface ManagedTable {
   id: string;
   label: string;
   pending: number;
+  reservedTonight: number;
 }
 
 export interface ManagedSinger {
