@@ -238,11 +238,17 @@ queueRouter.post(
 
     const cleanedTitle = cleanSongTitle(title);
     const position = await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
+    // A valid token whose user row was deleted (purged QA accounts) must not
+    // crash the queue: the FK on requestedById would reject the create and,
+    // uncaught in an async handler, leave the request hanging.
+    const requestedById = req.auth?.userId
+      ? (await prisma.user.findUnique({ where: { id: req.auth.userId }, select: { id: true } }).catch(() => null))?.id
+      : undefined;
     const entry = await prisma.queueEntry.create({
       data: {
         venueId,
         tableId,
-        requestedById: req.auth?.userId ?? undefined,
+        requestedById,
         guestName: req.auth ? undefined : singerName?.trim() || null,
         youtubeVideoId,
         title: cleanedTitle,
