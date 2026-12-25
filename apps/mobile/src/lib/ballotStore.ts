@@ -98,14 +98,16 @@ export const ballotStore = {
     const moved = venueId !== state.venueId;
     state = { ...state, venueId, tableId };
     if (moved) handledEntryId = null;
-    if (!pollTimer) {
-      refresh();
-      pollTimer = setInterval(refresh, POLL_MS);
-    }
     authStore
       .getToken()
       .then((token) => {
+        // A guest has no vote to cast and no ballot to open: the polling below
+        // would just hammer account-only routes with 401s.
         if (!token) return;
+        if (!pollTimer) {
+          refresh();
+          pollTimer = setInterval(refresh, POLL_MS);
+        }
         const socket = joinVenue(token, venueId);
         if (listening === socket) return;
         listening = socket;

@@ -8,6 +8,7 @@ import { AuthScreen } from './src/screens/AuthScreen';
 import { WhatsAppScreen } from './src/screens/WhatsAppScreen';
 import { AvatarPickScreen } from './src/screens/AvatarPickScreen';
 import { TableJoinScreen } from './src/screens/TableJoinScreen';
+import { SongPickScreen } from './src/screens/SongPickScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { QueueScreen } from './src/screens/QueueScreen';
 import { YourTurnScreen } from './src/screens/YourTurnScreen';
@@ -20,14 +21,16 @@ import { VoteScreen } from './src/screens/VoteScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
 import { colors } from './src/theme';
 
-// 3.1 Patron Panel — splash -> auth -> table association -> the Home/Queue/
-// Battle/Profile tab set -> crowd voting: perform when it's your turn, vote when it's not.
+// 4.0 Splash -> song first (SongPick) -> table -> account pitch -> the Home/
+// Queue/Battle/Profile tab set -> crowd voting. A QR no longer walks a wizard
+// before it lets anyone pick a song: the song is the front door.
 export type RootStackParamList = {
   Splash: undefined;
   Auth: undefined;
   WhatsApp: undefined;
   AvatarPick: undefined;
   TableJoin: undefined;
+  SongPick: { venueId?: string; tableId?: string; initialMode?: 'solo' | 'duo' | 'battle' } | undefined;
   Home: { venueId: string; tableId: string };
   Queue: { venueId: string; tableId: string };
   YourTurn: { queueEntryId: string; venueId: string; tableId: string; title: string };
@@ -91,6 +94,7 @@ export default function App() {
             <Stack.Screen name="WhatsApp" component={WhatsAppScreen} options={{ headerShown: false }} />
             <Stack.Screen name="AvatarPick" component={AvatarPickScreen} options={{ title: 'Tu foto' }} />
             <Stack.Screen name="TableJoin" component={TableJoinScreen} options={{ title: 'Tu mesa' }} />
+            <Stack.Screen name="SongPick" component={SongPickScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Home" component={HomeScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Queue" component={QueueScreen} options={{ headerShown: false }} />
             <Stack.Screen name="YourTurn" component={YourTurnScreen} options={{ headerShown: false }} />

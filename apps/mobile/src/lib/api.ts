@@ -19,9 +19,10 @@ async function request<T>(
   });
   // A stored token can outlive its user row (cleanup, deleted account): the
   // signature still passes requireAuth, so the route answers 401. Drop the dead
-  // session and replay once — with no name of its own to fall back on, the app
-  // sends the patron through the join wizard instead of minting a stranger.
-  if (res.status === 401 && !meta.retried && !meta.anonymous && !path.startsWith('/auth/')) {
+  // session and replay once — but only when a token was actually sent. A guest
+  // hitting an account-only route has no session to drop, and clearing would
+  // erase the seat they joined tonight.
+  if (res.status === 401 && token && !meta.retried && !meta.anonymous && !path.startsWith('/auth/')) {
     await authStore.clear();
     return request<T>(path, options, { ...meta, retried: true });
   }

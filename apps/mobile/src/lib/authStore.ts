@@ -6,6 +6,9 @@ const USER_KEY = 'karaokebo:user';
 const AVATAR_KEY = 'karaokebo:avatar';
 const TABLE_KEY = 'karaokebo:table';
 const ENTRY_KEY = 'karaokebo:entry';
+// A guest is no account, but their name still belongs on the screen: the queue
+// entry carries it, and this is what greets them when they land on Home.
+const GUEST_KEY = 'karaokebo:guest';
 
 export type StoredTable = { venueId: string; tableId: string; label: string };
 
@@ -17,6 +20,8 @@ export const authStore = {
     return raw ? (JSON.parse(raw) as AuthUser) : null;
   },
   setUser: (user: AuthUser) => AsyncStorage.setItem(USER_KEY, JSON.stringify(user)),
+  getGuestName: () => AsyncStorage.getItem(GUEST_KEY),
+  setGuestName: (name: string) => AsyncStorage.setItem(GUEST_KEY, name),
   // The photo itself lives on the user row so the TV board can print it; this is
   // only the copy the app paints before that round trip comes back.
   getAvatar: () => AsyncStorage.getItem(AVATAR_KEY),
@@ -40,5 +45,5 @@ export const authStore = {
     if (raw) await AsyncStorage.removeItem(ENTRY_KEY);
     return raw;
   },
-  clear: () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, AVATAR_KEY, TABLE_KEY, ENTRY_KEY]),
+  clear: () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, AVATAR_KEY, TABLE_KEY, ENTRY_KEY, GUEST_KEY]),
 };

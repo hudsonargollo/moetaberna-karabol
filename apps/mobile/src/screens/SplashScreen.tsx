@@ -26,12 +26,12 @@ export function SplashScreen({ navigation }: Props) {
   }, [glow]);
 
   // Three arrivals skip this screen. Google handing its code back on the same tab
-  // has to land on the screen that can spend it. A table QR names the seat but not
-  // the person, so it goes through the account gate first — and TableJoin reads
-  // ?slug=/?qr=/?pin= off the URL whenever it mounts, so the seat survives the
-  // detour. A phone that already owns a seat goes straight back to it: the table is
-  // theirs for the whole night, so reopening the app to ask for another song must
-  // not make them walk the wizard again.
+  // has to land on the screen that can spend it. A QR arrival (table QR or TV
+  // board QR) lands on the song picker — the song is the front door now, and
+  // SongPick reads ?slug=/?qr=/?pin= off the URL itself. A phone that already
+  // owns a seat goes straight back to it: the table is theirs for the whole
+  // night, so reopening the app to ask for another song must not make them walk
+  // the wizard again.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.location) return;
     const search = window.location.search || '';
@@ -61,7 +61,7 @@ export function SplashScreen({ navigation }: Props) {
           return;
         }
         if (/[?&]slug=/.test(search)) {
-          navigation.replace(token && user?.displayName ? 'TableJoin' : 'Auth');
+          navigation.replace('SongPick');
         }
       })
       .catch(() => {});

@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { cleanSongTitle, singerInitials } from '@karaokebo/shared';
+import { singerInitials } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
-import { api, type PerformanceMode, type QueueEntry, type YoutubeResult } from '../lib/api';
+import { api, type QueueEntry } from '../lib/api';
 import { authStore } from '../lib/authStore';
 import { ballotStore } from '../lib/ballotStore';
 import { syncAvatar } from '../lib/avatar';
@@ -16,84 +16,36 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
-type Step = 0 | 1 | 2 | 3;
-type Mode = 'solo' | 'duo' | 'battle';
-type PickRow = { n: string; title: string; artist: string; tag: string; color: string; why: string; video?: YoutubeResult };
-
 // The pair figure only ever gets the slack left between the calls to action and
 // the nav rail, so it stays modest and the dashboard never needs to scroll.
 const DUO_H = 148;
 
-// 02 Home — Dashboard (step 0) plus a 3-step song picker: 1 search/browse,
-// 2 pick the real YouTube version (3.1 YouTube Integration), 3 confirm mode
-// and add to queue.
+// 02 Home — Dashboard. The song picker itself lives in SongPickScreen: the same
+// search-first flow a QR arrival walks, reached here by the two calls to action.
 export function HomeScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [name, setName] = useState('');
-  const [singerName, setSingerName] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [myEntry, setMyEntry] = useState<{ position: number; entry: QueueEntry } | null>(null);
   const [myRank, setMyRank] = useState<{ points: number; place: number } | null>(null);
   const [pose] = useState(pickDuo);
 
-  const [step, setStep] = useState<Step>(0);
-  const [query, setQuery] = useState('');
-  const [chosenTitle, setChosenTitle] = useState('');
-  const [videos, setVideos] = useState<YoutubeResult[] | null>(null);
-  const [searching, setSearching] = useState(false);
-  const [pickedVideo, setPickedVideo] = useState<YoutubeResult | null>(null);
-  const [mode, setMode] = useState<Mode>('solo');
-  const [status, setStatus] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [live, setLive] = useState<YoutubeResult[] | null>(null);
-  const [liveSearching, setLiveSearching] = useState(false);
-  const searchSeq = useRef(0);
-
-  // Search as they type: the query is the only source of results, so a patron
-  // who asks for a song we never listed still gets YouTube's answer instead of
-  // "Sin resultados" from a shelf of canned titles.
-  useEffect(() => {
-    const q = query.trim();
-    if (q.length < 2) {
-      searchSeq.current += 1;
-      setLive(null);
-      setLiveSearching(false);
-      return;
-    }
-    const mine = ++searchSeq.current;
-    setLiveSearching(true);
-    const timer = setTimeout(() => {
-      api
-        .searchYoutube(q)
-        .then((list) => { if (mine === searchSeq.current) setLive(list ?? []); })
-        .catch(() => { if (mine === searchSeq.current) setLive([]); })
-        .finally(() => { if (mine === searchSeq.current) setLiveSearching(false); });
-    }, 450);
-    return () => clearTimeout(timer);
-  }, [query]);
-
   // The ballot belongs to the room, not to a tab: keep the watch alive while
-  // this screen is up, and hold it off while the patron is mid song-picker so an
-  // auto-open never yanks them out of a choice they were making.
+  // this screen is up. Mid song-picker the app sits on SongPick, which is not a
+  // tab route, so the auto-open waits for the return.
   useEffect(() => {
     ballotStore.focus(venueId, tableId);
   }, [venueId, tableId]);
 
   useEffect(() => {
-    ballotStore.setDistracted(step > 0);
-  }, [step]);
-
-  useEffect(() => {
-    authStore.getUser().then((u) => {
-      const disp = u?.displayName ?? 'Cantante';
-      setName(disp);
-      setSingerName(disp);
+    Promise.all([authStore.getUser(), authStore.getGuestName()]).then(([u, guest]) => {
+      // A guest queued under the name they typed; greet them with it.
+      setName(u?.displayName ?? guest ?? 'Cantante');
     });
     syncAvatar().then(setPhoto);
   }, []);
 
   useEffect(() => {
-    if (step !== 0) return;
     api
       .getQueue(venueId)
       .then((entries) => {
@@ -114,304 +66,86 @@ export function HomeScreen({ route, navigation }: Props) {
         setMyRank(idx >= 0 ? { points: rows[idx].points, place: idx + 1 } : null);
       })
       .catch(() => setMyRank(null));
-  }, [step, venueId, tableId]);
+  }, [venueId, tableId]);
 
-  function goDash() {
-    setStep(0);
+  function openPicker(startMode: 'solo' | 'duo' = 'solo') {
+    navigation.navigate('SongPick', { venueId, tableId, initialMode: startMode });
   }
-
-  function openPicker(startMode: Mode = 'solo') {
-    setMode(startMode);
-    setStep(1);
-  }
-
-  async function chooseTitle(title: string) {
-    setChosenTitle(title);
-    setStep(2);
-    setSearching(true);
-    setVideos(null);
-    try {
-      setVideos(await api.searchYoutube(title));
-    } catch {
-      setStatus('Búsqueda falló');
-    } finally {
-      setSearching(false);
-    }
-  }
-
-  function pickVideo(video: YoutubeResult) {
-    setPickedVideo(video);
-    setStep(3);
-  }
-
-  // A typed result already IS a specific karaoke version, so it skips straight
-  // to the confirm step instead of asking the patron to choose it twice.
-  function pickLive(video: YoutubeResult) {
-    setChosenTitle(cleanSongTitle(video.title) || video.title);
-    setVideos(live);
-    setPickedVideo(video);
-    setStep(3);
-  }
-
-  async function confirmQueue() {
-    if (!pickedVideo) return;
-    setAdding(true);
-    const finalSinger = singerName.trim() || name || 'Cantante';
-    try {
-      await api.queueSong({
-        venueId,
-        tableId,
-        youtubeVideoId: pickedVideo.youtubeVideoId,
-        title: cleanSongTitle(pickedVideo.title),
-        singerName: finalSinger,
-        mode: mode.toUpperCase() as PerformanceMode,
-      });
-      const user = await authStore.getUser();
-      if (user) {
-        await authStore.setUser({ ...user, displayName: finalSinger });
-      }
-      navigation.replace('Queue', { venueId, tableId });
-    } catch {
-      setStatus('No se pudo añadir esa canción a la lista');
-    } finally {
-      setAdding(false);
-    }
-  }
-
-  const typing = query.trim().length >= 2;
-  const liveRows: PickRow[] = (live ?? []).map((v) => ({
-    n: '♪',
-    title: cleanSongTitle(v.title) || v.title,
-    artist: v.channelTitle,
-    tag: 'KARAOKE',
-    color: colors.cyan,
-    why: 'toca para confirmar',
-    video: v,
-  }));
-  const matches: PickRow[] = typing ? liveRows : [];
 
   return (
     <View style={styles.screen}>
-      {step === 0 && <RoomBackdrop />}
-      {step === 0 && (
-        <>
-          <View style={styles.header}>
-            <View style={styles.headerLeft}>
-              <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.lime} size={48} />
-              <View>
-                <Text style={styles.eyebrow}>KARAOKE NIGHT</Text>
-                <Text style={styles.greeting}>Hola, {name}</Text>
-              </View>
-            </View>
+      <RoomBackdrop />
+
+      <View style={styles.header}>
+        <View style={styles.headerLeft}>
+          <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.lime} size={48} />
+          <View>
+            <Text style={styles.eyebrow}>KARAOKE NIGHT</Text>
+            <Text style={styles.greeting}>Hola, {name}</Text>
           </View>
+        </View>
+      </View>
 
-          <View style={styles.statsRow}>
-            <View style={styles.statCell}>
-              <Text style={[styles.statNum, { color: colors.lime }]}>{myRank ? myRank.points : '—'}</Text>
-              <Text style={styles.statLabel}>PUNTOS</Text>
-            </View>
-            <View style={styles.statCell}>
-              <Text style={[styles.statNum, { color: colors.magenta }]}>—</Text>
-              <Text style={styles.statLabel}>RACHA</Text>
-            </View>
-            <View style={styles.statCell}>
-              <Text style={[styles.statNum, { color: colors.cyan }]}>{myRank ? `#${myRank.place}` : '—'}</Text>
-              <Text style={styles.statLabel}>RANKING</Text>
-            </View>
-          </View>
+      <View style={styles.statsRow}>
+        <View style={styles.statCell}>
+          <Text style={[styles.statNum, { color: colors.lime }]}>{myRank ? myRank.points : '—'}</Text>
+          <Text style={styles.statLabel}>PUNTOS</Text>
+        </View>
+        <View style={styles.statCell}>
+          <Text style={[styles.statNum, { color: colors.magenta }]}>—</Text>
+          <Text style={styles.statLabel}>RACHA</Text>
+        </View>
+        <View style={styles.statCell}>
+          <Text style={[styles.statNum, { color: colors.cyan }]}>{myRank ? `#${myRank.place}` : '—'}</Text>
+          <Text style={styles.statLabel}>RANKING</Text>
+        </View>
+      </View>
 
-          {myEntry && (
-            <Pressable style={styles.turnCard} onPress={() => navigation.navigate('Queue', { venueId, tableId })}>
-              <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.gold} size={52} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.turnLabel}>TU TURNO</Text>
-                <Text style={styles.turnTitle}>#{myEntry.position} en la lista</Text>
-                <Text style={styles.turnSong} numberOfLines={1}>
-                  "{myEntry.entry.title}"
-                </Text>
-              </View>
-              <Text style={styles.turnChevron}>›</Text>
-            </Pressable>
-          )}
-
-          <Pressable style={styles.pickCta} onPress={() => openPicker('solo')}>
-            <Text style={styles.pickCtaIcon}>🎶</Text>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.pickCtaTitle}>ELEGIR CANCIÓN</Text>
-              <Text style={styles.pickCtaSub}>Busca · elige versión · entra a la lista</Text>
-            </View>
-            <Text style={styles.pickCtaArrow}>→</Text>
-          </Pressable>
-
-          <View style={styles.dualRow}>
-            <Pressable style={[styles.dualBtn, { borderColor: colors.magenta }]} onPress={() => navigation.navigate('Battle', { venueId, tableId })}>
-              <Text style={[styles.dualBtnText, { color: colors.magenta }]}>⚔ RETAR A BATTLE</Text>
-            </Pressable>
-            <Pressable style={[styles.dualBtn, { borderColor: colors.purple }]} onPress={() => openPicker('duo')}>
-              <Text style={[styles.dualBtnText, { color: colors.purple }]}>👥 PEDIR DÚO</Text>
-            </Pressable>
-          </View>
-
-          {/* The slack the host used to fill now carries tonight's pair shot and
-              keeps the ballot banner and the nav rail pinned to the bottom. */}
-          <View style={styles.spacer}>
-            <Image
-              source={pose.img}
-              style={{ width: Math.round(DUO_H * pose.aspect), height: DUO_H }}
-              resizeMode="contain"
-            />
-          </View>
-
-          <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
-
-          <BottomNav active="Home" navigation={navigation} venueId={venueId} tableId={tableId} />
-        </>
-      )}
-
-      {step > 0 && (
-        <>
-          <View style={styles.pickerHeader}>
-            <Pressable onPress={goDash} style={styles.pickerBack}>
-              <Text style={styles.pickerBackText}>‹ Inicio</Text>
-            </Pressable>
-            <Text style={styles.pickerTitle}>Elegir canción</Text>
-          </View>
-
-          <View style={styles.progressRow}>
-            <Pressable style={[styles.progressBar, { backgroundColor: step >= 1 ? colors.lime : colors.line }]} onPress={() => setStep(1)} />
-            <Pressable style={[styles.progressBar, { backgroundColor: step >= 2 ? colors.lime : colors.line }]} onPress={() => videos && setStep(2)} />
-            <Pressable style={[styles.progressBar, { backgroundColor: step >= 3 ? colors.lime : colors.line }]} onPress={() => pickedVideo && setStep(3)} />
-          </View>
-          <View style={styles.stepLabelRow}>
-            <Text style={styles.stepLabel}>
-              {step === 1 ? '1 · BUSCA TU CANCIÓN' : step === 2 ? '2 · ELIGE LA VERSIÓN KARAOKE' : '3 · CONFIRMA Y ENTRA A LA LISTA'}
+      {myEntry && (
+        <Pressable style={styles.turnCard} onPress={() => navigation.navigate('Queue', { venueId, tableId })}>
+          <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.gold} size={52} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.turnLabel}>TU TURNO</Text>
+            <Text style={styles.turnTitle}>#{myEntry.position} en la lista</Text>
+            <Text style={styles.turnSong} numberOfLines={1}>
+              "{myEntry.entry.title}"
             </Text>
-            <Text style={styles.stepCount}>PASO {step} / 3</Text>
           </View>
-
-          {step === 1 && (
-            <>
-              <View style={styles.searchBar}>
-                <Text style={styles.searchIcon}>⌕</Text>
-                <TextInput
-                  style={styles.searchInput}
-                  placeholder='Busca tu canción… artista y título'
-                  placeholderTextColor={colors.inkFaint}
-                  value={query}
-                  onChangeText={setQuery}
-                  onSubmitEditing={() => query.trim() && chooseTitle(query.trim())}
-                  returnKeyType="search"
-                />
-              </View>
-              <View style={styles.sectionHeader}>
-                <Text style={styles.sectionLabel}>
-                  {typing ? (liveSearching ? 'BUSCANDO…' : 'RESULTADOS') : 'ESCRIBE PARA BUSCAR'}
-                </Text>
-              </View>
-              <FlatList
-                data={matches}
-                keyExtractor={(item, i) => `${item.n}-${i}-${item.title}`}
-                contentContainerStyle={styles.list}
-                ListEmptyComponent={
-                  <Text style={styles.empty}>
-                    {liveSearching
-                      ? 'Buscando versiones…'
-                      : typing
-                        ? 'Sin resultados — prueba con el artista y el título.'
-                        : 'Escribe el nombre de la canción y te buscamos la versión karaoke.'}
-                  </Text>
-                }
-                renderItem={({ item }) => (
-                  <Pressable style={styles.songRow} onPress={() => item.video && pickLive(item.video)}>
-                    <Text style={[styles.songN, { color: item.color }]}>{item.n}</Text>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.songTitle}>{item.title}</Text>
-                      <Text style={styles.songMeta}>{item.artist} · {item.why}</Text>
-                    </View>
-                    <Text style={[styles.songTag, { color: item.color, borderColor: item.color }]}>{item.tag}</Text>
-                  </Pressable>
-                )}
-              />
-            </>
-          )}
-
-          {step === 2 && (
-            <>
-              <View style={styles.videoHeader}>
-                <Text style={styles.videoTitle}>&quot;{chosenTitle}&quot;</Text>
-                <Text style={styles.videoSub}>{searching ? 'Buscando versiones…' : `${videos?.length ?? 0} versiones karaoke en YouTube`}</Text>
-              </View>
-              {status && <Text style={styles.status}>{status}</Text>}
-              <FlatList
-                data={videos ?? []}
-                keyExtractor={(item) => item.youtubeVideoId}
-                contentContainerStyle={styles.list}
-                ListEmptyComponent={!searching ? <Text style={styles.empty}>Sin resultados.</Text> : null}
-                renderItem={({ item }) => (
-                  <Pressable style={styles.videoRow} onPress={() => pickVideo(item)}>
-                    {item.thumbnailUrl ? (
-                      <Image source={{ uri: item.thumbnailUrl }} style={styles.thumb} />
-                    ) : (
-                      <View style={[styles.thumb, styles.thumbFallback]} />
-                    )}
-                    <View style={styles.rowText}>
-                      <Text style={styles.rowTitle} numberOfLines={2}>{item.title}</Text>
-                      <Text style={styles.rowChannel}>{item.channelTitle}</Text>
-                    </View>
-                  </Pressable>
-                )}
-              />
-            </>
-          )}
-
-          {step === 3 && pickedVideo && (
-            <>
-              <View style={styles.confirmPreview}>
-                {pickedVideo.thumbnailUrl ? (
-                  <Image source={{ uri: pickedVideo.thumbnailUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
-                ) : null}
-                <Text style={styles.confirmPreviewTitle} numberOfLines={2}>{cleanSongTitle(pickedVideo.title)}</Text>
-              </View>
-
-              <Text style={styles.modeLabel}>TU NOMBRE EN PANTALLA</Text>
-              <TextInput
-                style={styles.singerInput}
-                placeholder="Nombre o apodo del cantante"
-                placeholderTextColor={colors.inkFaint}
-                value={singerName}
-                onChangeText={setSingerName}
-              />
-
-              <Text style={styles.modeLabel}>¿CÓMO LA CANTAS?</Text>
-              <View style={styles.modeRow}>
-                {(['solo', 'duo', 'battle'] as Mode[]).map((m) => {
-                  const active = mode === m;
-                  const accent = m === 'solo' ? colors.lime : m === 'duo' ? colors.magenta : colors.cyan;
-                  return (
-                    <Pressable
-                      key={m}
-                      style={[styles.modeBtn, { borderColor: accent, backgroundColor: active ? accent : 'transparent' }]}
-                      onPress={() => setMode(m)}
-                    >
-                      <Text style={[styles.modeBtnText, { color: active ? colors.limeInk : accent }]}>
-                        {m === 'solo' ? 'SOLO' : m === 'duo' ? 'DÚO' : 'BATTLE'}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-
-              {status && <Text style={styles.status}>{status}</Text>}
-              <Pressable style={styles.confirmBtn} onPress={confirmQueue} disabled={adding}>
-                <Text style={styles.confirmBtnText}>{adding ? 'AÑADIENDO…' : 'AÑADIR A LA LISTA 🎤'}</Text>
-              </Pressable>
-              <Pressable onPress={() => setStep(2)}>
-                <Text style={styles.changeLink}>Cambiar versión</Text>
-              </Pressable>
-            </>
-          )}
-        </>
+          <Text style={styles.turnChevron}>›</Text>
+        </Pressable>
       )}
+
+      <Pressable style={styles.pickCta} onPress={() => openPicker('solo')}>
+        <Text style={styles.pickCtaIcon}>🎶</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.pickCtaTitle}>ELEGIR CANCIÓN</Text>
+          <Text style={styles.pickCtaSub}>Busca · elige versión · entra a la lista</Text>
+        </View>
+        <Text style={styles.pickCtaArrow}>→</Text>
+      </Pressable>
+
+      <View style={styles.dualRow}>
+        <Pressable style={[styles.dualBtn, { borderColor: colors.magenta }]} onPress={() => navigation.navigate('Battle', { venueId, tableId })}>
+          <Text style={[styles.dualBtnText, { color: colors.magenta }]}>⚔ RETAR A BATTLE</Text>
+        </Pressable>
+        <Pressable style={[styles.dualBtn, { borderColor: colors.purple }]} onPress={() => openPicker('duo')}>
+          <Text style={[styles.dualBtnText, { color: colors.purple }]}>👥 PEDIR DÚO</Text>
+        </Pressable>
+      </View>
+
+      {/* The slack the host used to fill now carries tonight's pair shot and
+          keeps the ballot banner and the nav rail pinned to the bottom. */}
+      <View style={styles.spacer}>
+        <Image
+          source={pose.img}
+          style={{ width: Math.round(DUO_H * pose.aspect), height: DUO_H }}
+          resizeMode="contain"
+        />
+      </View>
+
+      <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
+
+      <BottomNav active="Home" navigation={navigation} venueId={venueId} tableId={tableId} />
     </View>
   );
 }
@@ -458,60 +192,4 @@ const styles = StyleSheet.create({
   dualRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
   dualBtn: { flex: 1, borderWidth: 1, paddingVertical: spacing.sm, alignItems: 'center' },
   dualBtnText: { fontSize: 12, fontWeight: '700' },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: spacing.xl, marginTop: spacing.lg },
-  sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2 },
-
-  pickerHeader: { paddingTop: spacing.xl, paddingHorizontal: spacing.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  pickerBack: { flexDirection: 'row', alignItems: 'center' },
-  pickerBackText: { color: colors.inkFaint, fontSize: 13 },
-  pickerTitle: { color: colors.ink, fontSize: 16, fontWeight: '700' },
-  progressRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.md },
-  progressBar: { flex: 1, height: 3 },
-  stepLabelRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xl, marginTop: spacing.sm },
-  stepLabel: { color: colors.lime, fontSize: 11, letterSpacing: 1 },
-  stepCount: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1 },
-
-  searchBar: {
-    marginHorizontal: spacing.xl,
-    marginTop: spacing.md,
-    backgroundColor: colors.bg,
-    borderBottomWidth: 2,
-    borderBottomColor: colors.lime,
-    paddingVertical: 13,
-    paddingHorizontal: spacing.md,
-    flexDirection: 'row',
-    gap: spacing.sm,
-    alignItems: 'center',
-  },
-  searchIcon: { color: colors.lime, fontSize: 15 },
-  searchInput: { color: colors.ink, fontSize: 14, flex: 1, padding: 0 },
-  status: { color: colors.lime, fontSize: 13, paddingHorizontal: spacing.xl, marginTop: spacing.sm },
-  list: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: 2 },
-  empty: { color: colors.inkFaint, fontSize: 14, paddingVertical: spacing.lg, textAlign: 'center' },
-  songRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.line },
-  songN: { fontSize: 14, fontWeight: '700', width: 22 },
-  songTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
-  songMeta: { color: colors.inkFaint, fontSize: 12 },
-  songTag: { fontSize: 11, borderWidth: 1, paddingVertical: 3, paddingHorizontal: 8 },
-
-  videoHeader: { paddingHorizontal: spacing.xl, marginTop: spacing.md },
-  videoTitle: { color: colors.ink, fontSize: 20, fontWeight: '700' },
-  videoSub: { color: colors.inkFaint, fontSize: 13 },
-  videoRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.line },
-  thumb: { width: 72, height: 54 },
-  thumbFallback: { backgroundColor: colors.surface3 },
-  rowText: { flex: 1, gap: 2 },
-  rowTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
-  rowChannel: { color: colors.inkFaint, fontSize: 12 },
-
-  confirmPreview: { marginHorizontal: spacing.xl, marginTop: spacing.md, height: 150, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'rgba(199,243,0,0.4)', justifyContent: 'flex-end', padding: spacing.sm, overflow: 'hidden' },
-  confirmPreviewTitle: { color: colors.ink, fontSize: 13, backgroundColor: 'rgba(12,14,16,0.7)', alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2 },
-  singerInput: { marginHorizontal: spacing.xl, marginTop: spacing.xs, backgroundColor: colors.bg, borderBottomWidth: 2, borderBottomColor: colors.lime, color: colors.ink, fontSize: 15, fontWeight: '700', paddingVertical: 8, paddingHorizontal: 12 },
-  modeLabel: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, marginHorizontal: spacing.xl, marginTop: spacing.md },
-  modeRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
-  modeBtn: { flex: 1, borderWidth: 1, paddingVertical: spacing.sm, alignItems: 'center' },
-  modeBtnText: { fontSize: 12, fontWeight: '700' },
-  confirmBtn: { marginHorizontal: spacing.xl, marginTop: spacing.md, backgroundColor: colors.lime, padding: spacing.md, alignItems: 'center' },
-  confirmBtnText: { color: colors.limeInk, fontWeight: '800', fontSize: 15 },
-  changeLink: { color: colors.inkFaint, fontSize: 12, textAlign: 'center', marginTop: spacing.sm, textDecorationLine: 'underline' },
 });

@@ -8,7 +8,7 @@ import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middle
 import { tenantRedis } from '../services/tenantRedis.js';
 import { env } from '../config/env.js';
 import { redis, RedisKeys } from '../config/redis.js';
-import { requireAuth, requireRole, signBoardToken } from '../middleware/auth.js';
+import { requireAuth, requireRole, signBoardToken, optionalAuth } from '../middleware/auth.js';
 import { QueueEngine } from '../services/queueEngine.js';
 import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke } from '../services/youtubeClient.js';
 import { currentInterlude } from '../services/interlude.js';
@@ -135,17 +135,13 @@ const requestSchema = z.object({
 // matching or battle-round pairing behind it yet, it's stored and shown on
 // the queue/TV board so that feature can build on top of real data later.
 //
-// Tenant identification: the venue is identified from the request body
-// (`venueId`) because the mobile client posts to /queue (no URL venue param).
-// The tenant is then scoped: a patron may only queue for their own venue;
-// a SUPER_ADMIN may act on any tenant.
+// 4.0 Guest-first: the song comes before the account. Anyone may queue —
+// an authenticated patron is tenant-scoped to their own venue, a guest names
+// the venue in the body and carries a guestName until they join.
 queueRouter.post(
   '/',
-  requireAuth,
-  tenantMiddleware,
-  withTenantScope,
+  optionalAuth,
   async (req, res) => {
-    const tenant = req.tenantId!;
     const parsed = requestSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
     const { venueId: rawVenueId, tableId: rawTableId, youtubeVideoId, title, singerName, mode } = parsed.data;
@@ -153,17 +149,31 @@ queueRouter.post(
     // Tenant identification: the venue the patron wants to queue in comes from
     // the request body (mobile posts to /queue, no URL venue param). The caller
     // may only queue in their own venue; a SUPER_ADMIN may act on any tenant.
-    let venueId = tenant;
-    if (req.auth!.role !== 'SUPER_ADMIN') {
-      const bodyVenue = (await prisma.venue.findFirst({
-        where: { OR: [{ id: rawVenueId }, { slug: rawVenueId.toLowerCase().trim() }] },
-        select: { id: true },
-      }))?.id;
-      if (bodyVenue !== tenant) {
-        return res.status(403).json({ error: 'No puedes pedir canciones en otro bar.' });
+    // A guest has no venue claim to check — the body names the bar directly.
+    let venueId: string;
+    if (req.auth) {
+      if (req.auth.role !== 'SUPER_ADMIN') {
+        const bodyVenue = (await prisma.venue.findFirst({
+          where: { OR: [{ id: rawVenueId }, { slug: rawVenueId.toLowerCase().trim() }] },
+          select: { id: true },
+        }))?.id;
+        const own = req.auth.venueId;
+        if (!own || bodyVenue !== own) {
+          return res.status(403).json({ error: 'No puedes pedir canciones en otro bar.' });
+        }
+        venueId = own;
+      } else {
+        const resolved = await prisma.venue.findFirst({ where: { id: rawVenueId } });
+        if (!resolved) {
+          return res.status(404).json({ error: 'Bar no encontrado.' });
+        }
+        venueId = resolved.id;
       }
     } else {
-      const resolved = await prisma.venue.findFirst({ where: { id: rawVenueId } });
+      const resolved = await prisma.venue.findFirst({
+        where: { OR: [{ id: rawVenueId }, { slug: rawVenueId.toLowerCase().trim() }] },
+        select: { id: true },
+      });
       if (!resolved) {
         return res.status(404).json({ error: 'Bar no encontrado.' });
       }
@@ -192,9 +202,9 @@ queueRouter.post(
     const tableId = targetTable.id;
 
     // If singer specified a custom name upon joining list, save to their user profile
-    if (singerName && singerName.trim()) {
+    if (req.auth && singerName && singerName.trim()) {
       await prisma.user.update({
-        where: { id: req.auth!.userId },
+        where: { id: req.auth.userId },
         data: { displayName: singerName.trim() },
       }).catch(() => {});
     }
@@ -224,7 +234,16 @@ queueRouter.post(
     const cleanedTitle = cleanSongTitle(title);
     const position = await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
     const entry = await prisma.queueEntry.create({
-      data: { venueId, tableId, requestedById: req.auth!.userId, youtubeVideoId, title: cleanedTitle, mode, position },
+      data: {
+        venueId,
+        tableId,
+        requestedById: req.auth?.userId ?? undefined,
+        guestName: req.auth ? undefined : singerName?.trim() || null,
+        youtubeVideoId,
+        title: cleanedTitle,
+        mode,
+        position,
+      },
     });
 
     const engine = new QueueEngine(venueId);
@@ -243,11 +262,11 @@ queueRouter.post(
   },
 );
 
-function attachEtas<T extends { status: string; title?: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null; avatar?: string | null } | null; singerName?: string }>(entries: T[]) {
+function attachEtas<T extends { status: string; title?: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null; avatar?: string | null } | null; guestName?: string | null; singerName?: string }>(entries: T[]) {
   let pendingIdx = 0;
   return entries.map((e) => {
     const tableLabel = e.tableLabel || e.table?.label || 'Mesa Desconocida';
-    const singerName = e.singerName || e.requestedBy?.displayName || 'Cantante';
+    const singerName = e.singerName || e.requestedBy?.displayName || e.guestName || 'Cantante';
     // Flat next to singerName because that is how every board card already reads the
     // singer; null means the patron never uploaded a photo, so the board shows initials.
     const singerAvatar = e.requestedBy?.avatar ?? null;
@@ -398,7 +417,7 @@ queueRouter.get(
           title: open.title,
           tableId: open.tableId,
           tableLabel: (open as any).table?.label || 'Mesa Desconocida',
-          singerName: (open as any).requestedBy?.displayName || 'Cantante',
+          singerName: (open as any).requestedBy?.displayName || (open as any).guestName || 'Cantante',
           singerAvatar: (open as any).requestedBy?.avatar ?? null,
           closesAt: open.votingClosesAt,
           tally: await getTally(open.id),
@@ -489,7 +508,7 @@ queueRouter.get(
           title: open.title,
           tableId: open.tableId,
           tableLabel: (open as any).table?.label || 'Mesa Desconocida',
-          singerName: (open as any).requestedBy?.displayName || 'Cantante',
+          singerName: (open as any).requestedBy?.displayName || (open as any).guestName || 'Cantante',
           singerAvatar: (open as any).requestedBy?.avatar ?? null,
           closesAt: open.votingClosesAt,
           tally: await getTally(open.id),
@@ -517,10 +536,12 @@ queueRouter.get(
 // tenantMiddleware resolves req.tenantId from the URL param (authoritative
 // tenant id), and withTenantScope enforces that the caller's own venue
 // (req.auth.venueId) is that tenant — unless the caller is SUPER_ADMIN, who
-// is allowed to act on the explicitly requested tenant.
+// is allowed to act on the explicitly requested tenant. Guests read the room's
+// list too: the same titles are on the TV for the whole bar, so the queue is
+// public by nature.
 queueRouter.get(
   '/:tenantId',
-  requireAuth,
+  optionalAuth,
   tenantMiddleware,
   withTenantScope,
   async (req, res) => {
@@ -838,7 +859,7 @@ queueRouter.get('/:tenantId/manage', ...staffQueueScope, async (req, res) => {
     }),
     prisma.queueEntry.groupBy({
       by: ['requestedById'],
-      where: { venueId, createdAt: { gte: since } },
+      where: { venueId, requestedById: { not: null }, createdAt: { gte: since } },
       _count: { _all: true },
     }),
     // Tonight's holds from the 3D scene, so staff can see which tables are apartadas.
@@ -850,7 +871,9 @@ queueRouter.get('/:tenantId/manage', ...staffQueueScope, async (req, res) => {
   ]);
 
   const singers = await Promise.all(
-    singerRows.map(async (row) => {
+    singerRows
+      .filter((row): row is typeof row & { requestedById: string } => !!row.requestedById)
+      .map(async (row) => {
       const [user, pending] = await Promise.all([
         prisma.user.findUnique({ where: { id: row.requestedById }, select: { displayName: true, phone: true } }),
         prisma.queueEntry.count({ where: { venueId, requestedById: row.requestedById, status: 'PENDING' } }),

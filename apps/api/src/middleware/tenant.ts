@@ -45,14 +45,23 @@ const venueWhere = (identifier: string) => ({
  */
 export async function tenantMiddleware(req: Request, res: Response, next: NextFunction): Promise<void> {
   const { role, venueId } = req.auth ?? {};
+  const rawParam = req.params?.tenantId ?? req.params?.tenant ?? req.params?.id;
 
-  // Unauthenticated requests: no tenant to resolve.
+  // Unauthenticated requests: the URL param still names the bar, resolved the
+  // same way an authed PATRON's would be — the public queue list is one of the
+  // guest routes that ride through here.
   if (!role) {
+    if (rawParam) {
+      const venue = await prisma.venue.findFirst({ where: venueWhere(rawParam), select: { id: true } });
+      if (!venue) {
+        res.status(404).json({ error: 'Tenant not found' });
+        return;
+      }
+      req.tenantId = venue.id;
+    }
     next();
     return;
   }
-
-  const rawParam = req.params?.tenantId ?? req.params?.tenant ?? req.params?.id;
 
   // SUPER_ADMIN: explicit tenant from the route param.
   if (role === 'SUPER_ADMIN') {
@@ -118,7 +127,13 @@ export async function tenantMiddleware(req: Request, res: Response, next: NextFu
 
 /** Scopes a request to the caller's tenant. Run AFTER tenantMiddleware. */
 export function withTenantScope(req: Request, res: Response, next: NextFunction): void {
-  const { role, venueId } = req.auth!;
+  // A guest only ever reaches here on a public route whose tenant came from the
+  // URL param above; there is no caller venue to compare against.
+  if (!req.auth) {
+    next();
+    return;
+  }
+  const { role, venueId } = req.auth;
   const tenantId = req.tenantId;
 
   // SUPER_ADMIN: may act on any tenant they explicitly requested (req.routeTenant),

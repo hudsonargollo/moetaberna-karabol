@@ -97,8 +97,8 @@ export function AuthScreen({ navigation }: Props) {
         await authStore.setToken(token);
         await authStore.setUser(user);
         // A brand-new account walks the onboarding steps (WhatsApp line, photo);
-        // a returning one goes straight to its table.
-        navigation.replace(isNewUser ? 'WhatsApp' : 'TableJoin');
+        // a returning one goes straight to the song picker.
+        navigation.replace(isNewUser ? 'WhatsApp' : 'SongPick');
       })
       .catch((err) => {
         // An unconfigured server (no GOOGLE_CLIENT_SECRET yet) or an refused code
@@ -127,8 +127,8 @@ export function AuthScreen({ navigation }: Props) {
       await authStore.setToken(token);
       await authStore.setUser(user);
       // Same as the Google door: a brand-new account walks the onboarding steps
-      // (WhatsApp line, photo); a returning one goes straight to its table.
-      navigation.replace(isNewUser ? 'WhatsApp' : 'TableJoin');
+      // (WhatsApp line, photo); a returning one goes straight to the song picker.
+      navigation.replace(isNewUser ? 'WhatsApp' : 'SongPick');
     } catch {
       setError('No se pudo crear tu cuenta. Intenta de nuevo.');
     } finally {

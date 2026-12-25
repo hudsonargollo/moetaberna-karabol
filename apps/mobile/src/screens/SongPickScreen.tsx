@@ -1,0 +1,644 @@
+import { useEffect, useRef, useState } from 'react';
+import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { cleanSongTitle } from '@karaokebo/shared';
+import type { RootStackParamList } from '../../App';
+import { api, type PerformanceMode, type TableSummary, type YoutubeResult } from '../lib/api';
+import { authStore } from '../lib/authStore';
+import { VENUE_SLUG } from '../lib/config';
+import { pickHost, type CrewMember } from '../lib/crew';
+import { MascotBlock } from '../components/MascotBlock';
+import { RoomBackdrop } from '../components/RoomBackdrop';
+import { colors, spacing, type } from '../theme';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'SongPick'>;
+
+type Mode = 'solo' | 'duo' | 'battle';
+type Step = 'search' | 'versions' | 'confirm' | 'table' | 'pitch';
+type Credentials = { qrToken: string } | { pin: string };
+
+/** The address the QR wrote. A table QR carries the seat; the TV board's names the bar only. */
+function readArrival(): { slug: string | null; credentials: Credentials | null } {
+  if (typeof window === 'undefined' || !window.location) return { slug: null, credentials: null };
+  const search = window.location.search || '';
+  const slug = search.match(/[?&]slug=([^&]+)/)?.[1];
+  if (!slug) return { slug: null, credentials: null };
+  const clean = decodeURIComponent(slug);
+  const qr = search.match(/[?&]qr=([^&]+)/)?.[1];
+  if (qr) return { slug: clean, credentials: { qrToken: decodeURIComponent(qr) } };
+  const pin = search.match(/[?&]pin=([^&]+)/)?.[1];
+  if (pin) return { slug: clean, credentials: { pin: decodeURIComponent(pin) } };
+  return { slug: clean, credentials: null };
+}
+
+/** What a table chip says about tonight, derived from the API's two counters. */
+function tableStatus(t: TableSummary): { text: string; accent: string } {
+  if (t.seatedTonight > 0) return { text: `${t.seatedTonight} aquí`, accent: colors.magenta };
+  if (t.reservedTonight > 0) return { text: 'apartada', accent: colors.gold };
+  return { text: 'libre', accent: colors.success };
+}
+
+// GET /tables answers with the booking key the 3D scene writes ('miercoles' /
+// 'jueves'); the screen shows the word with its accent.
+function nightLabel(night: string): string {
+  if (night === 'jueves') return 'Jueves';
+  if (night === 'miercoles') return 'Miércoles';
+  return night;
+}
+
+/**
+ * 4.0 Guest-first onboarding — the song comes first, always.
+ *   search → versions → confirm (name + mode), then:
+ *   · the QR's seat or the phone's stored table is taken silently;
+ *   · without one, a one-tap table list;
+ *   · a guest gets the account pitch (prizes + voting) before the queue call,
+ *     so a "yes" makes this very song points-eligible.
+ * Home hands a seated patron straight in with venueId + tableId params; every
+ * other arrival reads the address the QR wrote, exactly as the old wizard did.
+ */
+export function SongPickScreen({ route, navigation }: Props) {
+  const direct =
+    route.params?.venueId && route.params?.tableId
+      ? { venueId: route.params.venueId, tableId: route.params.tableId }
+      : null;
+  const arrival = direct ? null : readArrival();
+  const slugRef = useRef(direct ? null : arrival?.slug || VENUE_SLUG);
+
+  const [host] = useState<CrewMember>(pickHost);
+  const [authed, setAuthed] = useState(false);
+
+  const [venueId, setVenueId] = useState<string | null>(direct?.venueId ?? null);
+  const [tableId, setTableId] = useState<string | null>(direct?.tableId ?? null);
+  const [tables, setTables] = useState<TableSummary[] | null>(null);
+  const [venueName, setVenueName] = useState('');
+  const [night, setNight] = useState('');
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [step, setStep] = useState<Step>('search');
+  const [query, setQuery] = useState('');
+  const [live, setLive] = useState<YoutubeResult[] | null>(null);
+  const [liveSearching, setLiveSearching] = useState(false);
+  const searchSeq = useRef(0);
+  const [chosenTitle, setChosenTitle] = useState('');
+  const [videos, setVideos] = useState<YoutubeResult[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [picked, setPicked] = useState<YoutubeResult | null>(null);
+  const [name, setName] = useState('');
+  const [mode, setMode] = useState<Mode>(route.params?.initialMode ?? 'solo');
+  const [status, setStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Which rung the pitch hands a "back" to: the table list, or the confirm step
+  // when the QR's seat was taken silently.
+  const pitchFromRef = useRef<'confirm' | 'table'>('confirm');
+
+  // The seat the phone already owns for the whole night counts as arrived, the
+  // account state decides whether the pitch happens, and the typed name starts
+  // from whoever is on this device. Non-direct arrivals also resolve the bar
+  // here — its id for the queue call and its tables for the table step.
+  useEffect(() => {
+    let alive = true;
+    authStore.getTable().then((t) => {
+      if (!alive || !t) return;
+      setTableId(t.tableId);
+      setVenueId((v) => v ?? t.venueId);
+    });
+    Promise.all([authStore.getToken(), authStore.getUser(), authStore.getGuestName()])
+      .then(([token, u, guest]) => {
+        if (!alive) return;
+        setAuthed(Boolean(token && u?.displayName));
+        setName(u?.displayName ?? guest ?? '');
+      })
+      .catch(() => {});
+    if (!direct) {
+      api
+        .listTables(slugRef.current ?? VENUE_SLUG)
+        .then((d) => {
+          if (!alive) return;
+          setVenueId((v) => v ?? d.venueId);
+          setTables(d.tables);
+          setVenueName(d.venueName ?? '');
+          setNight(d.night ?? '');
+        })
+        .catch(() => {
+          if (alive) setLoadError('No pudimos cargar el bar. Revisa el internet e inténtalo de nuevo.');
+        });
+    }
+    return () => {
+      alive = false;
+    };
+  }, [direct]);
+
+  // Search as they type: the query is the only source of results, so a patron
+  // who asks for a song we never listed still gets YouTube's answer.
+  useEffect(() => {
+    const q = query.trim();
+    if (q.length < 2) {
+      searchSeq.current += 1;
+      setLive(null);
+      setLiveSearching(false);
+      return;
+    }
+    const mine = ++searchSeq.current;
+    setLiveSearching(true);
+    const timer = setTimeout(() => {
+      api
+        .searchYoutube(q)
+        .then((list) => {
+          if (mine === searchSeq.current) setLive(list ?? []);
+        })
+        .catch(() => {
+          if (mine === searchSeq.current) setLive([]);
+        })
+        .finally(() => {
+          if (mine === searchSeq.current) setLiveSearching(false);
+        });
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  async function chooseTitle(title: string) {
+    setChosenTitle(title);
+    setStep('versions');
+    setSearching(true);
+    setVideos(null);
+    setStatus(null);
+    try {
+      setVideos(await api.searchYoutube(title));
+    } catch {
+      setStatus('Búsqueda falló');
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function pickVersion(video: YoutubeResult) {
+    setPicked(video);
+    setStatus(null);
+    setStep('confirm');
+  }
+
+  // A typed result already IS a specific karaoke version, so it skips straight
+  // to the confirm step instead of asking the patron to choose it twice.
+  function pickLive(video: YoutubeResult) {
+    setChosenTitle(cleanSongTitle(video.title) || video.title);
+    setPicked(video);
+    setStatus(null);
+    setStep('confirm');
+  }
+
+  function errorText(err: unknown): string {
+    const msg = err instanceof Error ? err.message : '';
+    return msg.replace(/^\d+\s*/, '') || 'No se pudo completar — revisa el internet e inténtalo de nuevo.';
+  }
+
+  /**
+   * Out of the confirm step: take the seat (the QR's, silently), then either
+   * hand the guest the account pitch or queue straight away.
+   */
+  async function continueFlow() {
+    if (!picked || busy) return;
+    const clean = name.trim();
+    if (!clean) {
+      setStatus('Escribe tu nombre para entrar a la lista');
+      return;
+    }
+    setBusy(true);
+    setStatus(null);
+    let vid = venueId;
+    let tid = tableId;
+    try {
+      if (!tid) {
+        if (!arrival?.credentials) {
+          setBusy(false);
+          setStep('table');
+          return;
+        }
+        setStatus('Un momento, te estamos sentando…');
+        const joined = await api.joinTable(slugRef.current ?? VENUE_SLUG, arrival.credentials);
+        vid = joined.venueId;
+        tid = joined.tableId;
+        await authStore.setTable({ venueId: joined.venueId, tableId: joined.tableId, label: joined.label });
+        setVenueId(joined.venueId);
+        setTableId(joined.tableId);
+      }
+      if (!authed) {
+        pitchFromRef.current = 'confirm';
+        setBusy(false);
+        setStatus(null);
+        setStep('pitch');
+        return;
+      }
+      await queueAndLand(vid!, tid!, true);
+    } catch (err) {
+      setStatus(errorText(err));
+      setBusy(false);
+    }
+  }
+
+  async function pickTable(t: TableSummary) {
+    if (busy) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const joined = await api.joinTable(slugRef.current ?? VENUE_SLUG, { tableId: t.id });
+      await authStore.setTable({ venueId: joined.venueId, tableId: joined.tableId, label: joined.label });
+      setVenueId(joined.venueId);
+      setTableId(joined.tableId);
+      if (!authed) {
+        pitchFromRef.current = 'table';
+        setBusy(false);
+        setStep('pitch');
+        return;
+      }
+      await queueAndLand(joined.venueId, joined.tableId, true);
+    } catch (err) {
+      setStatus(errorText(err));
+      setBusy(false);
+    }
+  }
+
+  /** The one call that matters: into the list, then land on it. */
+  async function queueAndLand(vid: string, tid: string, withAccount: boolean) {
+    if (!picked) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      await api.queueSong({
+        venueId: vid,
+        tableId: tid,
+        youtubeVideoId: picked.youtubeVideoId,
+        title: cleanSongTitle(picked.title),
+        singerName: name.trim(),
+        mode: mode.toUpperCase() as PerformanceMode,
+      });
+      if (withAccount) {
+        const user = await authStore.getUser();
+        if (user) await authStore.setUser({ ...user, displayName: name.trim() });
+      } else {
+        await authStore.setGuestName(name.trim());
+      }
+      navigation.replace('Queue', { venueId: vid, tableId: tid });
+    } catch (err) {
+      setStatus(errorText(err));
+      setBusy(false);
+    }
+  }
+
+  /** The pitch's yes: the name already typed becomes the account, then the song queues as theirs. */
+  async function joinParty() {
+    if (busy) return;
+    setBusy(true);
+    setStatus(null);
+    try {
+      const { token, user } = await api.quickJoin(name.trim());
+      await authStore.setToken(token);
+      await authStore.setUser(user);
+      setAuthed(true);
+      await queueAndLand(venueId!, tableId!, true);
+    } catch (err) {
+      setStatus(errorText(err));
+      setBusy(false);
+    }
+  }
+
+  async function skipAccount() {
+    if (busy) return;
+    await queueAndLand(venueId!, tableId!, false);
+  }
+
+  function goBack() {
+    setStatus(null);
+    if (step === 'versions') setStep('search');
+    else if (step === 'confirm') setStep('versions');
+    else if (step === 'table') setStep('confirm');
+    else if (step === 'pitch') setStep(pitchFromRef.current);
+    else if (navigation.canGoBack()) navigation.goBack();
+  }
+
+  const typing = query.trim().length >= 2;
+  const isSongStep = step === 'search' || step === 'versions' || step === 'confirm';
+  const stepNo = step === 'search' ? 1 : step === 'versions' ? 2 : 3;
+  const topTitle = step === 'table' ? 'TU MESA' : step === 'pitch' ? 'ENTRA AL PARTY' : 'ELEGIR CANCIÓN';
+  const canBack = step !== 'search' || navigation.canGoBack();
+  // Only a seated account holder queues from the confirm step; everyone else
+  // walks on to the table list and/or the pitch first.
+  const straight = Boolean(venueId && tableId && authed);
+
+  return (
+    <View style={styles.screen}>
+      {step === 'pitch' && <RoomBackdrop scrim={0.55} />}
+
+      <View style={styles.topBar}>
+        {canBack ? (
+          <Pressable onPress={goBack} hitSlop={10} disabled={busy}>
+            <Text style={styles.topBack}>‹</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.topSide} />
+        )}
+        <Text style={styles.topTitle}>{topTitle}</Text>
+        <View style={styles.topSide} />
+      </View>
+
+      {isSongStep && (
+        <>
+          <View style={styles.progressRow}>
+            <View style={[styles.progressBar, { backgroundColor: stepNo >= 1 ? colors.lime : colors.line }]} />
+            <View style={[styles.progressBar, { backgroundColor: stepNo >= 2 ? colors.lime : colors.line }]} />
+            <View style={[styles.progressBar, { backgroundColor: stepNo >= 3 ? colors.lime : colors.line }]} />
+          </View>
+          <View style={styles.stepLabelRow}>
+            <Text style={styles.stepLabel}>
+              {step === 'search' ? '1 · BUSCA TU CANCIÓN' : step === 'versions' ? '2 · ELIGE LA VERSIÓN KARAOKE' : '3 · CONFIRMA Y ENTRA A LA LISTA'}
+            </Text>
+            <Text style={styles.stepCount}>PASO {stepNo} / 3</Text>
+          </View>
+        </>
+      )}
+
+      {step === 'search' && (
+        <>
+          <View style={styles.searchBar}>
+            <Text style={styles.searchIcon}>⌕</Text>
+            <TextInput
+              style={styles.searchInput}
+              placeholder="Busca tu canción… artista y título"
+              placeholderTextColor={colors.inkFaint}
+              value={query}
+              onChangeText={setQuery}
+              onSubmitEditing={() => query.trim() && chooseTitle(query.trim())}
+              returnKeyType="search"
+              autoFocus
+              autoCorrect={false}
+            />
+          </View>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionLabel}>
+              {typing ? (liveSearching ? 'BUSCANDO…' : 'RESULTADOS') : 'ESCRIBE PARA BUSCAR'}
+            </Text>
+          </View>
+          <FlatList
+            data={typing ? live ?? [] : []}
+            keyExtractor={(item, i) => `${item.youtubeVideoId}-${i}`}
+            contentContainerStyle={styles.list}
+            keyboardShouldPersistTaps="handled"
+            ListEmptyComponent={
+              <Text style={styles.empty}>
+                {liveSearching
+                  ? 'Buscando versiones…'
+                  : typing
+                    ? 'Sin resultados — prueba con el artista y el título.'
+                    : 'Escribe el nombre de la canción y te buscamos la versión karaoke.'}
+              </Text>
+            }
+            renderItem={({ item }) => (
+              <Pressable style={styles.songRow} onPress={() => pickLive(item)}>
+                {item.thumbnailUrl ? (
+                  <Image source={{ uri: item.thumbnailUrl }} style={styles.thumb} />
+                ) : (
+                  <View style={[styles.thumb, styles.thumbFallback]} />
+                )}
+                <View style={styles.rowText}>
+                  <Text style={styles.songTitle} numberOfLines={1}>
+                    {cleanSongTitle(item.title) || item.title}
+                  </Text>
+                  <Text style={styles.songMeta} numberOfLines={1}>
+                    {item.channelTitle} · toca para confirmar
+                  </Text>
+                </View>
+                <Text style={styles.songTag}>KARAOKE</Text>
+              </Pressable>
+            )}
+          />
+        </>
+      )}
+
+      {step === 'versions' && (
+        <>
+          <View style={styles.videoHeader}>
+            <Text style={styles.videoTitle}>&quot;{chosenTitle}&quot;</Text>
+            <Text style={styles.videoSub}>
+              {searching ? 'Buscando versiones…' : `${videos?.length ?? 0} versiones karaoke en YouTube`}
+            </Text>
+          </View>
+          {status && <Text style={styles.status}>{status}</Text>}
+          <FlatList
+            data={videos ?? []}
+            keyExtractor={(item) => item.youtubeVideoId}
+            contentContainerStyle={styles.list}
+            ListEmptyComponent={!searching ? <Text style={styles.empty}>Sin resultados.</Text> : null}
+            renderItem={({ item }) => (
+              <Pressable style={styles.videoRow} onPress={() => pickVersion(item)}>
+                {item.thumbnailUrl ? (
+                  <Image source={{ uri: item.thumbnailUrl }} style={styles.thumb} />
+                ) : (
+                  <View style={[styles.thumb, styles.thumbFallback]} />
+                )}
+                <View style={styles.rowText}>
+                  <Text style={styles.rowTitle} numberOfLines={2}>{item.title}</Text>
+                  <Text style={styles.rowChannel} numberOfLines={1}>{item.channelTitle}</Text>
+                </View>
+              </Pressable>
+            )}
+          />
+        </>
+      )}
+
+      {step === 'confirm' && picked && (
+        <ScrollView contentContainerStyle={styles.confirmScroll} keyboardShouldPersistTaps="handled">
+          <View style={styles.confirmPreview}>
+            {picked.thumbnailUrl ? (
+              <Image source={{ uri: picked.thumbnailUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+            ) : null}
+            <Text style={styles.confirmPreviewTitle} numberOfLines={2}>{cleanSongTitle(picked.title)}</Text>
+          </View>
+
+          <Text style={styles.modeLabel}>TU NOMBRE EN PANTALLA</Text>
+          <TextInput
+            style={styles.singerInput}
+            placeholder="Nombre o apodo del cantante"
+            placeholderTextColor={colors.inkFaint}
+            value={name}
+            onChangeText={setName}
+            autoCapitalize="words"
+            maxLength={40}
+            editable={!busy}
+          />
+
+          <Text style={styles.modeLabel}>¿CÓMO LA CANTAS?</Text>
+          <View style={styles.modeRow}>
+            {(['solo', 'duo', 'battle'] as Mode[]).map((m) => {
+              const active = mode === m;
+              const accent = m === 'solo' ? colors.lime : m === 'duo' ? colors.magenta : colors.cyan;
+              return (
+                <Pressable
+                  key={m}
+                  style={[styles.modeBtn, { borderColor: accent, backgroundColor: active ? accent : 'transparent' }]}
+                  onPress={() => setMode(m)}
+                >
+                  <Text style={[styles.modeBtnText, { color: active ? colors.limeInk : accent }]}>
+                    {m === 'solo' ? 'SOLO' : m === 'duo' ? 'DÚO' : 'BATTLE'}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {status && <Text style={styles.status}>{status}</Text>}
+          <Pressable style={styles.confirmBtn} onPress={continueFlow} disabled={busy}>
+            <Text style={styles.confirmBtnText}>{busy ? 'UN MOMENTO…' : straight ? 'AÑADIR A LA LISTA 🎤' : 'SIGUIENTE →'}</Text>
+          </Pressable>
+          <Pressable onPress={() => setStep('versions')} disabled={busy}>
+            <Text style={styles.changeLink}>Cambiar versión</Text>
+          </Pressable>
+        </ScrollView>
+      )}
+
+      {step === 'table' && (
+        <>
+          <View style={styles.tableHeader}>
+            <Text style={styles.tableTitle}>¿En qué mesa estás?</Text>
+            <Text style={styles.tableSub}>
+              {venueName ? `${venueName} · ` : ''}
+              {night ? `${nightLabel(night)} · ` : ''}toca tu mesa y entras
+            </Text>
+          </View>
+          {loadError ? (
+            <Text style={styles.empty}>{loadError}</Text>
+          ) : !tables ? (
+            <Text style={styles.empty}>Cargando mesas…</Text>
+          ) : (
+            <FlatList
+              data={tables}
+              keyExtractor={(t) => t.id}
+              contentContainerStyle={styles.list}
+              renderItem={({ item }) => {
+                const s = tableStatus(item);
+                return (
+                  <Pressable
+                    style={[styles.tableRow, { borderColor: s.accent }]}
+                    onPress={() => pickTable(item)}
+                    disabled={busy}
+                  >
+                    <Text style={styles.tableRowLabel}>{item.label}</Text>
+                    <Text style={[styles.tableRowStatus, { color: s.accent }]}>{s.text}</Text>
+                  </Pressable>
+                );
+              }}
+            />
+          )}
+          {status && <Text style={styles.status}>{status}</Text>}
+        </>
+      )}
+
+      {step === 'pitch' && (
+        <View style={styles.pitchWrap}>
+          <MascotBlock
+            label={host.name}
+            accent={host.accent}
+            source={host.img}
+            variant="figure"
+            aspect={host.aspect}
+            size={220}
+            style={styles.pitchHost}
+          />
+          <View style={styles.pitchBody}>
+            <Text style={styles.pitchEyebrow}>TU CANCIÓN ESTÁ LISTA</Text>
+            <Text style={styles.pitchTitle}>Crea tu cuenta y entra al party</Text>
+            <Text style={styles.pitchSub}>
+              Con tu cuenta votas a los cantantes y sumas puntos. Los mejores de la noche se llevan premios del bar —
+              tragos gratis.
+            </Text>
+
+            {status && <Text style={styles.status}>{status}</Text>}
+
+            <Pressable style={styles.pitchCta} onPress={joinParty} disabled={busy}>
+              <Text style={styles.pitchCtaText}>{busy ? 'CREANDO TU CUENTA…' : 'CREAR CUENTA · UN TOQUE'}</Text>
+            </Pressable>
+            <Pressable onPress={skipAccount} disabled={busy}>
+              <Text style={styles.pitchSkip}>SEGUIR COMO INVITADO</Text>
+            </Pressable>
+            <Text style={styles.pitchNote}>Como invitado igual cantas; no votas ni sumas puntos.</Text>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.surface },
+  topBar: { paddingTop: spacing.lg, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topBack: { color: colors.ink, fontSize: 26, width: 28, fontWeight: '700' },
+  topSide: { width: 28 },
+  topTitle: { color: colors.ink, fontSize: 15, fontWeight: '800', letterSpacing: 1 },
+  progressRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.md },
+  progressBar: { flex: 1, height: 3 },
+  stepLabelRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xl, marginTop: spacing.sm },
+  stepLabel: { color: colors.lime, fontSize: 11, letterSpacing: 1 },
+  stepCount: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1 },
+
+  searchBar: {
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.md,
+    backgroundColor: colors.bg,
+    borderBottomWidth: 2,
+    borderBottomColor: colors.lime,
+    paddingVertical: 13,
+    paddingHorizontal: spacing.md,
+    flexDirection: 'row',
+    gap: spacing.sm,
+    alignItems: 'center',
+  },
+  searchIcon: { color: colors.lime, fontSize: 15 },
+  searchInput: { color: colors.ink, fontSize: 14, flex: 1, padding: 0 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: spacing.xl, marginTop: spacing.lg },
+  sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2 },
+  list: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: 2, paddingBottom: spacing.xl },
+  empty: { color: colors.inkFaint, fontSize: 14, paddingVertical: spacing.lg, textAlign: 'center' },
+  songRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.line },
+  songTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  songMeta: { color: colors.inkFaint, fontSize: 12 },
+  songTag: { fontSize: 11, color: colors.cyan, borderWidth: 1, borderColor: colors.cyan, paddingVertical: 3, paddingHorizontal: 8 },
+  rowText: { flex: 1, gap: 2 },
+  thumb: { width: 72, height: 54 },
+  thumbFallback: { backgroundColor: colors.surface3 },
+
+  videoHeader: { paddingHorizontal: spacing.xl, marginTop: spacing.md },
+  videoTitle: { color: colors.ink, fontSize: 20, fontWeight: '700' },
+  videoSub: { color: colors.inkFaint, fontSize: 13 },
+  videoRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.line },
+  rowTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  rowChannel: { color: colors.inkFaint, fontSize: 12 },
+
+  confirmScroll: { paddingBottom: spacing.xl },
+  confirmPreview: { marginHorizontal: spacing.xl, marginTop: spacing.md, height: 150, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'rgba(199,243,0,0.4)', justifyContent: 'flex-end', padding: spacing.sm, overflow: 'hidden' },
+  confirmPreviewTitle: { color: colors.ink, fontSize: 13, backgroundColor: 'rgba(12,14,16,0.7)', alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2 },
+  singerInput: { marginHorizontal: spacing.xl, marginTop: spacing.xs, backgroundColor: colors.bg, borderBottomWidth: 2, borderBottomColor: colors.lime, color: colors.ink, fontSize: 15, fontWeight: '700', paddingVertical: 8, paddingHorizontal: 12 },
+  modeLabel: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, marginHorizontal: spacing.xl, marginTop: spacing.md },
+  modeRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
+  modeBtn: { flex: 1, borderWidth: 1, paddingVertical: spacing.sm, alignItems: 'center' },
+  modeBtnText: { fontSize: 12, fontWeight: '700' },
+  status: { color: colors.lime, fontSize: 13, paddingHorizontal: spacing.xl, marginTop: spacing.sm },
+  confirmBtn: { marginHorizontal: spacing.xl, marginTop: spacing.md, backgroundColor: colors.lime, padding: spacing.md, alignItems: 'center' },
+  confirmBtnText: { color: colors.limeInk, fontWeight: '800', fontSize: 15 },
+  changeLink: { color: colors.inkFaint, fontSize: 12, textAlign: 'center', marginTop: spacing.sm, textDecorationLine: 'underline' },
+
+  tableHeader: { paddingHorizontal: spacing.xl, marginTop: spacing.md },
+  tableTitle: { color: colors.ink, fontSize: 20, ...type.heading },
+  tableSub: { color: colors.inkFaint, fontSize: 13, marginTop: 2 },
+  tableRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, padding: spacing.md, marginTop: spacing.sm },
+  tableRowLabel: { color: colors.ink, fontSize: 16, fontWeight: '700' },
+  tableRowStatus: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5 },
+
+  pitchWrap: { flex: 1 },
+  pitchHost: { position: 'absolute', right: -8, bottom: 0, zIndex: 1 },
+  pitchBody: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.sm },
+  pitchEyebrow: { color: colors.lime, fontSize: 11, letterSpacing: 1.5, fontWeight: '700' },
+  pitchTitle: { color: colors.ink, fontSize: 24, lineHeight: 28, ...type.heading },
+  pitchSub: { color: colors.inkFaint, fontSize: 13, lineHeight: 19, paddingRight: 64 },
+  pitchCta: { backgroundColor: colors.lime, padding: spacing.md, alignItems: 'center', marginTop: spacing.md },
+  pitchCtaText: { color: colors.limeInk, fontWeight: '800', fontSize: 15 },
+  pitchSkip: { color: colors.ink, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: spacing.md, textDecorationLine: 'underline' },
+  pitchNote: { color: colors.inkFaint, fontSize: 11, textAlign: 'center', marginTop: spacing.sm },
+});

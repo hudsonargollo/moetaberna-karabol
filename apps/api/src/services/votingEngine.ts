@@ -92,12 +92,35 @@ export async function castVote(queueEntryId: string, voterId: string, value: num
  * freezes it. VOTE_OPEN belongs here and not at song start: the room is asked to
  * judge what it just heard, which is also what holds the queue between songs.
  */
+/**
+ * The fields every ballot-facing payload reads off an entry. Scalars cannot ride
+ * an `include` in Prisma 5, so this select is the one source of truth.
+ */
+const OPEN_ENTRY_SELECT = {
+  id: true,
+  venueId: true,
+  tableId: true,
+  status: true,
+  title: true,
+  mode: true,
+  youtubeVideoId: true,
+  position: true,
+  requestedById: true,
+  guestName: true,
+  votingClosesAt: true,
+  startedAt: true,
+  completedAt: true,
+  createdAt: true,
+  table: { select: { label: true } },
+  requestedBy: { select: { displayName: true, avatar: true } },
+} as const;
+
 export async function scheduleVoteClose(queueEntryId: string): Promise<Date> {
   const closesAt = new Date(Date.now() + VOTING_GRACE_SECONDS * 1000);
   const entry = await prisma.queueEntry.update({
     where: { id: queueEntryId },
     data: { votingClosesAt: closesAt },
-    include: { table: { select: { label: true } }, requestedBy: { select: { displayName: true } } },
+    select: OPEN_ENTRY_SELECT,
   });
   getIo()
     .to(venueRoom(entry.venueId))
@@ -117,9 +140,10 @@ export async function scheduleVoteClose(queueEntryId: string): Promise<Date> {
  * already sang tonight. See shared/voting.ts (songPoints).
  */
 async function rankPoints(
-  entry: { id: string; venueId: string; requestedById: string; title: string; completedAt: Date | null },
+  entry: { id: string; venueId: string; requestedById: string | null; title: string; completedAt: Date | null },
   tally: VoteTally,
 ): Promise<number> {
+  if (!entry.requestedById) return 0;
   const nightStart = new Date(entry.completedAt ?? Date.now());
   nightStart.setHours(0, 0, 0, 0);
 
@@ -159,6 +183,14 @@ export async function finalizeVotes(queueEntryId: string) {
   const room = getIo().to(venueRoom(entry.venueId));
 
   if (tally.voteCount === 0) {
+    room.emit(SocketEvent.VOTE_FINAL, { queueEntryId, tally, reward: null });
+    return null;
+  }
+
+  // A guest performance gets no Score row: ranking points and rewards belong to
+  // accounts, and that is exactly what the account pitch sells. The room still
+  // sees the final tally.
+  if (!entry.requestedById) {
     room.emit(SocketEvent.VOTE_FINAL, { queueEntryId, tally, reward: null });
     return null;
   }
@@ -209,6 +241,6 @@ export async function findOpenPerformance(venueId: string) {
   return prisma.queueEntry.findFirst({
     where: { venueId, status: 'COMPLETED', score: null, votingClosesAt: { gt: new Date() } },
     orderBy: { completedAt: 'desc' },
-    include: { table: { select: { label: true } }, requestedBy: { select: { displayName: true, avatar: true } } },
+    select: OPEN_ENTRY_SELECT,
   });
 }

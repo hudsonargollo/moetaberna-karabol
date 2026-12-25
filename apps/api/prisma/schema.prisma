@@ -136,8 +136,12 @@ model QueueEntry {
   venue          Venue             @relation(fields: [venueId], references: [id])
   tableId        String
   table          Table             @relation(fields: [tableId], references: [id])
-  requestedById  String
-  requestedBy    User              @relation(fields: [requestedById], references: [id])
+  // 4.0 Guest-first onboarding — a patron may queue before creating an account,
+  // so the requester is optional: guests carry a guestName instead, and their
+  // finished songs count toward no ranking points until they join.
+  requestedById  String?
+  requestedBy    User?             @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+  guestName      String?
   youtubeVideoId String
   title          String
   status         QueueEntryStatus  @default(PENDING)

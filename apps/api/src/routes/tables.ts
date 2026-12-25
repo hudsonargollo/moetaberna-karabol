@@ -119,7 +119,7 @@ async function findJoinTarget(
   return { ok: true, venueId: venue.id, venueName: venue.name, table: created };
 }
 
-tablesRouter.post('/join', requireAuth, async (req, res) => {
+tablesRouter.post('/join', optionalAuth, async (req, res) => {
   const parsed = joinSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
   const { qrToken, pin, tableId, venueSlug } = parsed.data;
@@ -127,36 +127,41 @@ tablesRouter.post('/join', requireAuth, async (req, res) => {
     return res.status(400).json({ error: 'qrToken, pin or tableId is required' });
   }
 
-  // requireAuth only proves the JWT signature. A token whose user row was
-  // deleted (test cleanup, account removal) would blow the foreign key on
-  // Attendance below, so answer it here with something the app can recover from.
-  const actor = await prisma.user.findUnique({
-    where: { id: req.auth!.userId },
-    select: { id: true },
-  });
-  if (!actor) return res.status(401).json({ error: 'Sesión expirada — vuelve a entrar' });
+  // A valid token whose user row was deleted (test cleanup, account removal)
+  // would blow the foreign key on Attendance below, so answer it here with
+  // something the app can recover from. Guests carry no token at all: the
+  // head-count write below is simply skipped and the seat is still theirs.
+  if (req.auth) {
+    const actor = await prisma.user.findUnique({
+      where: { id: req.auth.userId },
+      select: { id: true },
+    });
+    if (!actor) return res.status(401).json({ error: 'Sesión expirada — vuelve a entrar' });
+  }
 
   const found = await findJoinTarget(venueSlug, { qrToken, pin, tableId }, { createFallback: true });
   if (!found.ok) return res.status(found.status).json({ error: found.error });
   const { venueId, table } = found;
 
-  // 3.2 Vote Integrity: persist table attendance for today's session
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
+  // 3.2 Vote Integrity: persist table attendance for today's session.
+  if (req.auth) {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
 
-  try {
-    const existingAttendance = await prisma.attendance.findFirst({
-      where: { userId: actor.id, tableId: table.id, visitDate: { gte: startOfToday } },
-    });
-    if (!existingAttendance) {
-      await prisma.attendance.create({
-        data: { userId: actor.id, tableId: table.id },
+    try {
+      const existingAttendance = await prisma.attendance.findFirst({
+        where: { userId: req.auth.userId, tableId: table.id, visitDate: { gte: startOfToday } },
       });
+      if (!existingAttendance) {
+        await prisma.attendance.create({
+          data: { userId: req.auth.userId, tableId: table.id },
+        });
+      }
+    } catch (err) {
+      // The seat is found either way; a failed head-count write must not turn a
+      // working join into an error screen.
+      console.error('[tables] attendance write failed', err);
     }
-  } catch (err) {
-    // The seat is found either way; a failed head-count write must not turn a
-    // working join into an error screen.
-    console.error('[tables] attendance write failed', err);
   }
 
   return res.json({ tableId: table.id, venueId, label: table.label });

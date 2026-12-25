@@ -64,8 +64,9 @@ export interface ManagedEntry {
   venueId: string;
   tableId: string;
   tableLabel?: string;
-  requestedById: string;
+  requestedById: string | null;
   singerName?: string;
+  guestName?: string | null;
   title: string;
   youtubeVideoId: string;
   status: 'PENDING' | 'PLAYING' | 'COMPLETED' | 'SKIPPED';
@@ -98,8 +99,9 @@ export interface BallotEntry {
   title: string;
   tableId: string;
   table?: { label: string } | null;
-  requestedById: string;
+  requestedById: string | null;
   requestedBy?: { displayName: string | null } | null;
+  guestName?: string | null;
   mode: 'SOLO' | 'DUO' | 'BATTLE';
   status: string;
   votingClosesAt?: string | null;

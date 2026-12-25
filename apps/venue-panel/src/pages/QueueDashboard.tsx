@@ -380,7 +380,7 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
             <div className="queue-playing-main">
               <p className="queue-playing-title">{ballot.entry.title}</p>
               <p className="queue-playing-meta">
-                🎤 {ballot.entry.requestedBy?.displayName || 'Cantante'} · {label(ballot.entry)}
+                🎤 {ballot.entry.requestedBy?.displayName || ballot.entry.guestName || 'Cantante'} · {label(ballot.entry)}
               </p>
             </div>
             <span className={`ballot-clock ${ballotSeconds <= 10 ? 'urgent' : ''}`}>{ballotSeconds}s</span>

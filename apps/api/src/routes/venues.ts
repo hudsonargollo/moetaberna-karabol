@@ -283,6 +283,8 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
     seen(row, a.visitDate);
   }
   for (const e of entries) {
+    // Guest songs have no account behind them — nothing to fold into a customer record.
+    if (!e.requestedById) continue;
     const row = rowOf(e.requestedById);
     row.songsTotal += 1;
     row.titlesTotal.add(cleanSongTitle(e.title).toLowerCase());

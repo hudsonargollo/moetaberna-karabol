@@ -45,15 +45,15 @@ export function AvatarPickScreen({ navigation }: Props) {
 
   async function confirm() {
     setBusy(true);
-    // A photo that fails to upload must not keep the patron out of their table:
+    // A photo that fails to upload must not keep the patron out of the party:
     // the cache stays as the server has it, the board keeps the initials, and
     // Perfil offers the picture again.
     if (photo !== stored) await saveAvatar(photo).catch(() => {});
-    navigation.replace('TableJoin');
+    navigation.replace('SongPick');
   }
 
   async function skip() {
-    navigation.replace('TableJoin');
+    navigation.replace('SongPick');
   }
 
   return (
