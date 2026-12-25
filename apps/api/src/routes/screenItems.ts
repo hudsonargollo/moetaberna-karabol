@@ -195,6 +195,12 @@ screenItemsRouter.get('/:tenantId/active', requireBoardAccess, async (req, res) 
 // What the board plays while the list is empty: the staff's own video items,
 // or — until they add any — a curated karaoke rotation resolved through the
 // same cached search path patrons use, so no hardcoded id can go stale.
+// The fallback is cached per venue per night: the board re-polls every minute,
+// and a fresh shuffle per call would swap the TV's video mid-play (and burn
+// search quota for nothing).
+const idleCache = new Map<string, { at: number; videos: Array<{ youtubeVideoId: string; title: string }> }>();
+const IDLE_CACHE_MS = 30 * 60 * 1000;
+
 screenItemsRouter.get('/:tenantId/idle', requireBoardAccess, async (req, res) => {
   const venueId = req.tenantId!;
   const { night, items } = await activeScreenItems(venueId);
@@ -202,6 +208,12 @@ screenItemsRouter.get('/:tenantId/idle', requireBoardAccess, async (req, res) =>
 
   if (staffVideos.length > 0) {
     return res.json({ source: 'admin', videos: staffVideos.map((v) => ({ youtubeVideoId: v.videoId! })) });
+  }
+
+  const cacheKey = `${venueId}:${night}`;
+  const cached = idleCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < IDLE_CACHE_MS) {
+    return res.json({ source: 'fallback', videos: cached.videos });
   }
 
   const fallback: Array<{ youtubeVideoId: string; title: string }> = [];
@@ -214,5 +226,6 @@ screenItemsRouter.get('/:tenantId/idle', requireBoardAccess, async (req, res) =>
     if (winner?.youtubeVideoId) fallback.push({ youtubeVideoId: winner.youtubeVideoId, title: winner.title });
     if (fallback.length >= 5) break;
   }
+  idleCache.set(cacheKey, { at: Date.now(), videos: fallback });
   return res.json({ source: 'fallback', videos: fallback });
 });

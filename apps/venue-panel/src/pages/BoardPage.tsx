@@ -274,15 +274,20 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
   // The bar's screens content: slider messages every 15s (staff may edit them
   // mid-window) and the idle rotation every minute (resolved + cached server-side).
+  // The token refreshes on every 4s board poll, so it must not be an effect
+  // dependency: each new JWT would re-arm both fetches and — because the
+  // fallback order used to re-roll per call — restart the idle video mid-play.
+  const hasToken = Boolean(boardToken || issuedToken);
   useEffect(() => {
-    if (!selectedVenue) return;
+    if (!selectedVenue || !hasToken) return;
     let cancelled = false;
-    const headers: Record<string, string> = {};
-    const token = advanceTokenRef.current;
-    if (token) headers.Authorization = `Bearer ${token}`;
 
+    const authHeaders = (): Record<string, string> => {
+      const token = advanceTokenRef.current;
+      return token ? { Authorization: `Bearer ${token}` } : {};
+    };
     const loadActive = () =>
-      fetch(`${API_URL}/screen-items/${encodeURIComponent(selectedVenue)}/active`, { headers })
+      fetch(`${API_URL}/screen-items/${encodeURIComponent(selectedVenue)}/active`, { headers: authHeaders() })
         .then((res) => (res.ok ? res.json() : null))
         .then((json) => {
           if (cancelled || !json || !Array.isArray(json.items)) return;
@@ -290,7 +295,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         })
         .catch(() => {});
     const loadIdle = () =>
-      fetch(`${API_URL}/screen-items/${encodeURIComponent(selectedVenue)}/idle`, { headers })
+      fetch(`${API_URL}/screen-items/${encodeURIComponent(selectedVenue)}/idle`, { headers: authHeaders() })
         .then((res) => (res.ok ? res.json() : null))
         .then((json) => {
           if (cancelled || !json || !Array.isArray(json.videos)) return;
@@ -307,7 +312,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       clearInterval(activeTimer);
       clearInterval(idleTimer);
     };
-  }, [selectedVenue, issuedToken]);
+    // hasToken flips exactly once, when the first board poll lands.
+  }, [selectedVenue, hasToken]);
 
   // Step the message slider on each item's own clock; ONCE items drop out of
   // the rotation after their single showing. Keyed on the item content rather
