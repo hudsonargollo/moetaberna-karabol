@@ -28,10 +28,12 @@ export function SplashScreen({ navigation }: Props) {
   // Three arrivals skip this screen. Google handing its code back on the same tab
   // has to land on the screen that can spend it. A QR arrival (table QR or TV
   // board QR) lands on the song picker — the song is the front door now, and
-  // SongPick reads ?slug=/?qr=/?pin= off the URL itself. A phone that already
-  // owns a seat goes straight back to it: the table is theirs for the whole
-  // night, so reopening the app to ask for another song must not make them walk
-  // the wizard again.
+  // SongPick reads ?slug=/?qr=/?pin= off the URL itself, session or not: the
+  // onboarding the bar asked for is song first, then the table, then the account.
+  // Only a bare reopen with a stored seat goes straight Home — the table is
+  // theirs for the whole night, so asking for another song must not walk the
+  // wizard again. Without a QR and without a seat, the picker is still the front
+  // door: SongPick falls back to the default bar and asks the rest from there.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.location) return;
     const search = window.location.search || '';
@@ -56,13 +58,15 @@ export function SplashScreen({ navigation }: Props) {
             .catch(() => alive && navigation.replace('Auth'));
           return;
         }
+        if (/[?&](slug|qr|pin)=/.test(search)) {
+          navigation.replace('SongPick');
+          return;
+        }
         if (token && table) {
           navigation.replace('Home', { venueId: table.venueId, tableId: table.tableId });
           return;
         }
-        if (/[?&]slug=/.test(search)) {
-          navigation.replace('SongPick');
-        }
+        navigation.replace('SongPick');
       })
       .catch(() => {});
     return () => {

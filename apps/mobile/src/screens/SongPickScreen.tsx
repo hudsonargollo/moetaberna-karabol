@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
@@ -358,55 +358,85 @@ export function SongPickScreen({ route, navigation }: Props) {
 
       {step === 'search' && (
         <>
-          <View style={styles.searchBar}>
-            <Text style={styles.searchIcon}>⌕</Text>
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Busca tu canción… artista y título"
-              placeholderTextColor={colors.inkFaint}
-              value={query}
-              onChangeText={setQuery}
-              onSubmitEditing={() => query.trim() && chooseTitle(query.trim())}
-              returnKeyType="search"
-              autoFocus
-              autoCorrect={false}
-            />
+          <View style={styles.searchWrap}>
+            <View style={styles.searchBar}>
+              <Text style={styles.searchIcon}>⌕</Text>
+              <TextInput
+                style={styles.searchInput}
+                placeholder="Busca tu canción… artista y título"
+                placeholderTextColor={colors.inkFaint}
+                value={query}
+                onChangeText={setQuery}
+                onSubmitEditing={() => query.trim() && chooseTitle(query.trim())}
+                returnKeyType="search"
+                autoFocus
+                autoCorrect={false}
+              />
+              {query.length > 0 && (
+                <Pressable onPress={() => setQuery('')} hitSlop={10}>
+                  <Text style={styles.searchClear}>✕</Text>
+                </Pressable>
+              )}
+            </View>
+            {typing && (
+              <Pressable style={styles.searchCta} onPress={() => query.trim() && chooseTitle(query.trim())}>
+                <Text style={styles.searchCtaText}>{liveSearching ? 'BUSCANDO TODAS LAS VERSIONES…' : 'VER TODAS LAS VERSIONES'}</Text>
+              </Pressable>
+            )}
           </View>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionLabel}>
-              {typing ? (liveSearching ? 'BUSCANDO…' : 'RESULTADOS') : 'ESCRIBE PARA BUSCAR'}
+              {typing
+                ? liveSearching
+                  ? 'BUSCANDO…'
+                  : `${live?.length ?? 0} RESULTADOS`
+                : 'ESCRIBE PARA BUSCAR'}
             </Text>
           </View>
           <FlatList
             data={typing ? live ?? [] : []}
             keyExtractor={(item, i) => `${item.youtubeVideoId}-${i}`}
-            contentContainerStyle={styles.list}
+            contentContainerStyle={styles.songList}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
-              <Text style={styles.empty}>
-                {liveSearching
-                  ? 'Buscando versiones…'
-                  : typing
+              liveSearching ? (
+                <View style={styles.searching}>
+                  <ActivityIndicator color={colors.lime} />
+                  <Text style={styles.searchingText}>Buscando versiones…</Text>
+                </View>
+              ) : (
+                <Text style={styles.empty}>
+                  {typing
                     ? 'Sin resultados — prueba con el artista y el título.'
                     : 'Escribe el nombre de la canción y te buscamos la versión karaoke.'}
-              </Text>
+                </Text>
+              )
             }
             renderItem={({ item }) => (
-              <Pressable style={styles.songRow} onPress={() => pickLive(item)}>
-                {item.thumbnailUrl ? (
-                  <Image source={{ uri: item.thumbnailUrl }} style={styles.thumb} />
-                ) : (
-                  <View style={[styles.thumb, styles.thumbFallback]} />
-                )}
+              <Pressable
+                style={({ pressed }) => [styles.songRow, pressed && styles.songRowPressed]}
+                onPress={() => pickLive(item)}
+              >
+                <View style={styles.songThumbWrap}>
+                  {item.thumbnailUrl ? (
+                    <Image source={{ uri: item.thumbnailUrl }} style={styles.songThumb} />
+                  ) : (
+                    <View style={[styles.songThumb, styles.songThumbFallback]} />
+                  )}
+                  <View style={styles.songPlayBadge}>
+                    <Text style={styles.songPlayIcon}>▶</Text>
+                  </View>
+                </View>
                 <View style={styles.rowText}>
-                  <Text style={styles.songTitle} numberOfLines={1}>
+                  <Text style={styles.songTitle} numberOfLines={2}>
                     {cleanSongTitle(item.title) || item.title}
                   </Text>
-                  <Text style={styles.songMeta} numberOfLines={1}>
-                    {item.channelTitle} · toca para confirmar
-                  </Text>
+                  <View style={styles.songMetaRow}>
+                    <Text style={styles.songMeta} numberOfLines={1}>{item.channelTitle}</Text>
+                    <Text style={styles.songTag}>KARAOKE</Text>
+                  </View>
                 </View>
-                <Text style={styles.songTag}>KARAOKE</Text>
+                <Text style={styles.songArrow}>›</Text>
               </Pressable>
             )}
           />
@@ -425,19 +455,28 @@ export function SongPickScreen({ route, navigation }: Props) {
           <FlatList
             data={videos ?? []}
             keyExtractor={(item) => item.youtubeVideoId}
-            contentContainerStyle={styles.list}
+            contentContainerStyle={styles.songList}
             ListEmptyComponent={!searching ? <Text style={styles.empty}>Sin resultados.</Text> : null}
             renderItem={({ item }) => (
-              <Pressable style={styles.videoRow} onPress={() => pickVersion(item)}>
-                {item.thumbnailUrl ? (
-                  <Image source={{ uri: item.thumbnailUrl }} style={styles.thumb} />
-                ) : (
-                  <View style={[styles.thumb, styles.thumbFallback]} />
-                )}
+              <Pressable
+                style={({ pressed }) => [styles.songRow, pressed && styles.songRowPressed]}
+                onPress={() => pickVersion(item)}
+              >
+                <View style={styles.songThumbWrap}>
+                  {item.thumbnailUrl ? (
+                    <Image source={{ uri: item.thumbnailUrl }} style={styles.songThumb} />
+                  ) : (
+                    <View style={[styles.songThumb, styles.songThumbFallback]} />
+                  )}
+                  <View style={styles.songPlayBadge}>
+                    <Text style={styles.songPlayIcon}>▶</Text>
+                  </View>
+                </View>
                 <View style={styles.rowText}>
                   <Text style={styles.rowTitle} numberOfLines={2}>{item.title}</Text>
                   <Text style={styles.rowChannel} numberOfLines={1}>{item.channelTitle}</Text>
                 </View>
+                <Text style={styles.songArrow}>›</Text>
               </Pressable>
             )}
           />
@@ -578,37 +617,55 @@ const styles = StyleSheet.create({
   stepLabel: { color: colors.lime, fontSize: 11, letterSpacing: 1 },
   stepCount: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1 },
 
+  searchWrap: { marginHorizontal: spacing.xl, marginTop: spacing.md, gap: spacing.sm },
   searchBar: {
-    marginHorizontal: spacing.xl,
-    marginTop: spacing.md,
-    backgroundColor: colors.bg,
-    borderBottomWidth: 2,
-    borderBottomColor: colors.lime,
+    backgroundColor: colors.surface2,
+    borderWidth: 2,
+    borderColor: colors.lime,
     paddingVertical: 13,
     paddingHorizontal: spacing.md,
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'center',
   },
-  searchIcon: { color: colors.lime, fontSize: 15 },
-  searchInput: { color: colors.ink, fontSize: 14, flex: 1, padding: 0 },
+  searchIcon: { color: colors.lime, fontSize: 18, fontWeight: '700' },
+  searchInput: { color: colors.ink, fontSize: 16, fontWeight: '600', flex: 1, padding: 0 },
+  searchClear: { color: colors.inkFaint, fontSize: 15, fontWeight: '700' },
+  searchCta: { backgroundColor: colors.lime, paddingVertical: spacing.md, alignItems: 'center' },
+  searchCtaText: { color: colors.limeInk, fontWeight: '800', fontSize: 13, letterSpacing: 1 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: spacing.xl, marginTop: spacing.lg },
   sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2 },
   list: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: 2, paddingBottom: spacing.xl },
   empty: { color: colors.inkFaint, fontSize: 14, paddingVertical: spacing.lg, textAlign: 'center' },
-  songRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.line },
-  songTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
-  songMeta: { color: colors.inkFaint, fontSize: 12 },
-  songTag: { fontSize: 11, color: colors.cyan, borderWidth: 1, borderColor: colors.cyan, paddingVertical: 3, paddingHorizontal: 8 },
-  rowText: { flex: 1, gap: 2 },
-  thumb: { width: 72, height: 54 },
-  thumbFallback: { backgroundColor: colors.surface3 },
+  songList: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.sm, paddingBottom: spacing.xl },
+  searching: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.lg },
+  searchingText: { color: colors.inkFaint, fontSize: 14 },
+  songRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.sm,
+    backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  songRowPressed: { backgroundColor: colors.surface3 },
+  songThumbWrap: { width: 104, height: 72, backgroundColor: colors.surface3 },
+  songThumb: { width: 104, height: 72 },
+  songThumbFallback: { backgroundColor: colors.surface3 },
+  songPlayBadge: { position: 'absolute', left: 0, bottom: 0, backgroundColor: colors.lime, paddingHorizontal: 6, paddingVertical: 2 },
+  songPlayIcon: { color: colors.limeInk, fontSize: 10, fontWeight: '800' },
+  songMetaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  songTitle: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  songMeta: { color: colors.inkFaint, fontSize: 12, flex: 1 },
+  songTag: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5, color: colors.lime, borderWidth: 1, borderColor: colors.lime, paddingVertical: 2, paddingHorizontal: 6 },
+  rowText: { flex: 1, gap: 3 },
+  songArrow: { color: colors.lime, fontSize: 22, fontWeight: '700' },
 
   videoHeader: { paddingHorizontal: spacing.xl, marginTop: spacing.md },
   videoTitle: { color: colors.ink, fontSize: 20, fontWeight: '700' },
   videoSub: { color: colors.inkFaint, fontSize: 13 },
-  videoRow: { flexDirection: 'row', gap: spacing.md, alignItems: 'center', paddingVertical: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.line },
-  rowTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
+  rowTitle: { color: colors.ink, fontSize: 15, fontWeight: '700' },
   rowChannel: { color: colors.inkFaint, fontSize: 12 },
 
   confirmScroll: { paddingBottom: spacing.xl },

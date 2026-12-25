@@ -193,13 +193,16 @@ screenItemsRouter.get('/:tenantId/active', requireBoardAccess, async (req, res) 
 });
 
 // What the board plays while the list is empty: the staff's own video items,
-// or — until they add any — a curated karaoke rotation resolved through the
-// same cached search path patrons use, so no hardcoded id can go stale.
+// or — until they add any — a curated rock rotation of the ORIGINAL music
+// videos (the interlude already resolves 'official video'; karaoke cuts on the
+// TV read wrong when nobody is singing them), found through the same cached
+// search path, so no hardcoded id can go stale.
 // The fallback is cached per venue per night: the board re-polls every minute,
 // and a fresh shuffle per call would swap the TV's video mid-play (and burn
 // search quota for nothing).
 const idleCache = new Map<string, { at: number; videos: Array<{ youtubeVideoId: string; title: string }> }>();
 const IDLE_CACHE_MS = 30 * 60 * 1000;
+const IDLE_QUALIFIER = 'official video';
 
 screenItemsRouter.get('/:tenantId/idle', requireBoardAccess, async (req, res) => {
   const venueId = req.tenantId!;
@@ -221,7 +224,7 @@ screenItemsRouter.get('/:tenantId/idle', requireBoardAccess, async (req, res) =>
   for (const track of [...INTERLUDE_TRACKS].sort(() => Math.random() - 0.5).slice(0, 5)) {
     if (seen.has(track.query)) continue;
     seen.add(track.query);
-    const results = await searchKaraoke(track.query, 'karaoke');
+    const results = await searchKaraoke(track.query, IDLE_QUALIFIER);
     const winner = results[0];
     if (winner?.youtubeVideoId) fallback.push({ youtubeVideoId: winner.youtubeVideoId, title: winner.title });
     if (fallback.length >= 5) break;

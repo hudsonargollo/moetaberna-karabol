@@ -147,9 +147,11 @@ queueRouter.post(
     const { venueId: rawVenueId, tableId: rawTableId, youtubeVideoId, title, singerName, mode } = parsed.data;
 
     // Tenant identification: the venue the patron wants to queue in comes from
-    // the request body (mobile posts to /queue, no URL venue param). The caller
-    // may only queue in their own venue; a SUPER_ADMIN may act on any tenant.
-    // A guest has no venue claim to check — the body names the bar directly.
+    // the request body (mobile posts to /queue, no URL venue param). A PATRON
+    // is not bound to a venue in the JWT — the bar travels with the request,
+    // from the QR they scanned — so the body venue IS their claim. Venue staff
+    // act only on their own bar; SUPER_ADMIN may act on any tenant; a guest
+    // names the bar in the body and carries a guestName until they join.
     let venueId: string;
     if (req.auth) {
       if (req.auth.role !== 'SUPER_ADMIN') {
@@ -157,11 +159,14 @@ queueRouter.post(
           where: { OR: [{ id: rawVenueId }, { slug: rawVenueId.toLowerCase().trim() }] },
           select: { id: true },
         }))?.id;
+        if (!bodyVenue) {
+          return res.status(404).json({ error: 'Bar no encontrado.' });
+        }
         const own = req.auth.venueId;
-        if (!own || bodyVenue !== own) {
+        if (own && own !== bodyVenue) {
           return res.status(403).json({ error: 'No puedes pedir canciones en otro bar.' });
         }
-        venueId = own;
+        venueId = own ?? bodyVenue;
       } else {
         const resolved = await prisma.venue.findFirst({ where: { id: rawVenueId } });
         if (!resolved) {
