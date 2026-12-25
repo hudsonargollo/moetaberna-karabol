@@ -46,6 +46,21 @@ enum ReservationStatus {
   CANCELLED
 }
 
+enum ScreenItemKind {
+  TEXT
+  IMAGE
+  VIDEO
+}
+
+// How long an item keeps appearing on the screens.
+// PERSISTENT: until staff deactivate it · NIGHT: only tonight's slot ·
+// ONCE: first appearance on each screen, then it stops showing.
+enum ScreenItemScope {
+  PERSISTENT
+  NIGHT
+  ONCE
+}
+
 model User {
   id           String   @id @default(cuid())
   phone        String?  @unique
@@ -93,6 +108,7 @@ model Venue {
   users  User[]
   songs  QueueEntry[]
   reservations Reservation[]
+  screenItems ScreenItem[]
 
   @@index([slug])
 }
@@ -232,4 +248,27 @@ model Reservation {
   @@index([venueId, tableId])
   @@index([venueId, slot])
   @@index([userId])
+}
+
+// What the bar's screens show while the room votes or the list is empty.
+// Staff manage these from the panel's Pantallas tab; the board and the
+// patron's ballot fetch the active ones for tonight's slot.
+model ScreenItem {
+  id          String          @id @default(cuid())
+  venueId     String
+  venue       Venue           @relation(fields: [venueId], references: [id])
+  kind        ScreenItemKind
+  text        String? // TEXT kind — rendered bold and big
+  imageUrl    String? // IMAGE kind — data URL (uploaded) or https URL
+  videoId     String? // VIDEO kind — 11-char YouTube id, plays when the list is empty
+  durationSec Int             @default(8)
+  scope       ScreenItemScope @default(PERSISTENT)
+  // For NIGHT / ONCE: the show slot they belong to ('miercoles' | 'jueves').
+  slot        String?
+  active      Boolean         @default(true)
+  sortOrder   Int             @default(0)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([venueId, active])
 }

@@ -61,6 +61,17 @@ interface InterludeTrack {
   label: string;
 }
 
+// One admin message from the panel's Pantallas tab, as the voting overlay
+// cycles it. Videos are handled separately (idle mode), so only TEXT/IMAGE.
+interface ScreenSliderItem {
+  id: string;
+  kind: 'TEXT' | 'IMAGE';
+  text: string | null;
+  imageUrl: string | null;
+  durationSec: number;
+  scope: 'PERSISTENT' | 'NIGHT' | 'ONCE';
+}
+
 // The singer's own face. A patron who never added a photo stays a pair of
 // initials in the same disc — the bar's hosts are not stand-ins for a person.
 function SingerFace({ name, avatar, size = 44 }: { name?: string; avatar?: string | null; size?: number }) {
@@ -130,6 +141,17 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // instead of leaving YouTube's suggested-videos wall on the TV.
   const [interludeNonce, setInterludeNonce] = useState(0);
 
+  // Admin messages that cycle on the voting screen (the panel's Pantallas tab).
+  const [screenItems, setScreenItems] = useState<ScreenSliderItem[]>([]);
+  const [messageIndex, setMessageIndex] = useState(0);
+  // ONCE items have been shown once this page load; the slider skips them after.
+  const shownOnceRef = useRef<Set<string>>(new Set());
+
+  // What the TV plays while La Lista is empty: the bar's own video items or the
+  // curated fallback, resolved server-side so no id can go stale.
+  const [idleVideos, setIdleVideos] = useState<Array<{ youtubeVideoId: string; title: string }>>([]);
+  const [idleIndex, setIdleIndex] = useState(0);
+
   // The api hands a board-scoped token with the public payload so the screen can
   // advance its own queue; a ?token= in the URL still wins when staff open it.
   const [issuedToken, setIssuedToken] = useState<string | null>(null);
@@ -148,6 +170,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   advanceTokenRef.current = boardToken || issuedToken;
   const playerRef = useRef<HTMLIFrameElement | null>(null);
   const interludePlayerRef = useRef<HTMLIFrameElement | null>(null);
+  const idlePlayerRef = useRef<HTMLIFrameElement | null>(null);
   const nowPlayingRef = useRef<BoardEntry | null>(null);
   const lastPlayedSongIdRef = useRef<string | null>(null);
   const isAdvancingRef = useRef<boolean>(false);
@@ -248,6 +271,65 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       cancelled = true;
     };
   }, [interludeMode, selectedVenue]);
+
+  // The bar's screens content: slider messages every 15s (staff may edit them
+  // mid-window) and the idle rotation every minute (resolved + cached server-side).
+  useEffect(() => {
+    if (!selectedVenue) return;
+    let cancelled = false;
+    const headers: Record<string, string> = {};
+    const token = advanceTokenRef.current;
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    const loadActive = () =>
+      fetch(`${API_URL}/screen-items/${encodeURIComponent(selectedVenue)}/active`, { headers })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (cancelled || !json || !Array.isArray(json.items)) return;
+          setScreenItems(json.items.filter((i: ScreenSliderItem) => i.kind === 'TEXT' || i.kind === 'IMAGE'));
+        })
+        .catch(() => {});
+    const loadIdle = () =>
+      fetch(`${API_URL}/screen-items/${encodeURIComponent(selectedVenue)}/idle`, { headers })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (cancelled || !json || !Array.isArray(json.videos)) return;
+          setIdleVideos(json.videos);
+        })
+        .catch(() => {});
+
+    loadActive();
+    loadIdle();
+    const activeTimer = setInterval(loadActive, 15000);
+    const idleTimer = setInterval(loadIdle, 60000);
+    return () => {
+      cancelled = true;
+      clearInterval(activeTimer);
+      clearInterval(idleTimer);
+    };
+  }, [selectedVenue, issuedToken]);
+
+  // Step the message slider on each item's own clock; ONCE items drop out of
+  // the rotation after their single showing. Keyed on the item content rather
+  // than the array identity, so the 15s re-poll never restarts the current
+  // item's clock.
+  const sliderKey = screenItems.map((i) => `${i.id}:${i.durationSec}:${i.scope}`).join('|');
+  useEffect(() => {
+    if (screenItems.length === 0) return;
+    const current = screenItems[messageIndex % screenItems.length];
+    if (!current) return;
+    const timer = setTimeout(() => {
+      if (current.scope === 'ONCE') shownOnceRef.current.add(current.id);
+      setMessageIndex((prev) => {
+        for (let step = 1; step <= screenItems.length; step++) {
+          const candidate = (prev + step) % screenItems.length;
+          if (!shownOnceRef.current.has(screenItems[candidate].id)) return candidate;
+        }
+        return prev;
+      });
+    }, Math.max(3, current.durationSec) * 1000);
+    return () => clearTimeout(timer);
+  }, [messageIndex, sliderKey]);
 
   // The ballot card counts down on its own clock; a poll every 4s would leave the
   // last seconds frozen, which is exactly when the room is still tapping.
@@ -390,11 +472,18 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       if (ev.origin !== YT_ORIGIN || typeof ev.data !== 'string') return;
       // Both players speak through the same window listener. A between-song track
       // ending is not a performance ending — left unfiltered it would advance the
-      // queue and cut the voting window short.
+      // queue and cut the voting window short. The idle rotation just steps to
+      // the next video.
       if (ev.source === interludePlayerRef.current?.contentWindow) {
         const msg = safeParse(ev.data);
         const ended = msg?.info?.playerState === 0 || msg?.info === 0;
         if (ended) setInterludeNonce((n) => n + 1);
+        return;
+      }
+      if (ev.source === idlePlayerRef.current?.contentWindow) {
+        const msg = safeParse(ev.data);
+        const ended = msg?.info?.playerState === 0 || msg?.info === 0;
+        if (ended) setIdleIndex((i) => i + 1);
         return;
       }
       try {
@@ -438,7 +527,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
   function enableSound() {
     setSoundOn(true);
-    for (const win of [playerRef.current?.contentWindow, interludePlayerRef.current?.contentWindow]) {
+    for (const win of [
+      playerRef.current?.contentWindow,
+      interludePlayerRef.current?.contentWindow,
+      idlePlayerRef.current?.contentWindow,
+    ]) {
       ytCommand(win, 'unMute');
       ytCommand(win, 'setVolume', [100]);
     }
@@ -447,6 +540,16 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   function onInterludeLoad() {
     const win = interludePlayerRef.current?.contentWindow;
     win?.postMessage(JSON.stringify({ event: 'listening', id: 'interlude' }), YT_ORIGIN);
+    if (!soundOnRef.current) ytCommand(win, 'mute');
+    else {
+      ytCommand(win, 'unMute');
+      ytCommand(win, 'setVolume', [100]);
+    }
+  }
+
+  function onIdleLoad() {
+    const win = idlePlayerRef.current?.contentWindow;
+    win?.postMessage(JSON.stringify({ event: 'listening', id: 'idle' }), YT_ORIGIN);
     if (!soundOnRef.current) ytCommand(win, 'mute');
     else {
       ytCommand(win, 'unMute');
@@ -479,6 +582,13 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const secondsLeft = voting?.closesAt
     ? Math.max(0, Math.round((new Date(voting.closesAt).getTime() - clock) / 1000))
     : 0;
+
+  // With nobody on stage and nobody queued the TV becomes MOE TV: the bar's own
+  // video items (or the curated fallback) play instead of the static QR splash.
+  const idleVideo = idleVideos.length > 0 ? idleVideos[idleIndex % idleVideos.length] : null;
+  const idleMode = !nowPlaying && !interludeMode && !voting && Boolean(idleVideo);
+  // The message the voting overlay is currently cycling, if the bar added any.
+  const sliderMessage = screenItems.length > 0 ? screenItems[messageIndex % screenItems.length] : null;
 
   const fallbackJoinUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/app?slug=${encodeURIComponent(selectedVenue || 'moetaberna')}`
@@ -596,7 +706,32 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 </div>
               )}
             </>
-          ) : !interludeMode ? (
+          ) : interludeMode ? (
+            <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
+          ) : idleMode && idleVideo ? (
+            <>
+              <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
+              <iframe
+                key={`idle_${idleIndex}_${idleVideo.youtubeVideoId}`}
+                ref={idlePlayerRef}
+                className="board-video board-idle-video"
+                src={`https://www.youtube.com/embed/${idleVideo.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
+                title={idleVideo.title}
+                allow="autoplay; encrypted-media"
+                onLoad={onIdleLoad}
+              />
+              <div className="board-interlude-tag">📺 MOE TV · LA LISTA ESTÁ LIBRE</div>
+              {activeQr && (
+                <div className="board-live-qr-badge">
+                  <img src={activeQr} alt="QR para cantar" className="board-live-qr-img" />
+                  <div className="board-live-qr-info">
+                    <span className="board-live-qr-tag">📱 ¿QUIERES CANTAR?</span>
+                    <span className="board-live-qr-sub">Escanea para pedir canción</span>
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
             <div className="board-idle-splash">
               <div className="board-idle-bg-glow" />
               <div className="board-idle-header">
@@ -659,8 +794,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 </div>
               </div>
             </div>
-          ) : (
-            <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
           )}
 
           {interludeMode && (
@@ -683,53 +816,67 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           {/* The ballot, on the TV for the whole room: the phone is where you tap,
               this is where you watch the bar decide. */}
           {voting && !nowPlaying && (
-            <div className="board-ballot">
-              <div className="board-ballot-head">
-                <span className="board-ballot-tag">🗳️ VOTA LO QUE ACABAS DE OÍR</span>
-                <span className={`board-ballot-clock${secondsLeft <= 10 ? ' urgent' : ''}`}>{secondsLeft}s</span>
-              </div>
-              <div className="board-ballot-who board-face-line">
-                <SingerFace name={voting.singerName} avatar={voting.singerAvatar} size={56} />
-                <span>🎤 {voting.singerName || 'Cantante'} · {seatOf(voting)}</span>
-              </div>
-              <div className="board-ballot-title scroll-text-wrap">
-                <span className="scroll-text">{cleanSongTitle(voting.title)}</span>
+            <>
+              <div className={`board-ballot${sliderMessage ? ' board-ballot--with-slider' : ''}`}>
+                <div className="board-ballot-head">
+                  <span className="board-ballot-tag">🗳️ VOTA LO QUE ACABAS DE OÍR</span>
+                  <span className={`board-ballot-clock${secondsLeft <= 10 ? ' urgent' : ''}`}>{secondsLeft}s</span>
+                </div>
+                <div className="board-ballot-who board-face-line">
+                  <SingerFace name={voting.singerName} avatar={voting.singerAvatar} size={56} />
+                  <span>🎤 {voting.singerName || 'Cantante'} · {seatOf(voting)}</span>
+                </div>
+                <div className="board-ballot-title scroll-text-wrap">
+                  <span className="scroll-text">{cleanSongTitle(voting.title)}</span>
+                </div>
+
+                <div className="board-ballot-options">
+                  {[...VOTE_OPTIONS].reverse().map((option) => {
+                    const count = tally?.distribution[option.value - 1] ?? 0;
+                    return (
+                      <div className="board-ballot-opt" key={option.value}>
+                        <span className="board-ballot-value">{option.value}</span>
+                        <span className="board-ballot-emoji">{option.emoji}</span>
+                        <span className="board-ballot-label">{option.label}</span>
+                        <span className="board-ballot-bar">
+                          <i style={{ width: `${Math.round((count / biggestBin) * 100)}%` }} />
+                        </span>
+                        <span className="board-ballot-count">{count}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="board-ballot-foot">
+                  <div className="board-ballot-score">
+                    <strong>{tally?.averageVote != null ? `★ ${tally.averageVote.toFixed(1)}` : '★ —'}</strong>
+                    <span>
+                      {tally?.voteCount ?? 0} {tally?.voteCount === 1 ? 'voto del público' : 'votos del público'}
+                    </span>
+                  </div>
+                  <img src={activeQr} alt="QR para votar" className="board-ballot-qr" />
+                  <div className="board-ballot-join">
+                    <strong>Escanea y vota</strong>
+                    <span>moe.clubemkt.digital</span>
+                  </div>
+                </div>
               </div>
 
-              <div className="board-ballot-options">
-                {[...VOTE_OPTIONS].reverse().map((option) => {
-                  const count = tally?.distribution[option.value - 1] ?? 0;
-                  return (
-                    <div className="board-ballot-opt" key={option.value}>
-                      <span className="board-ballot-value">{option.value}</span>
-                      <span className="board-ballot-emoji">{option.emoji}</span>
-                      <span className="board-ballot-label">{option.label}</span>
-                      <span className="board-ballot-bar">
-                        <i style={{ width: `${Math.round((count / biggestBin) * 100)}%` }} />
-                      </span>
-                      <span className="board-ballot-count">{count}</span>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="board-ballot-foot">
-                <div className="board-ballot-score">
-                  <strong>{tally?.averageVote != null ? `★ ${tally.averageVote.toFixed(1)}` : '★ —'}</strong>
-                  <span>
-                    {tally?.voteCount ?? 0} {tally?.voteCount === 1 ? 'voto del público' : 'votos del público'}
-                  </span>
+              {/* The bar's own messages cycle here while the room votes; the
+                  interlude music keeps playing behind the blur. */}
+              {sliderMessage && (
+                <div key={sliderMessage.id} className="board-message-slider">
+                  {sliderMessage.kind === 'TEXT' ? (
+                    <div className="board-message-text">{sliderMessage.text}</div>
+                  ) : (
+                    <img src={sliderMessage.imageUrl ?? ''} alt="" className="board-message-image" />
+                  )}
                 </div>
-                <img src={activeQr} alt="QR para votar" className="board-ballot-qr" />
-                <div className="board-ballot-join">
-                  <strong>Escanea y vota</strong>
-                  <span>moe.clubemkt.digital</span>
-                </div>
-              </div>
-            </div>
+              )}
+            </>
           )}
 
-          {(nowPlaying || interludeMode) && !soundOn && !playbackError && (
+          {(nowPlaying || interludeMode || idleMode) && !soundOn && !playbackError && (
             <button className="board-sound-btn" onClick={enableSound}>
               🔊 Toca para activar el sonido
             </button>

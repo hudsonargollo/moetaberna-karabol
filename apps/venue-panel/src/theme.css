@@ -2311,6 +2311,57 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   color: var(--lime);
 }
 
+/* ---- admin message slider under the ballot ---- */
+/* The bar's own messages cycle in the band under the vote; the ballot keeps its
+   full footprint above it so nobody loses the clock while the room taps. */
+.board-ballot--with-slider {
+  padding-bottom: clamp(120px, 21vh, 220px);
+}
+.board-message-slider {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 46;
+  height: clamp(100px, 18vh, 180px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px clamp(24px, 4vw, 72px);
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.86) 100%);
+  border-top: 1px solid var(--gold-line);
+  overflow: hidden;
+}
+.board-message-text {
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: clamp(1.8rem, 4vw, 3.4rem);
+  line-height: 1.05;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: var(--gold);
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.9);
+  animation: boardMessagePop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+.board-message-image {
+  height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+  animation: boardMessagePop 0.45s ease-out;
+}
+@keyframes boardMessagePop {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* The idle MOE TV: the video is the content, so it stays sharp; only a hint of
+   darkness keeps the QR badge and the tag readable. */
+.board-idle-video {
+  filter: brightness(0.92);
+}
+
 /* ---- 3.2 staff queue editor ---- */
 .queue-head {
   display: flex;
@@ -2585,4 +2636,79 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 .song-results::-webkit-scrollbar-thumb:hover,
 .table-scroll::-webkit-scrollbar-thumb:hover {
   background: color-mix(in srgb, var(--gold) 45%, transparent);
+}
+
+/* ---- pantallas tab ---------------------------------------------------------
+   The rows are the staff's view of what the TV/phones cycle; the preview hints
+   at the big bold on-screen treatment without stealing the page. */
+.screen-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+.screen-item-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+}
+.screen-item-row.is-off { opacity: 0.55; }
+.screen-item-preview {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.screen-item-text {
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.screen-item-thumb {
+  width: 96px;
+  height: 54px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.screen-item-video {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--ink-soft);
+}
+.screen-item-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 130px;
+}
+.screen-item-detail {
+  font-size: 0.72rem;
+  color: var(--ink-faint);
+}
+.screen-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+@media (max-width: 720px) {
+  .screen-item-row { flex-wrap: wrap; }
+  .screen-item-meta { flex-direction: row; flex-wrap: wrap; min-width: 0; }
+  .screen-item-actions { width: 100%; justify-content: flex-end; }
 }

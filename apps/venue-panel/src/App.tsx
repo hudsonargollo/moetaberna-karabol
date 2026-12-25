@@ -4,13 +4,14 @@ import { QueueDashboard } from './pages/QueueDashboard';
 import { RedeemPage } from './pages/RedeemPage';
 import { AdminPage } from './pages/AdminPage';
 import { CustomersPage } from './pages/CustomersPage';
+import { ScreensPage } from './pages/ScreensPage';
 import { BrandMark } from './components/BrandMark';
 import { decodeToken } from './lib/auth';
 import { api, type Venue } from './lib/api';
 
 const DEV_VENUE_ID = import.meta.env.VITE_DEV_VENUE_ID ?? '';
 
-type Tab = 'queue' | 'redeem' | 'clientes' | 'admin';
+type Tab = 'queue' | 'pantallas' | 'redeem' | 'clientes' | 'admin';
 
 export function App() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
@@ -69,6 +70,9 @@ export function App() {
         <button className="tab-btn" onClick={() => setTab('queue')} disabled={tab === 'queue'}>
           La Lista
         </button>
+        <button className="tab-btn" onClick={() => setTab('pantallas')} disabled={tab === 'pantallas'}>
+          Pantallas
+        </button>
         <button className="tab-btn" onClick={() => setTab('clientes')} disabled={tab === 'clientes'}>
           Clientes
         </button>
@@ -108,6 +112,12 @@ export function App() {
           <div className="page-note">
             Cargando la sede, o todavía no hay ninguna. Usa la pestaña Sedes para crear una.
           </div>
+        )
+      ) : tab === 'pantallas' ? (
+        activeVenueId ? (
+          <ScreensPage venueId={activeVenueId} />
+        ) : (
+          <div className="page-note">Cargando la sede…</div>
         )
       ) : (
         <RedeemPage />

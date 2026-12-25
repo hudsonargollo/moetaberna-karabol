@@ -9,6 +9,7 @@ import { ballotStore } from '../lib/ballotStore';
 import { joinVenue } from '../lib/socket';
 import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
+import { MessageSlider } from '../components/MessageSlider';
 import { pickDuo } from '../lib/crew';
 import { colors, spacing, type } from '../theme';
 
@@ -149,6 +150,8 @@ export function VoteScreen({ route, navigation }: Props) {
               {tally?.voteCount ? `${tally.voteCount} ${tally.voteCount === 1 ? 'voto' : 'votos'} del público` : 'Sé el primero en votar'}
             </Text>
           </View>
+
+          <MessageSlider venueId={venueId} />
         </View>
       )}
 

@@ -124,6 +124,20 @@ export interface LeaderboardRow {
   average: number | null;
 }
 
+export type ScreenItemKind = 'TEXT' | 'IMAGE' | 'VIDEO';
+export type ScreenItemScope = 'PERSISTENT' | 'NIGHT' | 'ONCE';
+
+/** One of the bar's screens messages, as the phones cycle them while the vote is open. */
+export interface ScreenItem {
+  id: string;
+  kind: ScreenItemKind;
+  text: string | null;
+  imageUrl: string | null;
+  videoId: string | null;
+  durationSec: number;
+  scope: ScreenItemScope;
+}
+
 export const api = {
   // Moe Taberna quick join: name-only patron signup (no password / Google).
   quickJoin: (displayName: string) =>
@@ -230,4 +244,8 @@ export const api = {
 
   getLeaderboard: (venueId: string, scope: 'tonight' | 'all' = 'tonight') =>
     request<{ scope: string; ranking: LeaderboardRow[] }>(`/venues/${venueId}/leaderboard?scope=${scope}`),
+
+  // The messages the bar rotates on the screens while the vote is open.
+  getActiveScreenItems: (venueId: string) =>
+    request<{ night: string; items: ScreenItem[] }>(`/screen-items/${encodeURIComponent(venueId)}/active`),
 };

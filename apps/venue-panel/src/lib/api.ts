@@ -187,6 +187,38 @@ export interface CustomerRecord {
   };
 }
 
+export type ScreenItemKind = 'TEXT' | 'IMAGE' | 'VIDEO';
+export type ScreenItemScope = 'PERSISTENT' | 'NIGHT' | 'ONCE';
+
+/** One item for the bar's screens: text/image messages that cycle while the
+ *  room votes, and videos that play on the TV when the list is empty. */
+export interface ScreenItem {
+  id: string;
+  venueId: string;
+  kind: ScreenItemKind;
+  text: string | null;
+  imageUrl: string | null;
+  videoId: string | null;
+  durationSec: number;
+  scope: ScreenItemScope;
+  slot: string | null;
+  active: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ScreenItemInput {
+  kind: ScreenItemKind;
+  text?: string;
+  imageUrl?: string;
+  videoId?: string;
+  durationSec?: number;
+  scope?: ScreenItemScope;
+  active?: boolean;
+  sortOrder?: number;
+}
+
 export const api = {
   login: (identifier: string, password: string) =>
     request<{ token: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }),
@@ -265,4 +297,22 @@ export const api = {
   redeemReward: (qrCode: string) => request<RewardRedemption>(`/wallet/redeem/${qrCode}`, { method: 'POST' }),
   updateVenueRewardRules: (venueId: string, rules: any) =>
     request<Venue>(`/venues/${venueId}/reward-rules`, { method: 'PATCH', body: JSON.stringify(rules) }),
+
+  // --- pantallas (screens) content ---
+  listScreenItems: (venueId: string) =>
+    request<{ night: string; items: ScreenItem[] }>(`/screen-items/${encodeURIComponent(venueId)}`),
+  createScreenItem: (venueId: string, payload: ScreenItemInput) =>
+    request<ScreenItem>(`/screen-items/${encodeURIComponent(venueId)}`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateScreenItem: (venueId: string, itemId: string, payload: Partial<ScreenItemInput>) =>
+    request<ScreenItem>(`/screen-items/${encodeURIComponent(venueId)}/${encodeURIComponent(itemId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteScreenItem: (venueId: string, itemId: string) =>
+    request<void>(`/screen-items/${encodeURIComponent(venueId)}/${encodeURIComponent(itemId)}`, {
+      method: 'DELETE',
+    }),
 };
