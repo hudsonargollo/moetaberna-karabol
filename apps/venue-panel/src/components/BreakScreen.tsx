@@ -4,8 +4,8 @@ import { API_URL } from '../lib/config';
 import { showDateText } from '../lib/poster';
 
 // The break between singers: the vote, the bar's messages and posters take
-// turns on the stage, with the score and QR under them while a ballot is open.
-// The music sits under La Lista (BreakPlayer).
+// turns on the stage, with the score under them while a ballot is open. The
+// music and the QR sit under La Lista.
 // On a night without karaoke the same screen is the billboard.
 
 const VOTE_SECONDS = 12;
@@ -40,11 +40,10 @@ interface Props {
     averageVote: number | null;
   } | null;
   next: { who: ReactNode; title: string } | null;
-  qr: string;
 }
 
 export function BreakScreen(props: Props) {
-  const { billboard, logo, items, cursorRef, shownOnceRef, vote, next, qr } = props;
+  const { billboard, logo, items, cursorRef, shownOnceRef, vote, next } = props;
   const [messageTurn, setMessageTurn] = useState(false);
 
   const messages = items.filter((i) => !shownOnceRef.current.has(i.id));
@@ -147,7 +146,6 @@ export function BreakScreen(props: Props) {
 
       {vote && (
         <div className="brk-vote">
-          <img src={qr} alt="QR para votar" className="brk-qr" />
           <div>
             <strong className="brk-score">
               {vote.averageVote != null ? `★ ${vote.averageVote.toFixed(1)}` : '★ —'}
@@ -155,7 +153,6 @@ export function BreakScreen(props: Props) {
             <span className="brk-votes">
               {vote.voteCount} {vote.voteCount === 1 ? 'voto' : 'votos'}
             </span>
-            <span className="brk-scan">Escanea y vota</span>
           </div>
         </div>
       )}
