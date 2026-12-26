@@ -7,6 +7,8 @@ import { authStore } from '../lib/authStore';
 import { canPickPhoto, pickPhoto, saveAvatar, syncAvatar } from '../lib/avatar';
 import { singerInitials } from '@karaokebo/shared';
 import { AvatarBlock } from '../components/AvatarBlock';
+import { AvatarStudio } from '../components/AvatarStudio';
+import { loadAvatarEngine } from '../avatar3d/engine';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { colors, spacing, type } from '../theme';
@@ -16,7 +18,21 @@ type Props = NativeStackScreenProps<RootStackParamList, 'AvatarPick'>;
 // 01d Profile photo — shown once, right after the account is made. The picture
 // lives on the user row so the TV board can print a face beside the name; a
 // patron who skips it is announced with initials alone.
-export function AvatarPickScreen({ navigation }: Props) {
+export function AvatarPickScreen(props: Props) {
+  const [studioFailed, setStudioFailed] = useState(false);
+  if (loadAvatarEngine && canPickPhoto && !studioFailed) {
+    return (
+      <AvatarStudio
+        load={loadAvatarEngine}
+        onDone={() => props.navigation.replace('SongPick')}
+        onUnavailable={() => setStudioFailed(true)}
+      />
+    );
+  }
+  return <PhotoStep {...props} />;
+}
+
+function PhotoStep({ navigation }: Props) {
   const [name, setName] = useState('');
   const [stored, setStored] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
