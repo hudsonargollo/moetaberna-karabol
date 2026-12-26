@@ -3,7 +3,7 @@ import { StyleSheet, Text as RNText, TextInput as RNTextInput, type TextInputPro
 import { fonts } from '../theme';
 
 // Every string in the app goes through these two, so the brand fonts apply in
-// one place: Baloo 2 for titles and big numbers (20px up), Manrope for the rest.
+// one place: Anton for titles and big numbers (20px up), Manrope for the rest.
 function familyFor(style: TextProps['style']) {
   const flat = StyleSheet.flatten(style) ?? {};
   if (flat.fontFamily && flat.fontFamily !== 'System') return flat.fontFamily;

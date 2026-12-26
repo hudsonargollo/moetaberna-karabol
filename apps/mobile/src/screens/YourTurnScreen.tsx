@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -43,7 +44,7 @@ export function YourTurnScreen({ route, navigation }: Props) {
   const barWidth = bar.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] });
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...surface('wall')}>
       <Text style={styles.cue}>¡TE TOCA!</Text>
 
       <View style={styles.mascotWrap}>
@@ -87,7 +88,7 @@ const styles = StyleSheet.create({
   cue: {
     color: colors.magenta,
     fontSize: 34,
-    textShadowColor: 'rgba(255,46,166,0.6)',
+    textShadowColor: 'rgba(242,122,82,0.6)',
     textShadowRadius: 30,
     textShadowOffset: { width: 0, height: 0 },
     ...type.displayItalic,

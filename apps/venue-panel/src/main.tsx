@@ -4,6 +4,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import { BoardPage } from './pages/BoardPage';
 import { BrandMark } from './components/BrandMark';
 import './theme.css';
+import './rust.css';
 
 // Loaded on demand so the bar's TV never downloads the staff panel.
 const App = lazy(() => import('./App').then((m) => ({ default: m.App })));

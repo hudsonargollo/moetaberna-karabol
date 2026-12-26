@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -79,7 +80,7 @@ export function SplashScreen({ navigation }: Props) {
   const shadowRadius = glow.interpolate({ inputRange: [0, 1], outputRange: [16, 34] });
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...surface('wall')}>
       <Image source={karabol.logo} style={styles.moeLogo} resizeMode="contain" />
 
       <View style={styles.duo}>

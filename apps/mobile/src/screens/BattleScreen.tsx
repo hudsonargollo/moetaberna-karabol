@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -51,7 +52,7 @@ export function BattleScreen({ route, navigation }: Props) {
   }
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...surface('wall')}>
       <View style={styles.roundTag}>
         <Text style={styles.roundTagText}>{ROUND.label}</Text>
       </View>
@@ -114,7 +115,7 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.6,
     borderWidth: 1,
-    borderColor: 'rgba(216,185,255,0.5)',
+    borderColor: 'rgba(233,220,188,0.5)',
     paddingVertical: 6,
     paddingHorizontal: 14,
   },

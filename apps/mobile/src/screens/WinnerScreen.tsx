@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { Image, Share, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Text } from '../components/Text';
@@ -27,7 +28,7 @@ export function WinnerScreen({ route, navigation }: Props) {
   const art = WINNER_ART[winnerLabel] ?? WINNER_ART.DIEGO;
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...surface('wall')}>
       <Confetti />
       <Image source={art.badge} style={styles.badge} resizeMode="contain" />
       <Text style={styles.title}>{art.title}</Text>
@@ -69,7 +70,7 @@ const styles = StyleSheet.create({
   title: {
     color: colors.lime,
     fontSize: 30,
-    textShadowColor: 'rgba(199,243,0,0.6)',
+    textShadowColor: 'rgba(242,172,58,0.6)',
     textShadowRadius: 30,
     textShadowOffset: { width: 0, height: 0 },
     ...type.displayItalic,
