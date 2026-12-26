@@ -2038,7 +2038,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 
 .brk-player { padding: 0.9rem; }
 .brk-cover { width: 100%; aspect-ratio: 16 / 9; min-height: 200px; overflow: hidden; background: #000; border-radius: var(--corner-md); }
-.brk-cover iframe, .brk-cover img { display: block; width: 100%; height: 100%; border: 0; object-fit: contain; }
+.brk-cover iframe, .brk-cover img, .brk-cover video { display: block; width: 100%; height: 100%; border: 0; object-fit: contain; }
 .brk-track, .brk-artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .brk-track { margin-top: 0.75rem; font: 800 1.35rem var(--font-display); }
 .brk-artist { font-size: 1rem; color: var(--ink-soft); }
