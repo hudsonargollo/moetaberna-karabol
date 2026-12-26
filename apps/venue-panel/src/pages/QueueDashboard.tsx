@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { SocketEvent, MIN_VOTERS_FOR_REWARD, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
 import { api, type BallotEntry, type ManagedEntry, type ManagedSinger, type ManagedTable } from '../lib/api';
+import { TonightCard } from '../components/TonightCard';
 import { getSocket } from '../lib/socket';
 import { SongSearch } from '../components/SongSearch';
 import { Drawer } from '../components/Drawer';
@@ -320,6 +321,8 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
           </button>
         </div>
       </div>
+
+      <TonightCard venueId={venueId} />
 
       {error && !showAdd && <p className="msg-error" role="alert">{error}</p>}
       <div role="status">{notice && <p className="msg-success toast">{notice}</p>}</div>

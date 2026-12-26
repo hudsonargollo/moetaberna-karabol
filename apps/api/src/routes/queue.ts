@@ -12,6 +12,8 @@ import { requireAuth, requireRole, signBoardToken, optionalAuth } from '../middl
 import { QueueEngine } from '../services/queueEngine.js';
 import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke } from '../services/youtubeClient.js';
 import { currentInterlude } from '../services/interlude.js';
+import { screenModeFor, setScreenMode } from '../services/screenMode.js';
+import { boardTrack, currentTrack, lineupForTonight } from '../services/music.js';
 import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose } from '../services/votingEngine.js';
 import { showNight, venueClock } from '../utils/venueClock.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
@@ -89,8 +91,16 @@ async function closeStalePlaying(venueId: string) {
  * between songs is the voting window, so the next singer waits for it rather than
  * walking on mid-tap. Staff advance without the flag on purpose: "Play next" from
  * the panel is the override that ends a vote early.
+ *
+ * `auto` marks an advance nobody pressed a button for (every `holdForVotes` one
+ * is). On a billboard night those leave the list alone.
  */
-async function advanceVenue(venueId: string, engine = new QueueEngine(venueId), opts: { holdForVotes?: boolean } = {}) {
+async function advanceVenue(
+  venueId: string,
+  engine = new QueueEngine(venueId),
+  opts: { holdForVotes?: boolean; auto?: boolean } = {},
+) {
+  if ((opts.auto || opts.holdForVotes) && (await screenModeFor(venueId)).mode === 'billboard') return null;
   await finalizeDueVotes(venueId); // cheap insurance in case a close timer was lost
   if (opts.holdForVotes) {
     const held = await prisma.queueEntry.findFirst({
@@ -350,7 +360,7 @@ queueRouter.post(
     await engine.onSongCompleted(entry.tableId);
     getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId, errorCode });
 
-    const next = await advanceVenue(venueId, engine);
+    const next = await advanceVenue(venueId, engine, { auto: true });
     return res.json({ fallbackFound: false, skipped, next });
   },
 );
@@ -436,6 +446,7 @@ queueRouter.get(
       : null;
 
     return res.json({
+      mode: (await screenModeFor(venueId)).mode,
       venueName: fullVenue?.name,
       venueSlug: fullVenue?.slug,
       logoUrl: fullVenue?.logoUrl,
@@ -527,6 +538,7 @@ queueRouter.get(
       : null;
 
     return res.json({
+      mode: (await screenModeFor(venueId)).mode,
       venueName: fullVenue?.name,
       venueSlug: fullVenue?.slug,
       logoUrl: fullVenue?.logoUrl,
@@ -642,13 +654,19 @@ queueRouter.post(
 // stays the same track for the whole window, because the board re-reads this on
 // every poll and a new id would reload the player.
 //
-// 204 means "no interlude": the queue is empty, or YouTube has nothing embeddable
-// for any of the curated tracks. The board then just shows the ballot.
+// 204 means "no interlude": the lineup is empty and either nobody is waiting or
+// YouTube has nothing embeddable for any of the curated tracks. The board then just shows the ballot.
 queueRouter.get(
   '/:tenantId/interlude',
   requireBoardAccess,
   async (req, res) => {
     const venueId = req.tenantId!;
+
+    // The staff's own lineup comes first, and plays through the last ballot of a
+    // run too, when nobody is left waiting.
+    const lineup = await lineupForTonight(venueId);
+    const queued = currentTrack(lineup);
+    if (queued) return res.json(boardTrack(lineup, queued));
 
     const waiting = await prisma.queueEntry.findFirst({
       where: { venueId, status: 'PENDING' },
@@ -885,6 +903,20 @@ async function loadEntry(venueId: string, queueEntryId: string) {
 
 // Everything the editor renders in one round trip: the list, the tables to
 // assign to, and who is already singing tonight.
+// Tonight's TV: karaoke or billboard, and the staff's one-night override.
+queueRouter.get('/:tenantId/mode', ...staffQueueScope, async (req, res) =>
+  res.json(await screenModeFor(req.tenantId!)),
+);
+
+queueRouter.put('/:tenantId/mode', ...staffQueueScope, async (req, res) => {
+  const mode = req.body?.mode;
+  if (mode !== null && mode !== 'karaoke' && mode !== 'billboard') {
+    return res.status(400).json({ error: 'Modo no válido' });
+  }
+  await setScreenMode(req.tenantId!, mode);
+  return res.json(await screenModeFor(req.tenantId!));
+});
+
 queueRouter.get('/:tenantId/manage', ...staffQueueScope, async (req, res) => {
   const venueId = req.tenantId!;
   const since = new Date(Date.now() - 12 * 60 * 60 * 1000);

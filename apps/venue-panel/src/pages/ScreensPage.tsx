@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type ScreenItem, type ScreenItemInput } from '../lib/api';
 import { videoIdFromText } from '../components/SongSearch';
+import { posterFromFile, showDateText, tonightKey } from '../lib/poster';
 
 const KIND_LABEL: Record<ScreenItem['kind'], string> = {
   TEXT: 'Mensaje',
   IMAGE: 'Imagen',
   VIDEO: 'Video',
+  CONCERT: 'Concierto',
 };
 
 const SCOPE_LABEL: Record<ScreenItem['scope'], string> = {
@@ -25,13 +27,14 @@ const EMPTY_FORM: ScreenItemInput = {
   text: '',
   imageUrl: '',
   videoId: '',
+  eventDate: '',
   durationSec: 8,
   scope: 'PERSISTENT',
   active: true,
   sortOrder: 0,
 };
 
-// The bar's screens content. Messages/images cycle on the TV and the patron's
+// The bar's screens content. Messages, images and concert posters cycle on the TV and the patron's
 // phone while the room votes (music keeps playing in the background); videos
 // play on the TV when La Lista is empty.
 export function ScreensPage({ venueId }: { venueId: string }) {
@@ -57,15 +60,39 @@ export function ScreensPage({ venueId }: { venueId: string }) {
     void load();
   }, [load]);
 
-  const kindMissing =
-    form.kind === 'TEXT' ? !form.text?.trim() : form.kind === 'IMAGE' ? !form.imageUrl?.trim() : !form.videoId?.trim();
+  const kindMissing = {
+    TEXT: !form.text?.trim(),
+    IMAGE: !form.imageUrl?.trim(),
+    VIDEO: !form.videoId?.trim(),
+    CONCERT: !form.text?.trim() || !form.eventDate || !form.imageUrl?.trim(),
+  }[form.kind];
+  const uploaded = form.imageUrl?.startsWith('data:') ?? false;
+
+  async function pickPoster(file: File | undefined) {
+    if (!file) return;
+    try {
+      const imageUrl = await posterFromFile(file);
+      setForm((f) => ({ ...f, imageUrl }));
+      setError(null);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No se pudo leer la imagen');
+    }
+  }
 
   async function save() {
     setSaving(true);
     setError(null);
+    // The server refuses empty strings: send only the fields this item has.
+    const payload = {
+      ...form,
+      text: form.text?.trim() || undefined,
+      imageUrl: form.imageUrl?.trim() || undefined,
+      videoId: form.videoId?.trim() || undefined,
+      eventDate: form.eventDate || undefined,
+    };
     try {
-      if (editingId) await api.updateScreenItem(venueId, editingId, form);
-      else await api.createScreenItem(venueId, form);
+      if (editingId) await api.updateScreenItem(venueId, editingId, payload);
+      else await api.createScreenItem(venueId, payload);
       setForm(EMPTY_FORM);
       setEditingId(null);
       await load();
@@ -106,6 +133,7 @@ export function ScreensPage({ venueId }: { venueId: string }) {
       text: item.text ?? '',
       imageUrl: item.imageUrl ?? '',
       videoId: item.videoId ?? '',
+      eventDate: item.eventDate ?? '',
       durationSec: item.durationSec,
       scope: item.scope,
       active: item.active,
@@ -125,7 +153,7 @@ export function ScreensPage({ venueId }: { venueId: string }) {
         <div>
           <h1>Pantallas</h1>
           <p className="page-sub">
-            Los mensajes rotan durante el voto; los videos suenan cuando La Lista está vacía.
+            Los mensajes y conciertos rotan durante el voto; los videos suenan cuando La Lista está vacía.
             {night && <> Noche actual: <strong>{night}</strong>.</>}
           </p>
         </div>
@@ -135,11 +163,20 @@ export function ScreensPage({ venueId }: { venueId: string }) {
 
       <div className="screens-grid">
       <div className="card screens-editor">
-        <h2>{editingId ? 'Editar' : 'Nuevo mensaje'}</h2>
+        <h2>{editingId ? 'Editar' : form.kind === 'CONCERT' ? 'Nuevo concierto' : 'Nuevo mensaje'}</h2>
         <div className="tv-preview" role="group" aria-label="Vista previa en la TV">
           {form.kind === 'TEXT' && (form.text?.trim() || <span className="is-empty">Así se verá en la TV</span>)}
           {form.kind === 'IMAGE' &&
             (form.imageUrl?.trim() ? <img src={form.imageUrl} alt="" /> : <span className="is-empty">Pega el enlace de la imagen</span>)}
+          {form.kind === 'CONCERT' && (
+            <div className="tv-concert">
+              {form.imageUrl?.trim() && <img src={form.imageUrl} alt="" />}
+              <div>
+                <strong>{form.text?.trim() || 'Artista'}</strong>
+                <span>{form.eventDate ? showDateText(form.eventDate) : 'Fecha del show'}</span>
+              </div>
+            </div>
+          )}
           {form.kind === 'VIDEO' &&
             (videoIdFromText(form.videoId ?? '') ? (
               <img src={`https://i.ytimg.com/vi/${videoIdFromText(form.videoId ?? '')}/hqdefault.jpg`} alt="" />
@@ -153,10 +190,15 @@ export function ScreensPage({ venueId }: { venueId: string }) {
               Tipo
               <select
                 value={form.kind}
-                onChange={(e) => setForm({ ...form, kind: e.target.value as ScreenItem['kind'] })}
+                onChange={(e) => {
+                  const kind = e.target.value as ScreenItem['kind'];
+                  // A poster needs longer on screen than a one-line message.
+                  setForm({ ...form, kind, durationSec: kind === 'CONCERT' ? 12 : 8 });
+                }}
               >
                 <option value="TEXT">Mensaje (letras grandes)</option>
-                <option value="IMAGE">Imagen (promo, concierto…)</option>
+                <option value="CONCERT">Concierto (afiche con fecha)</option>
+                <option value="IMAGE">Imagen (promo)</option>
                 <option value="VIDEO">Video (solo TV con la lista vacía)</option>
               </select>
             </label>
@@ -170,17 +212,19 @@ export function ScreensPage({ venueId }: { venueId: string }) {
                 onChange={(e) => setForm({ ...form, durationSec: Number(e.target.value) })}
               />
             </label>
-            <label className="q-field">
-              Cuándo gira
-              <select
-                value={form.scope}
-                onChange={(e) => setForm({ ...form, scope: e.target.value as ScreenItem['scope'] })}
-              >
-                <option value="PERSISTENT">Siempre</option>
-                <option value="NIGHT">Solo esta noche</option>
-                <option value="ONCE">Una vez (hoy)</option>
-              </select>
-            </label>
+            {form.kind !== 'CONCERT' && (
+              <label className="q-field">
+                Cuándo gira
+                <select
+                  value={form.scope}
+                  onChange={(e) => setForm({ ...form, scope: e.target.value as ScreenItem['scope'] })}
+                >
+                  <option value="PERSISTENT">Siempre</option>
+                  <option value="NIGHT">Solo esta noche</option>
+                  <option value="ONCE">Una vez (hoy)</option>
+                </select>
+              </label>
+            )}
           </div>
 
           {form.kind === 'TEXT' && (
@@ -193,6 +237,46 @@ export function ScreensPage({ venueId }: { venueId: string }) {
                 onChange={(e) => setForm({ ...form, text: e.target.value })}
               />
             </label>
+          )}
+          {form.kind === 'CONCERT' && (
+            <>
+              <div className="field-row">
+                <label className="q-field">
+                  Artista o banda
+                  <input maxLength={120} value={form.text ?? ''} onChange={(e) => setForm({ ...form, text: e.target.value })} />
+                </label>
+                <label className="q-field">
+                  Fecha del show
+                  <input
+                    type="date"
+                    min={tonightKey()}
+                    value={form.eventDate ?? ''}
+                    onChange={(e) => setForm({ ...form, eventDate: e.target.value })}
+                  />
+                </label>
+              </div>
+              <div className="field-row">
+                <label className="q-field">
+                  Subir afiche
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={(e) => {
+                      void pickPoster(e.target.files?.[0]);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+                <label className="q-field">
+                  o pega un enlace
+                  <input
+                    placeholder={uploaded ? 'Afiche subido' : 'https://…/afiche.jpg'}
+                    value={uploaded ? '' : (form.imageUrl ?? '')}
+                    onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                  />
+                </label>
+              </div>
+            </>
           )}
           {form.kind === 'IMAGE' && (
             <div className="field-row">
@@ -247,7 +331,9 @@ export function ScreensPage({ venueId }: { venueId: string }) {
             </button>
           </div>
           <p className="page-sub" style={{ marginTop: 0 }}>
-            {SCOPE_HINT[(form.scope ?? 'PERSISTENT') as ScreenItem['scope']]}
+            {form.kind === 'CONCERT'
+              ? 'Sale en la TV entre canciones y se retira solo después del show.'
+              : SCOPE_HINT[(form.scope ?? 'PERSISTENT') as ScreenItem['scope']]}
           </p>
         </div>
       </div>
@@ -270,6 +356,12 @@ export function ScreensPage({ venueId }: { venueId: string }) {
                   onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
                 />
               )}
+              {item.kind === 'CONCERT' && (
+                <span className="screen-item-video">
+                  {item.imageUrl && <img className="screen-item-thumb" src={item.imageUrl} alt="" />}
+                  <span className="screen-item-text">{item.text}</span>
+                </span>
+              )}
               {item.kind === 'VIDEO' && (
                 <span className="screen-item-video">
                   {item.videoId && (
@@ -286,7 +378,14 @@ export function ScreensPage({ venueId }: { venueId: string }) {
             </div>
             <div className="screen-item-meta">
               <span className="pill">{KIND_LABEL[item.kind]}</span>
-              <span className="pill">{SCOPE_LABEL[item.scope]}</span>
+              {item.kind === 'CONCERT' && item.eventDate ? (
+                <span className="pill">
+                  {item.eventDate < tonightKey() ? 'Ya pasó · ' : ''}
+                  {showDateText(item.eventDate)}
+                </span>
+              ) : (
+                <span className="pill">{SCOPE_LABEL[item.scope]}</span>
+              )}
               {item.scope !== 'PERSISTENT' && item.slot && <span className="pill">noche: {item.slot}</span>}
               <span className="screen-item-detail">{item.durationSec}s en pantalla</span>
             </div>

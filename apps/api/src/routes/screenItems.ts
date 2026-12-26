@@ -4,11 +4,11 @@ import { INTERLUDE_TRACKS, pickInterludeTrack } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middleware/tenant.js';
-import { showNight, venueClock } from '../utils/venueClock.js';
+import { barNight, showNight, venueClock } from '../utils/venueClock.js';
 import { searchKaraoke } from '../services/youtubeClient.js';
 
-// The bar's screens content: text/image items that cycle while the room votes
-// and videos that play when the list is empty. Staff manage them from the
+// The bar's screens content: text, image and concert items that cycle while the
+// room votes, and videos that play when the list is empty. Staff manage them from the
 // panel's Pantallas tab; the board and the patron's ballot read the active
 // ones for tonight's slot.
 
@@ -39,15 +39,24 @@ function extractVideoId(input: string): string | null {
 }
 
 const itemBase = z.object({
-  kind: z.enum(['TEXT', 'IMAGE', 'VIDEO']),
+  kind: z.enum(['TEXT', 'IMAGE', 'VIDEO', 'CONCERT']),
   text: z.string().trim().min(1).max(120).optional(),
   imageUrl: z.string().trim().min(10).max(2_000_000).optional(),
   videoId: z.string().trim().min(1).max(200).optional(),
+  eventDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .refine((d) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().startsWith(d), 'La fecha no existe')
+    .optional(),
   durationSec: z.number().int().min(3).max(120).optional(),
   scope: z.enum(['PERSISTENT', 'NIGHT', 'ONCE']).optional(),
   active: z.boolean().optional(),
   sortOrder: z.number().int().min(0).max(999).optional(),
 });
+
+const CONCERT_INCOMPLETE = 'Un concierto necesita artista, fecha y afiche';
+const concertComplete = (v: { text?: string | null; eventDate?: string | null; imageUrl?: string | null }) =>
+  Boolean(v.text && v.eventDate && v.imageUrl);
 
 const itemSchema = itemBase
   .refine((v) => v.kind !== 'TEXT' || Boolean(v.text), {
@@ -61,7 +70,8 @@ const itemSchema = itemBase
   .refine((v) => v.kind !== 'VIDEO' || Boolean(v.videoId && extractVideoId(v.videoId)), {
     message: 'Un video necesita un enlace de YouTube válido',
     path: ['videoId'],
-  });
+  })
+  .refine((v) => v.kind !== 'CONCERT' || concertComplete(v), { message: CONCERT_INCOMPLETE, path: ['eventDate'] });
 
 const patchSchema = itemBase.partial();
 
@@ -71,7 +81,11 @@ const NIGHT_SCOPES: Array<'NIGHT' | 'ONCE'> = ['NIGHT', 'ONCE'];
 function activeTonightFilter(night: string) {
   return {
     active: true,
-    OR: [{ scope: 'PERSISTENT' as const }, { scope: { in: NIGHT_SCOPES }, slot: night }],
+    AND: [
+      { OR: [{ scope: 'PERSISTENT' as const }, { scope: { in: NIGHT_SCOPES }, slot: night }] },
+      // A concert stays up through the night of the show, then drops off by itself.
+      { OR: [{ kind: { not: 'CONCERT' as const } }, { eventDate: { gte: barNight().key } }] },
+    ],
   };
 }
 
@@ -79,10 +93,11 @@ export async function activeScreenItems(venueId: string): Promise<{
   night: string;
   items: Array<{
     id: string;
-    kind: 'TEXT' | 'IMAGE' | 'VIDEO';
+    kind: 'TEXT' | 'IMAGE' | 'VIDEO' | 'CONCERT';
     text: string | null;
     imageUrl: string | null;
     videoId: string | null;
+    eventDate: string | null;
     durationSec: number;
     scope: 'PERSISTENT' | 'NIGHT' | 'ONCE';
   }>;
@@ -97,11 +112,22 @@ export async function activeScreenItems(venueId: string): Promise<{
       text: true,
       imageUrl: true,
       videoId: true,
+      eventDate: true,
       durationSec: true,
       scope: true,
+      updatedAt: true,
     },
   });
-  return { night, items };
+  return {
+    night,
+    // Screens re-ask every few seconds, so an uploaded poster goes as a
+    // cacheable address instead of the whole picture each time.
+    items: items.map(({ updatedAt, ...item }) =>
+      item.kind === 'CONCERT' && item.imageUrl?.startsWith('data:')
+        ? { ...item, imageUrl: `/screen-items/${venueId}/${item.id}/poster?v=${updatedAt.getTime()}` }
+        : item,
+    ),
+  };
 }
 
 // ---- staff CRUD -----------------------------------------------------------
@@ -121,17 +147,20 @@ screenItemsRouter.post('/:tenantId', ...staffScope, async (req, res) => {
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 
   const venueId = req.tenantId!;
-  const { kind, text, imageUrl, videoId, durationSec, scope = 'PERSISTENT', active = true, sortOrder = 0 } = parsed.data;
+  const { kind, text, imageUrl, videoId, durationSec, eventDate, active = true, sortOrder = 0 } = parsed.data;
+  // A concert's lifetime is its date, not a night slot.
+  const scope = kind === 'CONCERT' ? 'PERSISTENT' : (parsed.data.scope ?? 'PERSISTENT');
   const night = showNight(venueClock().day);
 
   const item = await prisma.screenItem.create({
     data: {
       venueId,
       kind,
-      text: kind === 'TEXT' ? text : null,
-      imageUrl: kind === 'IMAGE' ? imageUrl : null,
+      text: kind === 'TEXT' || kind === 'CONCERT' ? text : null,
+      imageUrl: kind === 'IMAGE' || kind === 'CONCERT' ? imageUrl : null,
       videoId: kind === 'VIDEO' ? extractVideoId(videoId!) : null,
-      durationSec: durationSec ?? 8,
+      eventDate: kind === 'CONCERT' ? eventDate : null,
+      durationSec: durationSec ?? (kind === 'CONCERT' ? 12 : 8),
       scope,
       slot: scope === 'PERSISTENT' ? null : night,
       active,
@@ -149,8 +178,9 @@ screenItemsRouter.patch('/:tenantId/:id', ...staffScope, async (req, res) => {
   const existing = await prisma.screenItem.findUnique({ where: { id: req.params.id } });
   if (!existing || existing.venueId !== venueId) return res.status(404).json({ error: 'Item not found' });
 
-  const { kind, text, imageUrl, videoId, durationSec, scope, active, sortOrder } = parsed.data;
+  const { kind, text, imageUrl, videoId, eventDate, durationSec, active, sortOrder } = parsed.data;
   const nextKind = kind ?? existing.kind;
+  const scope = nextKind === 'CONCERT' ? 'PERSISTENT' : parsed.data.scope;
   const nextScope = scope ?? existing.scope;
   const night = showNight(venueClock().day);
 
@@ -158,12 +188,24 @@ screenItemsRouter.patch('/:tenantId/:id', ...staffScope, async (req, res) => {
     return res.status(400).json({ error: 'Un video necesita un enlace de YouTube válido' });
   }
 
+  if (
+    nextKind === 'CONCERT' &&
+    !concertComplete({
+      text: text ?? existing.text,
+      eventDate: eventDate ?? existing.eventDate,
+      imageUrl: imageUrl ?? existing.imageUrl,
+    })
+  ) {
+    return res.status(400).json({ error: CONCERT_INCOMPLETE });
+  }
+
   const item = await prisma.screenItem.update({
     where: { id: existing.id },
     data: {
       ...(kind !== undefined ? { kind } : {}),
-      ...(text !== undefined && nextKind === 'TEXT' ? { text } : {}),
-      ...(imageUrl !== undefined && nextKind === 'IMAGE' ? { imageUrl } : {}),
+      ...(text !== undefined && (nextKind === 'TEXT' || nextKind === 'CONCERT') ? { text } : {}),
+      ...(imageUrl !== undefined && (nextKind === 'IMAGE' || nextKind === 'CONCERT') ? { imageUrl } : {}),
+      ...(eventDate !== undefined && nextKind === 'CONCERT' ? { eventDate } : {}),
       ...(videoId !== undefined && nextKind === 'VIDEO' ? { videoId: extractVideoId(videoId)! } : {}),
       ...(durationSec !== undefined ? { durationSec } : {}),
       ...(scope !== undefined ? { scope: nextScope, slot: nextScope === 'PERSISTENT' ? null : night } : {}),
@@ -183,6 +225,18 @@ screenItemsRouter.delete('/:tenantId/:id', ...staffScope, async (req, res) => {
 });
 
 // ---- screens read ----------------------------------------------------------
+
+// An uploaded concert poster. Public on purpose: it is an advertisement, and an
+// <img> cannot send the screen's credentials.
+screenItemsRouter.get('/:tenantId/:id/poster', async (req, res) => {
+  const item = await prisma.screenItem.findUnique({ where: { id: req.params.id } });
+  if (!item || item.venueId !== req.params.tenantId || item.kind !== 'CONCERT') return res.status(404).end();
+  const data = /^data:(image\/(?:jpeg|png|webp));base64,(.+)$/s.exec(item.imageUrl ?? '');
+  if (!data) return res.status(404).end();
+  res.setHeader('Cache-Control', 'public, max-age=86400');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return res.type(data[1]).send(Buffer.from(data[2], 'base64'));
+});
 
 // The board and the patron's ballot ask for tonight's active items. A board
 // token unlocks the venue it was minted for; everyone else goes through the

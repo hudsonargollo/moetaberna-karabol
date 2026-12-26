@@ -50,6 +50,7 @@ enum ScreenItemKind {
   TEXT
   IMAGE
   VIDEO
+  CONCERT
 }
 
 // How long an item keeps appearing on the screens.
@@ -102,6 +103,8 @@ model Venue {
   silverDiscountPercent Int     @default(20)
   bronzeDiscountPercent Int     @default(10)
   logoUrl             String?
+  screenMode          String? // staff override for one night: 'karaoke' | 'billboard'
+  screenModeNight     String? // bar night (YYYY-MM-DD) the override belongs to
   createdAt           DateTime @default(now())
 
   tables Table[]
@@ -109,6 +112,8 @@ model Venue {
   songs  QueueEntry[]
   reservations Reservation[]
   screenItems ScreenItem[]
+  playlists    Playlist[]
+  playlistDays PlaylistDay[]
 
   @@index([slug])
 }
@@ -265,6 +270,7 @@ model ScreenItem {
   text        String? // TEXT kind — rendered bold and big
   imageUrl    String? // IMAGE kind — data URL (uploaded) or https URL
   videoId     String? // VIDEO kind — 11-char YouTube id, plays when the list is empty
+  eventDate   String? // CONCERT kind — show date (YYYY-MM-DD); the poster leaves the TV after that night
   durationSec Int             @default(8)
   scope       ScreenItemScope @default(PERSISTENT)
   // For NIGHT / ONCE: the show slot they belong to ('miercoles' | 'jueves').
@@ -275,4 +281,52 @@ model ScreenItem {
   updatedAt   DateTime        @updatedAt
 
   @@index([venueId, active])
+}
+
+// The music the TV plays between singers. Each venue has one "lineup" (what is
+// playing now, lineupOf = venueId) and any number of saved playlists that staff
+// can load into it, by hand or by weekday.
+model Playlist {
+  id      String @id @default(cuid())
+  venueId String
+  venue   Venue  @relation(fields: [venueId], references: [id])
+  name    String
+  // Set only on the lineup; unique, so a venue can never have two.
+  lineupOf       String?  @unique
+  // Lineup only: the night (venue date) its scheduled playlist was last applied,
+  // and where the last break stopped, so the next one carries on from there.
+  loadedNight    String?
+  currentTrackId String?
+  positionSec    Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tracks PlaylistTrack[]
+  days   PlaylistDay[]
+
+  @@index([venueId])
+}
+
+model PlaylistTrack {
+  id             String   @id @default(cuid())
+  playlistId     String
+  playlist       Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+  youtubeVideoId String
+  title          String
+  artist         String?
+  position       Int
+  createdAt      DateTime @default(now())
+
+  @@index([playlistId, position])
+}
+
+// Which saved playlist a weekday starts with. 0 = Sunday.
+model PlaylistDay {
+  venueId    String
+  venue      Venue    @relation(fields: [venueId], references: [id])
+  day        Int
+  playlistId String
+  playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
+
+  @@id([venueId, day])
 }

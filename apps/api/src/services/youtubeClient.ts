@@ -441,3 +441,67 @@ export async function findAlternativeKaraoke(
 
   return null;
 }
+
+export interface VideoRef {
+  youtubeVideoId: string;
+  title: string;
+  artist: string | null;
+}
+
+interface SnippetItem {
+  id: string;
+  snippet: { title: string; channelTitle: string; resourceId?: { videoId?: string } };
+}
+
+/** "Queen - Topic" and "QueenVEVO" are the channel's plumbing, not the artist. */
+export function channelArtist(channel: string | undefined): string | null {
+  const name = (channel ?? '').replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim();
+  return name || null;
+}
+
+const toRef = (id: string, item: SnippetItem): VideoRef => ({
+  youtubeVideoId: id,
+  title: item.snippet.title,
+  artist: channelArtist(item.snippet.channelTitle),
+});
+
+/** Title and channel for one pasted video. Null when YouTube has no such video. */
+export async function videoRef(videoId: string): Promise<VideoRef | null> {
+  const data = await ytGet<{ items: SnippetItem[] }>('videos', { part: 'snippet', id: videoId });
+  return data.items[0] ? toRef(videoId, data.items[0]) : null;
+}
+
+/** The playable videos of a public or unlisted YouTube playlist, in its order. */
+export async function playlistVideos(listId: string, max = 200): Promise<VideoRef[]> {
+  const ids: string[] = [];
+  let pageToken = '';
+  do {
+    const page = await ytGet<{ items: SnippetItem[]; nextPageToken?: string }>('playlistItems', {
+      part: 'snippet',
+      playlistId: listId,
+      maxResults: '50',
+      ...(pageToken ? { pageToken } : {}),
+    });
+    for (const item of page.items) {
+      const id = item.snippet.resourceId?.videoId;
+      if (id && ids.length < max) ids.push(id);
+    }
+    pageToken = page.nextPageToken ?? '';
+  } while (pageToken && ids.length < max);
+
+  if (ids.length === 0) return [];
+  const verdicts = await checkPlayability(ids);
+  const playable = ids.filter((id) => verdicts[id]?.playable);
+  const details = new Map<string, SnippetItem>();
+  for (let i = 0; i < playable.length; i += 50) {
+    const data = await ytGet<{ items: SnippetItem[] }>('videos', {
+      part: 'snippet',
+      id: playable.slice(i, i + 50).join(','),
+    });
+    for (const item of data.items) details.set(item.id, item);
+  }
+  return playable.flatMap((id) => {
+    const item = details.get(id);
+    return item ? [toRef(id, item)] : [];
+  });
+}
