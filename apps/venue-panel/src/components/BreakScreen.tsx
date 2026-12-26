@@ -2,12 +2,13 @@ import { useEffect, useState, type MutableRefObject, type ReactNode } from 'reac
 import { VOTE_OPTIONS, cleanSongTitle } from '@karaokebo/shared';
 import { ScreenSlide } from './ScreenSlide';
 
-// The break between singers: the vote, the bar's messages and posters take
-// turns on the stage, with the score under them while a ballot is open. The
+// The break between singers: the vote, the invitation spot and the bar's
+// messages and posters take turns on the stage, with the score under them while a ballot is open. The
 // music and the QR sit under La Lista.
 
 const VOTE_SECONDS = 12;
 const NEXT_SECONDS = 8;
+const INVITE_SECONDS = 15;
 // The last stretch of a ballot always shows the vote.
 const VOTE_LOCK_SECONDS = 10;
 
@@ -36,31 +37,39 @@ interface Props {
     averageVote: number | null;
   } | null;
   next: { who: ReactNode; title: string } | null;
+  /** The muted invitation spot with the join QR. */
+  invite: ReactNode;
 }
 
 export function BreakScreen(props: Props) {
-  const { logo, items, cursorRef, shownOnceRef, vote, next } = props;
-  const [messageTurn, setMessageTurn] = useState(false);
+  const { logo, items, cursorRef, shownOnceRef, vote, next, invite } = props;
+  // vote/next, spot, vote/next, message.
+  const [turn, setTurn] = useState(0);
 
   const messages = items.filter((i) => !shownOnceRef.current.has(i.id));
   const locked = Boolean(vote && vote.secondsLeft <= VOTE_LOCK_SECONDS);
-  const message = messages.length > 0 && !locked && messageTurn ? messages[cursorRef.current % messages.length] : null;
+  const message = messages.length > 0 && !locked && turn === 3 ? messages[cursorRef.current % messages.length] : null;
+  const inviting = !locked && turn === 1;
 
-  const holdSeconds = message ? Math.max(3, message.durationSec) : vote ? VOTE_SECONDS : NEXT_SECONDS;
-  const [beat, setBeat] = useState(0);
+  const holdSeconds = message
+    ? Math.max(3, message.durationSec)
+    : inviting
+      ? INVITE_SECONDS
+      : vote
+        ? VOTE_SECONDS
+        : NEXT_SECONDS;
   useEffect(() => {
-    if (messages.length === 0) return;
     const timer = setTimeout(() => {
       if (message) {
         // A shown ONCE item leaves the list, so the cursor already points past it.
         if (message.scope === 'ONCE') shownOnceRef.current.add(message.id);
         else cursorRef.current += 1;
       }
-      setMessageTurn((on) => !on);
-      setBeat((n) => n + 1);
+      // With no message to show, the fourth turn is skipped.
+      setTurn((n) => (n + 1) % (messages.length > 0 ? 4 : 2));
     }, holdSeconds * 1000);
     return () => clearTimeout(timer);
-  }, [beat, holdSeconds, messages.length === 0]);
+  }, [turn, holdSeconds, messages.length === 0]);
 
   const biggestBin = vote ? Math.max(1, ...vote.distribution) : 1;
 
@@ -79,7 +88,11 @@ export function BreakScreen(props: Props) {
       </header>
 
       <section className="brk-stage">
-        {message ? (
+        {inviting ? (
+          <div key="invite" className="brk-slide brk-slide--invite">
+            {invite}
+          </div>
+        ) : message ? (
           <div key={message.id} className="brk-slide brk-slide--message">
             <ScreenSlide item={message} />
           </div>

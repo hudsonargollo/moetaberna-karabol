@@ -97,6 +97,8 @@ const YT_FATAL_ERRORS: Record<number, string> = {
 };
 
 const VIDEO_STALL_MS = 12_000;
+// A turn of the resting loop whose player never says it ended is moved on anyway.
+const TURN_CAP_MS = 8 * 60_000;
 
 function ytCommand(win: Window | null | undefined, func: string, args: unknown[] = []) {
   win?.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN);
@@ -163,8 +165,12 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // curated fallback, resolved server-side so no id can go stale.
   const [idleVideos, setIdleVideos] = useState<Array<{ youtubeVideoId?: string; fileUrl?: string; title: string }>>([]);
   const [idleIndex, setIdleIndex] = useState(0);
-  // The house spot is owed when the board opens and after each music video.
-  const [promoDue, setPromoDue] = useState(true);
+  // With nobody singing, the TV takes turns: a music video on the big screen,
+  // then a song in the mini-player while the invitation spot has the screen.
+  const [turn, setTurn] = useState<'clip' | 'invite'>('clip');
+  // The player listener is mounted once, so it reads the current turn from here.
+  const restingRef = useRef(false);
+  const invitingRef = useRef(false);
 
   // The api hands a board-scoped token with the public payload so the screen can
   // advance its own queue; a ?token= in the URL still wins when staff open it.
@@ -273,10 +279,18 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // Between singers (a ballot is open, or songs are waiting), or billboard night.
   const breakMode = !nowPlaying && (billboard || interludeMode || Boolean(data?.voting));
 
+  // Nobody on stage, nobody waiting, no ballot.
+  const resting = Boolean(data) && !nowPlaying && !data?.voting && upcoming.length === 0;
+  // With no video for the big screen the invitation keeps it.
+  const inviting = resting && (turn === 'invite' || idleVideos.length === 0);
+  restingRef.current = resting;
+  invitingRef.current = inviting;
+  const needsSong = inviting || (breakMode && !resting);
+
   // Asked again on every board poll, so a change from the Música tab reaches the
   // TV mid-break. The same track keeps the same object: the player is not reloaded.
   useEffect(() => {
-    if (!breakMode || !selectedVenue) {
+    if (!needsSong || !selectedVenue) {
       setInterlude(undefined);
       endedTrackRef.current = '';
       return;
@@ -289,7 +303,10 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         const res = await fetch(`${API_URL}/queue/${encodeURIComponent(selectedVenue)}/interlude`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
-        if (!res.ok) return;
+        if (!res.ok) {
+          setInterlude((prev) => prev ?? null);
+          return;
+        }
         const track = res.status === 204 ? null : ((await res.json()) as InterludeTrack);
         if (cancelled || seq !== interludeSeqRef.current) return;
         setInterlude((prev) => {
@@ -307,7 +324,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [breakMode, selectedVenue]);
+  }, [needsSong, selectedVenue]);
 
   /** Tells the bar how far into the lineup track the TV is. */
   const reportPosition = (seconds: number) => {
@@ -330,7 +347,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
   /** The break track finished, or YouTube refused to play it. */
   const nextBreakTrack = async (failed: boolean) => {
-    if (!failed) setPromoDue(true);
     const track = interludeRef.current;
     if (!track) {
       // Borrowed from MOE TV: on to its next video.
@@ -360,6 +376,25 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     } catch {
       endedTrackRef.current = '';
     }
+  };
+
+  /** The big screen's video is over: the song and the invitation take their turn. */
+  const endClip = () => {
+    // A player can report its end twice; only the first one counts.
+    if (invitingRef.current) return;
+    invitingRef.current = true;
+    setIdleIndex((i) => i + 1);
+    setTurn('invite');
+  };
+
+  /** The mini-player's song is over, or would not play. */
+  const endSong = (failed: boolean) => {
+    if (restingRef.current) {
+      if (!invitingRef.current) return;
+      invitingRef.current = false;
+      setTurn('clip');
+    }
+    void nextBreakTrack(failed);
   };
 
   // The bar's screens content: slider messages every 15s (staff may edit them
@@ -548,8 +583,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       if (ev.source === interludePlayerRef.current?.contentWindow) {
         const msg = safeParse(ev.data);
         const ended = msg?.info?.playerState === 0 || msg?.info === 0;
-        if (msg?.event === 'onError') void nextBreakTrack(true);
-        else if (ended) void nextBreakTrack(false);
+        if (msg?.event === 'onError') endSong(true);
+        else if (ended) endSong(false);
         const { currentTime: at, duration: total } = msg?.info ?? {};
         if (typeof at === 'number' && !ended) reportPosition(at);
         if (typeof at === 'number' || (typeof total === 'number' && total > 0)) {
@@ -563,10 +598,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       if (ev.source === idlePlayerRef.current?.contentWindow) {
         const msg = safeParse(ev.data);
         const ended = msg?.info?.playerState === 0 || msg?.info === 0;
-        if (ended) {
-          setIdleIndex((i) => i + 1);
-          setPromoDue(true);
-        }
+        if (ended || msg?.event === 'onError') endClip();
         return;
       }
       if (ev.source === playerRef.current?.contentWindow) setVideoAlive(true);
@@ -683,32 +715,34 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const idleMode = !nowPlaying && !interludeMode && !voting && Boolean(idleVideo);
   // The one QR on the TV closes La Lista's column. The idle splash has its own,
   // and a billboard night takes no requests, only votes.
-  const columnQr = Boolean(nowPlaying || voting || interludeMode || (idleMode && !billboard));
+  // None beside the invitation spot, which carries its own.
+  const columnQr =
+    !inviting &&
+    Boolean(nowPlaying || voting || interludeMode || (idleMode && !billboard));
   // What the mini-player plays: the lineup, else the curated track. With nothing
-  // from either on the last ballot of a run, it borrows the MOE TV video.
-  const breakVideo: InterludeTrack | null = !breakMode
+  // from either (last ballot of a run, or the resting loop), it borrows the next
+  // MOE TV video.
+  const borrowing = interlude === null && !interludeMode;
+  const breakVideo: InterludeTrack | null = !needsSong
     ? null
     : (interlude ??
-      (interlude === null && !interludeMode && idleVideo?.youtubeVideoId
-        ? { ...idleVideo, youtubeVideoId: idleVideo.youtubeVideoId, label: cleanSongTitle(idleVideo.title) }
+      (borrowing && idleVideo?.youtubeVideoId
+        ? { ...idleVideo, youtubeVideoId: idleVideo.youtubeVideoId, label: cleanSongTitle(idleVideo.title ?? '') }
         : null));
+  // The borrowed song may be a video uploaded in Pantallas.
+  const songFile = needsSong && borrowing && idleVideo?.fileUrl ? idleVideo : null;
   const [breakArtist, ...breakName] = breakVideo ? breakVideo.label.split(' — ') : [''];
 
   useEffect(() => {
     setBreakTime({ current: 0, duration: 0 });
   }, [breakVideo?.youtubeVideoId, breakVideo?.trackId, interludeNonce]);
 
-  // Nobody on stage, nobody waiting, no ballot: the only time the spot may run.
-  const resting = Boolean(data) && !nowPlaying && !voting && upcoming.length === 0;
-  const showPromo = resting && promoDue;
-  const silent = !breakVideo && !idleVideo;
-
-  // With no music video to end, the spot comes back on a clock.
+  // Never wait for ever on a player that says nothing.
   useEffect(() => {
-    if (!resting || promoDue || !silent) return;
-    const timer = setTimeout(() => setPromoDue(true), 60_000);
+    if (!resting || idleVideos.length === 0) return;
+    const timer = setTimeout(() => (invitingRef.current ? endSong(true) : endClip()), TURN_CAP_MS);
     return () => clearTimeout(timer);
-  }, [resting, promoDue, silent]);
+  }, [resting, turn, idleVideos.length === 0]);
 
   const fallbackJoinUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/app?slug=${encodeURIComponent(selectedVenue || 'moetaberna')}`
@@ -717,46 +751,44 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const activeQr = data?.qrImageDataUrl || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=2&data=${encodeURIComponent(joinUrl)}`;
 
   // The break's music: in the column's mini player, or the whole stage off air.
-  const breakPlayer = breakVideo && !showPromo && (
+  const breakPlayer = breakVideo && (
     <iframe
       key={`${breakVideo.trackId ?? breakVideo.youtubeVideoId}_${interludeNonce}`}
       ref={interludePlayerRef}
-      className={offAir ? 'board-video' : undefined}
+      className={offAir && !resting ? 'board-video' : undefined}
       src={`https://www.youtube.com/embed/${breakVideo.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}${breakVideo.startAt ? `&start=${breakVideo.startAt}` : ''}`}
       title={breakVideo.title}
       allow="autoplay; encrypted-media"
       onLoad={onInterludeLoad}
     />
   );
-  // A video uploaded in Pantallas; off air it plays when the lineup has nothing.
-  const idleFile = idleVideo?.fileUrl && !showPromo ? (
+  // A video uploaded in Pantallas: the big screen's turn, or the mini-player's.
+  // Off air it also plays when the lineup has nothing.
+  const uploaded = (file: { fileUrl?: string }, className: string, onEnd: () => void) => (
     <video
-      key={`idle_${idleIndex}_${idleVideo.fileUrl}`}
+      key={`file_${idleIndex}_${file.fileUrl}`}
       ref={(el) => {
         // React does not keep the muted attribute in step; autoplay needs it.
         if (el) el.muted = !soundOn;
       }}
-      className="board-video board-idle-video"
-      src={`${API_URL}${idleVideo.fileUrl}`}
+      className={className}
+      src={`${API_URL}${file.fileUrl}`}
       autoPlay
       playsInline
-      onEnded={() => {
-        setIdleIndex((i) => i + 1);
-        setPromoDue(true);
-      }}
-      onError={() => setTimeout(() => setIdleIndex((i) => i + 1), 5000)}
+      onEnded={onEnd}
+      onError={() => setTimeout(onEnd, 5000)}
     />
-  ) : null;
+  );
+  const idleFile = idleVideo?.fileUrl
+    ? uploaded(idleVideo, 'board-video board-idle-video', resting ? endClip : () => setIdleIndex((i) => i + 1))
+    : null;
+  // Never two copies of one player: off air between singers it has the big screen.
+  const docked = !offAir || resting;
+  const song = breakPlayer || (songFile ? uploaded(songFile, 'board-dock-file', () => endSong(false)) : null);
+  const spot = <PromoSpot qr={activeQr} karaoke={!billboard} />;
 
   return (
     <div className="board">
-      {showPromo && (
-        <PromoSpot
-          qr={activeQr}
-          karaoke={!billboard}
-          onDone={() => setPromoDue(false)}
-        />
-      )}
       <div className="board-stage">
         {/* Title card: CARD_SECONDS on the song that is about to start */}
         {showSplash && splashSong && (
@@ -816,7 +848,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 onLoad={onPlayerLoad}
               />
             </>
-          ) : breakMode ? (
+          ) : inviting ? (
+            spot
+          ) : breakMode && !resting ? (
             <>
               <img src={ROOM_BACKDROP} alt="" className="board-stage-img" aria-hidden="true" />
               {offAir && (breakPlayer || (interlude === null && idleFile))}
@@ -824,7 +858,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           ) : idleMode && idleVideo ? (
             <>
               <img src={ROOM_BACKDROP} alt="" className="board-stage-img" aria-hidden="true" />
-              {idleFile || (!showPromo && idleVideo.youtubeVideoId && (
+              {idleFile || (idleVideo.youtubeVideoId && (
                 <iframe
                   key={`idle_${idleIndex}_${idleVideo.youtubeVideoId}`}
                   ref={idlePlayerRef}
@@ -904,6 +938,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
           {breakMode && !offAir && (
             <BreakScreen
+              invite={spot}
               logo={data?.logoUrl || wordmarkHero}
               items={screenItems}
               cursorRef={messageCursorRef}
@@ -941,7 +976,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             />
           )}
 
-          {(nowPlaying || breakMode || idleMode) && !soundOn && !playbackError && (
+          {(nowPlaying || breakMode || idleMode || inviting) && !soundOn && !playbackError && (
             <button className={`board-sound-btn${breakMode && !offAir ? ' board-sound-btn--break' : ''}`} onClick={enableSound}>
               🔊 Toca para activar el sonido
             </button>
@@ -1011,9 +1046,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               cursorRef={messageCursorRef}
               shownOnceRef={shownOnceRef}
             />
-            <div className="board-crew">
-              <img src={duoPose} alt="" className="board-crew-duo" />
-            </div>
+            {!(inviting && song) && (
+              <div className="board-crew">
+                <img src={duoPose} alt="" className="board-crew-duo" />
+              </div>
+            )}
           </>
         ) : (
           <>
@@ -1079,14 +1116,14 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         )}
 
         <AnimatePresence>
-          {breakVideo && !offAir && (
+          {song && docked && (
             <BreakPlayer
               key="dock"
-              title={breakName.length ? breakName.join(' — ') : breakArtist}
+              title={songFile ? 'MOE TV' : breakName.length ? breakName.join(' — ') : breakArtist}
               artist={breakName.length ? breakArtist : 'MOE TV'}
               {...breakTime}
             >
-              {breakPlayer}
+              {song}
             </BreakPlayer>
           )}
         </AnimatePresence>
