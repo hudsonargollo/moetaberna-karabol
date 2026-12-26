@@ -41,13 +41,19 @@ const TABLE_SPOTS = {
 };
 // Three sets of double sofas, a table in the middle of each. There is a gap to
 // the bar and a small one to the stage; the backoffice door is in that corner.
+// A second lane of four, between the numbered middle row and the double sofas.
+const SECOND_ROW = [-0.55, -2.15, -3.75, -5.3].map((z) => [0.95, z]);
 const BOOTH_BACKS = [-5.42, -3.5, -1.58, 0.34];
 const BOOTH_TABLES = [[2.7, -2.54], [2.7, -4.46]];   // plus Mesa 8
 const SMALL_TABLES = [[-2.15, -2.8], [-2.15, -1.35]];             // along the quilted wall
-const CORNER_TABLE = [-2.88, 0.34];       // up against the slanted wall
-const CORNER_TURN = Math.atan2(1.1, 0.75); // square to that wall
+const CORNER_TABLE = [-2.25, 0.34];       // up against the tinsel wall
+const CORNER_TURN = Math.atan2(1.95, -0.45); // square to that wall
 const STOOL_Z = [2.55, 3.25, 3.95, 4.65, 5.35, 6.05, 6.75];
 const BARRA_STOOLS = { 1: 1, 2: 4 };     // "Barra N" → index into STOOL_Z
+
+// The sofa nook: its back wall, its opening onto the room, and the two side
+// walls, flush against the couch.
+const NOOK = { back: -4.2, front: -2.4, z0: 1.45, z1: 4.75 };
 
 const H = 3.0;
 const EYE = 1.62;
@@ -55,13 +61,13 @@ const BODY = 0.2;                        // how close a visitor gets to anything
 
 // The walls, going round the room (from the drawing). The door wall is DE→A.
 const OUTLINE = [
-  [-3.6, 7.6], [3.5, 7.6],               // entrance end
+  [NOOK.front, 7.6], [3.5, 7.6],         // entrance end
   [3.5, -7.5],                           // pipe wall
   [-5.0, -7.5],                          // behind the stage
   [-5.0, -5.6],                          // face mural
   [-2.85, -3.9],                         // Moe sofa
   [-2.85, -0.5],                         // quilted wall
-  [-3.6, 0.6], [-5.4, 0.6], [-5.4, 5.6], [-3.6, 5.6],  // sofa nook, then the door
+  [NOOK.front, NOOK.z0], [NOOK.back, NOOK.z0], [NOOK.back, NOOK.z1], [NOOK.front, NOOK.z1],  // sofa nook, then the door
 ];
 
 // The sofa under the Moe sign runs along the slanted wall.
@@ -78,11 +84,11 @@ const onSofa = (u, v) => [SOFA.mid[0] + SOFA.along[0] * u + SOFA.out[0] * v, SOF
 // Named spots the buttons glide to: position and the point looked at.
 const view = (label, x, z, tx, tz, pitch) => ({ label, x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
 const VIEWS = {
-  entrada: view('Entrada', -2.3, 6.9, 0.1, -1.0, -0.13),
-  barra: view('Barra', -2.2, 5.0, 1.8, 3.2, -0.1),
+  entrada: view('Entrada', -1.15, 7.15, 0.1, -1.0, -0.13),
+  barra: view('Barra', -1.6, 5.1, 1.8, 3.2, -0.1),
   mesas: view('Mesas', -1.7, 1.2, 1.2, -3.6, -0.2),
   sofas: view('Sofás', -1.45, -5.8, -3.9, -4.4, -0.18),
-  escenario: view('Escenario', 0.9, -1.6, -0.6, -7.0, -0.1),
+  escenario: view('Escenario', 0.2, 1.0, 0.2, -7.0, -0.12),
 };
 
 // ---- where a visitor can stand ----
@@ -105,13 +111,14 @@ const BLOCKS = [
   [2.0, 3.5, -5.49, 0.41],               // double sofas
   [2.1, 3.5, 1.35, 2.0],                 // pillar at the end of the bar
   [-1.8, 2.36, -7.5, -6.05],             // stage
-  [-5.4, -4.6, 1.43, 4.77],              // sofa in the nook
-  [-4.6, -3.95, 1.43, 1.98], [-4.6, -3.95, 4.22, 4.77],
-  [-4.3, -3.6, 2.3, 3.9],                // long table
+  [-4.2, -3.55, 1.45, 4.75],             // sofa in the nook
+  [-3.55, -2.75, 1.45, 2.0], [-3.55, -2.75, 4.2, 4.75],
+  [-3.5, -2.82, 2.3, 3.9],               // long table
 ];
 // Tables with their stools: [x, z, radius].
 const ROUNDS = [
   ...Object.entries(TABLE_SPOTS).filter(([n]) => n !== '8').map(([n, p]) => [...p, n < 4 ? 0.6 : 0.52]),
+  ...SECOND_ROW.map((p) => [...p, 0.52]),
   ...SMALL_TABLES.map((p) => [...p, 0.45]),
   [...CORNER_TABLE, 0.48],
   [-4.72, -7.12, 0.4],                   // kegs under the mural
@@ -340,7 +347,7 @@ export async function initBarScene(container) {
   point(0xffd08a, 12, 9, -0.8, 2.6, 5.2);
   point(0xffc47a, 9, 9, 0.2, 2.6, 0.4);
   point(0x2f55ff, 10, 7, 0.2, 2.4, -4.6);
-  point(0xffa050, 7, 6, -3.8, 2.3, 3.0);
+  point(0xffa050, 7, 6, -2.8, 2.3, 3.0);
   point(0x22e070, 5, 4, 0.7, 0.6, 4.4);
   point(0xff3a28, 3, 3.5, -3.3, 2.0, -4.3);
   const stageLight = point(0x2a7bff, 9, 5.5, 0.2, 1.7, -6.3);
@@ -455,25 +462,68 @@ export async function initBarScene(container) {
   glow(bendWall, 0xffd860, 1.1, 1.1, 0, 2.3, 0.3, 0.055);
 
   // ---- sofa nook: the CHEERS wall and the Moe banner ----
-  hang(nookBack, 'mural', 3.6, 1.8, 0, 1.2, 0xc8c8c8, 0.012);
-  hang(nookBack, 'cheers', 3.6, 0.88, 0, 2.55, 0xd8d8d8, 0.014);
+  hang(nookBack, 'mural', nookBack.len, nookBack.len / 2, 0, 1.2, 0xc8c8c8, 0.012);
+  hang(nookBack, 'cheers', nookBack.len, 0.81, 0, 2.55, 0xd8d8d8, 0.014);
   glow(nookBack, 0xff7a2a, 1.4, 0.8, 0.2, 2.55, 0.28);
-  panel(nookBack, nookBack.len - 3.6, H, std(0xffffff, 0.6, { map: wood([1, 2], '#5a2e14', 4) }), -2.3, H / 2, 0.01);
-  panel(nookBack, nookBack.len - 3.6, H, std(0xffffff, 0.6, { map: wood([1, 2], '#5a2e14', 4) }), 2.3, H / 2, 0.01);
-  [nookLeft, nookRight].forEach((w) => {
-    brickBand(w, w.len, 0);
-    panel(w, w.len, 2.1, std(0xffffff, 0.6, { map: wood([2, 2], '#4a2614', 4) }), 0, 1.05, 0.008);
-  });
+  // facing the couch: wood on the right, a lit glass panel on the left
+  brickBand(nookLeft, nookLeft.len, 0);
+  panel(nookLeft, nookLeft.len, 2.1, std(0xffffff, 0.6, { map: wood([2, 2], '#4a2614', 4) }), 0, 1.05, 0.008);
 
-  // ---- entrance: glass doors, windows onto the street ----
+  // ---- street front: the glass panel behind the couch, then the double door ----
+  const frame = std(0x4a2c14, 0.5);
+  const fairy = [];
+  const frosted = (top, bottom) => lit(paint(64, 256, (g, w, h) => {
+    const k = g.createLinearGradient(0, 0, 0, h);
+    k.addColorStop(0, top); k.addColorStop(1, bottom);
+    g.fillStyle = k; g.fillRect(0, 0, w, h);
+  }));
+  // fairy lights down one side of a frame
+  const beads = (wall, u, y0, y1) => {
+    for (let y = y0; y <= y1; y += 0.11) fairy.push(wall.localToWorld(new THREE.Vector3(u + Math.sin(y * 23) * 0.015, y, 0.085)).toArray());
+  };
+  {
+    const w = nookRight.len, pane = (w - 0.24) / 2;
+    brickBand(nookRight, w, 0);
+    nookRight.updateMatrixWorld();
+    box(w, 2.15, 0.02, frame, 0, 1.075, 0.01, nookRight);
+    [-1, 1].forEach((side) => {
+      const u = side * (pane / 2 + 0.04);
+      panel(nookRight, pane, 1.42, frosted('#c9b8ee', '#8f7fc4'), u, 1.36, 0.025);
+      beads(nookRight, u - pane / 2, 0.7, 2.05);
+      beads(nookRight, u + pane / 2, 0.7, 2.05);
+    });
+    const sign = paint(64, 96, (g) => {
+      g.fillStyle = '#f4f1e8'; g.fillRect(0, 0, 64, 96);
+      g.strokeStyle = '#c8201c'; g.lineWidth = 6; g.beginPath(); g.arc(32, 36, 20, 0, 7); g.moveTo(18, 22); g.lineTo(46, 50); g.stroke();
+      g.fillStyle = '#222'; g.fillRect(12, 70, 40, 5); g.fillRect(18, 80, 28, 5);
+    });
+    // on the pane nearer the room, above the couch's back
+    panel(nookRight, 0.17, 0.25, lit(sign), nookRight.u(-3.2, NOOK.z1), 1.55, 0.032);
+  }
   brickBand(doorWall, doorWall.len, 0);
-  [-0.45, 0.45].forEach((u) => {
-    box(0.82, 2.2, 0.06, std(0x4a2c14, 0.5), u, 1.1, 0.03, doorWall);
-    panel(doorWall, 0.64, 1.88, lit(null, { color: 0x6a62a8 }), u, 1.14, 0.065);
-    glow(doorWall, 0x6ad0ff, 0.34, 0.6, u, 1.55, 0.7, 0.07);
-  });
+  panel(doorWall, doorWall.len, 2.1, std(0xffffff, 0.6, { map: wood([2, 1], '#3b2112', 4) }), 0, 1.05, 0.008);
+  {
+    const at = doorWall.u(NOOK.front, NOOK.z1 + 0.82);
+    doorWall.updateMatrixWorld();
+    box(1.5, 2.3, 0.05, frame, at, 1.15, 0.025, doorWall);
+    [-1, 1].forEach((side) => {
+      const u = at + side * 0.36;
+      box(0.66, 2.18, 0.04, std(0x2c180a, 0.5), u, 1.1, 0.045, doorWall);
+      panel(doorWall, 0.5, 1.8, frosted('#b9a6f2', '#7564b8'), u, 1.18, 0.068);
+      // a wreath of coloured lights on each leaf
+      const colours = [0x35e0ff, 0x4a6bff, 0x50ff7a, 0xffffff, 0xff4fd0];
+      for (let i = 0; i < 34; i++) {
+        const t = (i / 34) * Math.PI * 2, rad = 0.17 + (i % 3 - 1) * 0.028;
+        add(new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 4), lit(null, { color: colours[(i * 3) % 5] })), u + Math.cos(t) * rad, 1.62 + Math.sin(t) * rad * 1.15, 0.085, doorWall);
+      }
+      glow(doorWall, 0x6ad0ff, 0.55, 0.6, u, 1.62, 0.45, 0.095);
+      box(0.03, 0.2, 0.04, M.brass, at + side * 0.07, 1.05, 0.085, doorWall);
+    });
+  }
+  copies(new THREE.SphereGeometry(0.011, 6, 4), lit(null, { color: 0xfff1c0 }), fairy);
+
   brickBand(doorEnd, doorEnd.len, 0);
-  quilted(doorEnd, 2.4, doorEnd.u(-1.4, 7.6));
+  quilted(doorEnd, 2.4, doorEnd.u(-1.2, 7.6));
   hang(doorEnd, 'shirts', 1.55, 0.78, doorEnd.u(1.2, 7.6), 2.45);
   hang(doorEnd, 'stones', 0.62, 0.62, doorEnd.u(-0.2, 7.6), 1.6);
 
@@ -537,15 +587,15 @@ export async function initBarScene(container) {
     [-0.8, 0, 0.8].forEach((u) => shade(...onSofa(u, 0.35), 1.1));
   }
   // the couch takes about two thirds of the nook's wall
-  sofa(3.27, -5.37, 3.1, Math.PI / 2);
-  sofa(1.35, -4.62, 1.45, 0);
-  sofa(1.35, -4.62, 4.75, Math.PI);
-  box(0.66, 0.06, 1.6, M.wood, -3.95, 0.75, 3.1);
+  sofa(3.27, NOOK.back + 0.03, 3.1, Math.PI / 2);
+  sofa(1.35, NOOK.back + 0.78, NOOK.z0, 0);
+  sofa(1.35, NOOK.back + 0.78, NOOK.z1, Math.PI);
+  box(0.66, 0.06, 1.6, M.wood, NOOK.back + 1.05, 0.75, 3.1);
   [2.5, 3.7].forEach((z) => {
-    box(0.5, 0.72, 0.07, M.legs, -3.95, 0.36, z);
-    shade(-3.95, z, 1.2);
+    box(0.5, 0.72, 0.07, M.legs, NOOK.back + 1.05, 0.36, z);
+    shade(NOOK.back + 1.05, z, 1.2);
   });
-  [2.75, 3.45].forEach((z) => cyl(0.04, 0.05, 0.16, M.gel, -3.95, 0.87, z, 10));
+  [2.75, 3.45].forEach((z) => cyl(0.04, 0.05, 0.16, M.gel, NOOK.back + 1.05, 0.87, z, 10));
 
   // ---- the bar: green-lit counter, back bar, fridge and signs ----
   box(0.5, 1.06, 5.55, M.olive, 1.4, 0.53, 4.8);
@@ -678,8 +728,8 @@ export async function initBarScene(container) {
     }
     santas.push([(ax + bx) / 2, H - 0.14, (az + bz) / 2]);
   };
-  string(-3.5, 6.8, 3.4, 5.0);
-  string(-3.5, 3.6, 3.4, 2.2);
+  string(-2.4, 6.8, 3.4, 5.0);
+  string(-2.4, 3.6, 3.4, 2.2);
   string(-2.7, 0.2, 3.4, -1.4);
   string(-2.7, -2.0, 3.4, -3.9);
   string(-2.7, -3.9, 3.4, -5.7);
@@ -782,6 +832,7 @@ export async function initBarScene(container) {
     const table = tables.find((t) => numberOf(t.label, 'mesa') === Number(n));
     if (table) hitBox(table, big ? 1.1 : 0.86, 0.45, 0.86, x, 0.88, z, top);
   });
+  SECOND_ROW.forEach(([x, z]) => setTable(x, z, 0, { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] }));
   BOOTH_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.85 }));
   SMALL_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.6, d: 0.6, ottomans: [[0.05, -0.44], [0.4, 0.15]] }));
   setTable(...CORNER_TABLE, CORNER_TURN, { ottomans: [[-0.45, 0.1], [0.45, -0.1]] });
