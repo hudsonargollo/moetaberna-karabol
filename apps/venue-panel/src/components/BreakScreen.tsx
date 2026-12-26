@@ -49,10 +49,10 @@ export function BreakScreen(props: Props) {
   const messages = items.filter((i) => !shownOnceRef.current.has(i.id));
   const locked = Boolean(vote && vote.secondsLeft <= VOTE_LOCK_SECONDS);
   const hasBase = Boolean(vote || next);
-  const message =
-    messages.length > 0 && !locked && (messageTurn || !hasBase)
-      ? messages[cursorRef.current % messages.length]
-      : null;
+  // With no song to go back to, a message still leaves after its seconds: the
+  // next one follows, and a lone one takes turns with the house screen.
+  const turn = hasBase ? messageTurn : messages.length > 1 || !messageTurn;
+  const message = messages.length > 0 && !locked && turn ? messages[cursorRef.current % messages.length] : null;
 
   const holdSeconds = message ? Math.max(3, message.durationSec) : vote ? VOTE_SECONDS : NEXT_SECONDS;
   const [beat, setBeat] = useState(0);
