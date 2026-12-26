@@ -20,6 +20,7 @@
     "expo-auth-session": "~5.5.2",
     "expo-camera": "~15.0.16",
     "expo-crypto": "~13.0.2",
+    "expo-linear-gradient": "~13.0.2",
     "expo-web-browser": "~13.0.3",
     "jsqr": "^1.4.0",
     "react": "18.2.0",

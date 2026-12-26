@@ -53,6 +53,13 @@ export interface YoutubeResult {
   thumbnailUrl: string | null;
 }
 
+/** A song the venue's own queue asked for in the last 24h, ranked by asks. */
+export interface PopularSong {
+  youtubeVideoId: string;
+  title: string;
+  count: number;
+}
+
 export interface WalletItem {
   id: string;
   tier: 'BRONZE' | 'SILVER' | 'GOLD';
@@ -211,6 +218,10 @@ export const api = {
     request<QueueEntry>('/queue', { method: 'POST', body: JSON.stringify(payload) }),
 
   getQueue: (venueId: string) => request<QueueEntry[]>(`/queue/${venueId}`),
+
+  // What this bar's patrons actually asked for tonight — feeds "Más cantadas hoy".
+  getPopular: (venueId: string) =>
+    request<PopularSong[]>(`/queue/${venueId}/popular`, {}, { anonymous: true }),
 
   // Mobile-driven: the performer's own device marks their entry complete
   // and the server auto-advances to the next table — no venue-panel click

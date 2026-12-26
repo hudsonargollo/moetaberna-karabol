@@ -3,11 +3,19 @@ import { Platform, StyleSheet, View } from 'react-native';
 import * as THREE from 'three';
 
 /**
- * The search bar's own little scene: a gold wireframe ring spinning behind the
- * ⌕ icon and a pink wireframe shard by the clear button, so the input reads as
- * live instead of a static box. Web-only — on native this renders an empty
- * layer and the bar keeps its flat look.
+ * The search bar's three.js touch: square sparks racing the field's border —
+ * gold up front with a pink chaser, each with a soft halo. They live strictly
+ * on the perimeter path a few pixels inside the edge, so the magnifier, the
+ * typed text and the clear button stay clean. Web-only; native keeps the flat
+ * gold border.
  */
+const SPARKS = [
+  { color: 0xffd60a, opacity: 0.95, size: 3.5, phase: 0, lapsPerSec: 0.16 },
+  { color: 0xffd60a, opacity: 0.55, size: 3, phase: 0.35, lapsPerSec: 0.12 },
+  { color: 0xff2e7e, opacity: 0.5, size: 2.5, phase: 0.7, lapsPerSec: 0.09 },
+];
+const INSET = 3;
+
 export function ThreeInputGlow() {
   const hostRef = useRef<any>(null);
 
@@ -25,26 +33,65 @@ export function ThreeInputGlow() {
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
-    camera.position.z = 2.2;
+    // Screen-pixel coordinates: left 0, right w, top 0, bottom h.
+    const camera = new THREE.OrthographicCamera(0, 1, 1, 0, -10, 10);
 
-    const gold = new THREE.MeshBasicMaterial({ color: 0xffd60a, wireframe: true, transparent: true, opacity: 0.42 });
-    const pink = new THREE.MeshBasicMaterial({ color: 0xff2e7e, wireframe: true, transparent: true, opacity: 0.26 });
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(13, 3.2, 10, 28), gold);
-    const shard = new THREE.Mesh(new THREE.IcosahedronGeometry(9, 0), pink);
-    scene.add(ring, shard);
+    const sparks = SPARKS.map((s) => {
+      const mk = (size: number, opacity: number) => {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3));
+        const mat = new THREE.PointsMaterial({
+          color: s.color,
+          size,
+          sizeAttenuation: false,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+        });
+        const pts = new THREE.Points(geo, mat);
+        scene.add(pts);
+        return { geo, mat, pts };
+      };
+      return { core: mk(s.size, s.opacity), halo: mk(s.size * 3, s.opacity * 0.22), ...s };
+    });
 
-    // Sizes are plain pixels: the camera sits so one world unit is one pixel.
+    let boxW = 0;
+    let boxH = 0;
+    let len = 0;
+    const tmp = new Float32Array(2);
+
+    // p in [0,1) → [x,y] on the inset rectangle's perimeter, clockwise from top-left.
+    const perimeter = (p: number) => {
+      let d = (((p % 1) + 1) % 1) * len;
+      if (d < boxW) {
+        tmp[0] = INSET + d;
+        tmp[1] = INSET;
+      } else if ((d -= boxW) < boxH) {
+        tmp[0] = INSET + boxW;
+        tmp[1] = INSET + d;
+      } else if ((d -= boxH) < boxW) {
+        tmp[0] = INSET + boxW - d;
+        tmp[1] = INSET + boxH;
+      } else {
+        d -= boxW;
+        tmp[0] = INSET;
+        tmp[1] = INSET + boxH - d;
+      }
+    };
+
     const layout = () => {
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || window.innerHeight;
       if (!w || !h) return;
       renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.position.z = h / 2 / Math.tan(THREE.MathUtils.degToRad(25));
+      camera.left = 0;
+      camera.right = w;
+      camera.top = 0;
+      camera.bottom = h;
       camera.updateProjectionMatrix();
-      ring.position.set(-w / 2 + 30, 0, 0);
-      shard.position.set(w / 2 - 30, 0, 0);
+      boxW = Math.max(0, w - 2 * INSET);
+      boxH = Math.max(0, h - 2 * INSET);
+      len = 2 * (boxW + boxH);
     };
     layout();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(layout) : null;
@@ -55,10 +102,15 @@ export function ThreeInputGlow() {
     let raf = 0;
     const tick = () => {
       const t = clock.getElapsedTime();
-      ring.rotation.y = t * 1.2;
-      ring.rotation.x = 0.18 * Math.sin(t * 0.7);
-      shard.rotation.x = t * 0.4;
-      shard.rotation.y = t * 0.6;
+      for (const s of sparks) {
+        perimeter(t * s.lapsPerSec + s.phase);
+        for (const part of [s.core, s.halo]) {
+          const arr = part.geo.attributes.position.array as Float32Array;
+          arr[0] = tmp[0];
+          arr[1] = tmp[1];
+          part.geo.attributes.position.needsUpdate = true;
+        }
+      }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
     };
@@ -75,11 +127,14 @@ export function ThreeInputGlow() {
       if (ro) ro.disconnect();
       else window.removeEventListener('resize', layout);
       if (canvas.parentNode === host) host.removeChild(canvas);
+      for (const s of sparks) {
+        for (const part of [s.core, s.halo]) {
+          scene.remove(part.pts);
+          part.geo.dispose();
+          part.mat.dispose();
+        }
+      }
       renderer.dispose();
-      ring.geometry.dispose();
-      shard.geometry.dispose();
-      gold.dispose();
-      pink.dispose();
     };
   }, []);
 

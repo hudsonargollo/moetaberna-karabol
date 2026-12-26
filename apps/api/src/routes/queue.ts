@@ -543,6 +543,39 @@ queueRouter.get(
 // 3.2 Live Queue Dashboard — venue staff advance to the next song per the
 // density algorithm (3.3) and broadcast now-playing to every connected device.
 //
+// "Más cantadas hoy" for the patron search screen: the venue's own queue rows
+// from the last 24h, aggregated by video. What the room actually asks for,
+// never a canned shelf. Anonymous on purpose — it guides the next singer the
+// same way the TV queue does, with no PII.
+queueRouter.get(
+  '/:tenantId/popular',
+  optionalAuth,
+  tenantMiddleware,
+  withTenantScope,
+  async (req, res) => {
+    const venueId = req.tenantId!;
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const rows = await prisma.queueEntry.groupBy({
+      by: ['youtubeVideoId'],
+      where: { venueId, createdAt: { gte: since } },
+      _count: { _all: true },
+      orderBy: { _count: { youtubeVideoId: 'desc' } },
+      take: 3,
+    });
+    const popular = await Promise.all(
+      rows.map(async (row) => {
+        const latest = await prisma.queueEntry.findFirst({
+          where: { venueId, youtubeVideoId: row.youtubeVideoId },
+          orderBy: { createdAt: 'desc' },
+          select: { title: true },
+        });
+        return { youtubeVideoId: row.youtubeVideoId, title: latest?.title ?? '', count: row._count._all };
+      }),
+    );
+    return res.json(popular);
+  },
+);
+
 // Tenant scoping chain: requireAuth → tenantMiddleware → withTenantScope.
 // tenantMiddleware resolves req.tenantId from the URL param (authoritative
 // tenant id), and withTenantScope enforces that the caller's own venue

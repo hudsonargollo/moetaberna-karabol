@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
+import { LinearGradient } from 'expo-linear-gradient';
 import { cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
-import { api, type PerformanceMode, type TableSummary, type YoutubeResult } from '../lib/api';
+import { api, type PerformanceMode, type PopularSong, type TableSummary, type YoutubeResult } from '../lib/api';
 import { authStore } from '../lib/authStore';
 import { VENUE_SLUG } from '../lib/config';
 import { pickHost, type CrewMember } from '../lib/crew';
@@ -18,6 +19,9 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SongPick'>;
 type Mode = 'solo' | 'duo' | 'battle';
 type Step = 'search' | 'versions' | 'confirm' | 'table' | 'pitch';
 type Credentials = { qrToken: string } | { pin: string };
+
+/** Quick-tap moods: they only fill the search query, no canned song lists. */
+const GENRES = ['Clásicos', 'Rock', 'Pop', 'Baladas', 'Reggaetón', 'Cumbia'];
 
 /** The address the QR wrote. A table QR carries the seat; the TV board's names the bar only. */
 function readArrival(): { slug: string | null; credentials: Credentials | null } {
@@ -84,6 +88,7 @@ export function SongPickScreen({ route, navigation }: Props) {
   const [live, setLive] = useState<YoutubeResult[] | null>(null);
   const [liveSearching, setLiveSearching] = useState(false);
   const searchSeq = useRef(0);
+  const [popular, setPopular] = useState<PopularSong[] | null>(null);
   const [chosenTitle, setChosenTitle] = useState('');
   const [videos, setVideos] = useState<YoutubeResult[] | null>(null);
   const [searching, setSearching] = useState(false);
@@ -160,6 +165,25 @@ export function SongPickScreen({ route, navigation }: Props) {
     }, 450);
     return () => clearTimeout(timer);
   }, [query]);
+
+  // "Más cantadas hoy" comes from the venue's own queue rows — live data only,
+  // never a canned shelf. The venue id arrives with the table list (or the
+  // stored seat), so this waits for it and then stays quiet if it never comes.
+  useEffect(() => {
+    if (!venueId) return;
+    let alive = true;
+    api
+      .getPopular(venueId)
+      .then((list) => {
+        if (alive) setPopular(list ?? []);
+      })
+      .catch(() => {
+        if (alive) setPopular([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [venueId]);
 
   async function chooseTitle(title: string) {
     setChosenTitle(title);
@@ -323,11 +347,25 @@ export function SongPickScreen({ route, navigation }: Props) {
   const typing = query.trim().length >= 2;
   const isSongStep = step === 'search' || step === 'versions' || step === 'confirm';
   const stepNo = step === 'search' ? 1 : step === 'versions' ? 2 : 3;
-  const topTitle = step === 'table' ? 'TU MESA' : step === 'pitch' ? 'ENTRA AL PARTY' : 'ELEGIR CANCIÓN';
+  const topTitle =
+    step === 'table'
+      ? 'TU MESA'
+      : step === 'pitch'
+        ? 'ENTRA AL PARTY'
+        : step === 'search'
+          ? 'Busca tu canción'
+          : step === 'versions'
+            ? 'Elige la versión karaoke'
+            : 'Confirma y entra a la lista';
   const canBack = step !== 'search' || navigation.canGoBack();
   // Only a seated account holder queues from the confirm step; everyone else
   // walks on to the table list and/or the pitch first.
   const straight = Boolean(venueId && tableId && authed);
+  // The duo hugs the bottom-right; on short screens it shrinks so the keyboard
+  // still leaves the results room to scroll.
+  const { height: winH } = useWindowDimensions();
+  const duoSize = winH < 700 ? 200 : 260;
+  const showPopular = !typing && (popular?.length ?? 0) > 0;
 
   return (
     <View style={styles.screen}>
@@ -335,41 +373,36 @@ export function SongPickScreen({ route, navigation }: Props) {
       {step === 'pitch' && <RoomBackdrop scrim={0.55} />}
 
       <View style={styles.topBar}>
-        {canBack ? (
-          <Pressable onPress={goBack} hitSlop={10} disabled={busy}>
-            <Text style={styles.topBack}>‹</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.topSide} />
-        )}
+        <View style={styles.topSideLeft}>
+          {canBack ? (
+            <Pressable onPress={goBack} hitSlop={10} disabled={busy}>
+              <Text style={styles.topBack}>‹</Text>
+            </Pressable>
+          ) : null}
+        </View>
         <View style={styles.topCenter}>
           <Image source={karabol.wordmark} style={styles.topLogo} resizeMode="contain" />
         </View>
-        <View style={styles.topSide} />
+        <View style={styles.topSideRight}>
+          {isSongStep && <Text style={styles.headerStep}>Paso {stepNo} de 3</Text>}
+        </View>
       </View>
 
-      <Text style={styles.screenTitle}>{topTitle}</Text>
-
       {isSongStep && (
-        <>
-          <View style={styles.progressRow}>
-            <View style={[styles.progressBar, { backgroundColor: stepNo >= 1 ? colors.lime : colors.line }]} />
-            <View style={[styles.progressBar, { backgroundColor: stepNo >= 2 ? colors.lime : colors.line }]} />
-            <View style={[styles.progressBar, { backgroundColor: stepNo >= 3 ? colors.lime : colors.line }]} />
-          </View>
-          <View style={styles.stepLabelRow}>
-            <Text style={styles.stepLabel}>
-              {step === 'search' ? '1 · BUSCA TU CANCIÓN' : step === 'versions' ? '2 · ELIGE LA VERSIÓN KARAOKE' : '3 · CONFIRMA Y ENTRA A LA LISTA'}
-            </Text>
-            <Text style={styles.stepCount}>PASO {stepNo} / 3</Text>
-          </View>
-        </>
+        <View style={styles.progressRow}>
+          <View style={[styles.progressBar, { backgroundColor: stepNo >= 1 ? colors.lime : colors.line }]} />
+          <View style={[styles.progressBar, { backgroundColor: stepNo >= 2 ? colors.lime : colors.line }]} />
+          <View style={[styles.progressBar, { backgroundColor: stepNo >= 3 ? colors.lime : colors.line }]} />
+        </View>
       )}
+
+      <Text style={[styles.screenTitle, isSongStep && styles.screenTitleSong]}>{topTitle}</Text>
 
       {step === 'search' && (
         <>
-          <View style={styles.welcomeBubble} pointerEvents="none">
-            <Text style={styles.welcomeBubbleText}>¡Hola! ¡Bienvenidos a Moe Taberna!</Text>
+          <Text style={styles.stepSubtitle}>Escribe el título o artista y te buscamos la versión karaoke.</Text>
+          <View style={[styles.welcomeBubble, { bottom: duoSize + 18 }]} pointerEvents="none">
+            <Text style={styles.welcomeBubbleText}>¡Bienvenidos a Moe Taberna!</Text>
             <View style={styles.welcomeTail} />
           </View>
           <MascotBlock
@@ -378,28 +411,18 @@ export function SongPickScreen({ route, navigation }: Props) {
             source={karabol.crew.duo[duoIdx]}
             variant="figure"
             aspect={karabol.crewAspect.duo[duoIdx]}
-            size={300}
+            size={duoSize}
             style={styles.searchDuo}
           />
-          <Text style={styles.namePrompt}>Escribe tu nombre para entrar a la lista</Text>
-          <TextInput
-            style={styles.singerInput}
-            placeholder="Nombre o apodo"
-            placeholderTextColor={colors.inkFaint}
-            value={name}
-            onChangeText={setName}
-            autoCapitalize="words"
-            maxLength={40}
-            editable={!busy}
-          />
+          <LinearGradient colors={['transparent', '#0d0d0f']} style={styles.duoFade} pointerEvents="none" />
           <View style={styles.searchWrap}>
             <View style={styles.searchBar}>
               <ThreeInputGlow />
               <Text style={styles.searchIcon}>⌕</Text>
               <TextInput
                 style={styles.searchInput}
-                placeholder="Busca tu canción… artista y título"
-                placeholderTextColor={colors.inkFaint}
+                placeholder="Ej: Soda Stereo, Karol G, Queen…"
+                placeholderTextColor="#A3A3A3"
                 value={query}
                 onChangeText={setQuery}
                 onSubmitEditing={() => query.trim() && chooseTitle(query.trim())}
@@ -413,67 +436,90 @@ export function SongPickScreen({ route, navigation }: Props) {
                 </Pressable>
               )}
             </View>
+            <View style={styles.chipRow}>
+              {GENRES.map((g) => {
+                const active = query.trim().toLowerCase() === g.toLowerCase();
+                return (
+                  <Pressable key={g} style={[styles.chip, active && styles.chipActive]} onPress={() => setQuery(g)}>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>{g}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
             {typing && (
               <Pressable style={styles.searchCta} onPress={() => query.trim() && chooseTitle(query.trim())}>
                 <Text style={styles.searchCtaText}>{liveSearching ? 'BUSCANDO TODAS LAS VERSIONES…' : 'VER TODAS LAS VERSIONES'}</Text>
               </Pressable>
             )}
           </View>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionLabel}>
-              {typing
-                ? liveSearching
-                  ? 'BUSCANDO…'
-                  : `${live?.length ?? 0} RESULTADOS`
-                : 'ESCRIBE PARA BUSCAR'}
-            </Text>
-          </View>
-          <FlatList
-            data={typing ? live ?? [] : []}
+          {(typing || showPopular) && (
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionLabel}>
+                {typing
+                  ? liveSearching
+                    ? 'BUSCANDO…'
+                    : `${live?.length ?? 0} RESULTADOS`
+                  : 'MÁS CANTADAS HOY'}
+              </Text>
+            </View>
+          )}
+          <FlatList<YoutubeResult | PopularSong>
+            data={typing ? live ?? [] : popular ?? []}
             keyExtractor={(item, i) => `${item.youtubeVideoId}-${i}`}
-            contentContainerStyle={[styles.songList, styles.songListWithDuo]}
+            contentContainerStyle={[styles.songList, { paddingBottom: duoSize + 60 }]}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
-              liveSearching ? (
-                <View style={styles.searching}>
-                  <ActivityIndicator color={colors.lime} />
-                  <Text style={styles.searchingText}>Buscando versiones…</Text>
-                </View>
-              ) : (
-                <Text style={styles.empty}>
-                  {typing
-                    ? 'Sin resultados — prueba con el artista y el título.'
-                    : 'Escribe el nombre de la canción y te buscamos la versión karaoke.'}
-                </Text>
-              )
-            }
-            renderItem={({ item }) => (
-              <Pressable
-                style={({ pressed }) => [styles.songRow, pressed && styles.songRowPressed]}
-                onPress={() => pickLive(item)}
-              >
-                <View style={styles.songThumbWrap}>
-                  {item.thumbnailUrl ? (
-                    <Image source={{ uri: item.thumbnailUrl }} style={styles.songThumb} />
-                  ) : (
-                    <View style={[styles.songThumb, styles.songThumbFallback]} />
-                  )}
-                  <View style={styles.songPlayBadge}>
-                    <Text style={styles.songPlayIcon}>▶</Text>
+              typing ? (
+                liveSearching ? (
+                  <View style={styles.searching}>
+                    <ActivityIndicator color={colors.lime} />
+                    <Text style={styles.searchingText}>Buscando versiones…</Text>
                   </View>
-                </View>
-                <View style={styles.rowText}>
-                  <Text style={styles.songTitle} numberOfLines={2}>
+                ) : (
+                  <Text style={styles.empty}>Sin resultados — prueba con el artista y el título.</Text>
+                )
+              ) : null
+            }
+            renderItem={({ item, index }) =>
+              typing ? (
+                <Pressable
+                  style={({ pressed }) => [styles.songRow, pressed && styles.songRowPressed]}
+                  onPress={() => pickLive(item as YoutubeResult)}
+                >
+                  <View style={styles.songThumbWrap}>
+                    {(item as YoutubeResult).thumbnailUrl ? (
+                      <Image source={{ uri: (item as YoutubeResult).thumbnailUrl! }} style={styles.songThumb} />
+                    ) : (
+                      <View style={[styles.songThumb, styles.songThumbFallback]} />
+                    )}
+                    <View style={styles.songPlayBadge}>
+                      <Text style={styles.songPlayIcon}>▶</Text>
+                    </View>
+                  </View>
+                  <View style={styles.rowText}>
+                    <Text style={styles.songTitle} numberOfLines={2}>
+                      {cleanSongTitle(item.title) || item.title}
+                    </Text>
+                    <View style={styles.songMetaRow}>
+                      <Text style={styles.songMeta} numberOfLines={1}>{(item as YoutubeResult).channelTitle}</Text>
+                      <Text style={styles.songTag}>KARAOKE</Text>
+                    </View>
+                  </View>
+                  <Text style={styles.songArrow}>›</Text>
+                </Pressable>
+              ) : (
+                <Pressable
+                  style={({ pressed }) => [styles.popularRow, pressed && styles.songRowPressed]}
+                  onPress={() => chooseTitle(item.title)}
+                >
+                  <Text style={styles.popularRank}>{index + 1}</Text>
+                  <Text style={styles.popularTitle} numberOfLines={1}>
                     {cleanSongTitle(item.title) || item.title}
                   </Text>
-                  <View style={styles.songMetaRow}>
-                    <Text style={styles.songMeta} numberOfLines={1}>{item.channelTitle}</Text>
-                    <Text style={styles.songTag}>KARAOKE</Text>
-                  </View>
-                </View>
-                <Text style={styles.songArrow}>›</Text>
-              </Pressable>
-            )}
+                  <Text style={styles.popularCount}>×{(item as PopularSong).count} HOY</Text>
+                </Pressable>
+              )
+            }
           />
         </>
       )}
@@ -527,7 +573,7 @@ export function SongPickScreen({ route, navigation }: Props) {
             <Text style={styles.confirmPreviewTitle} numberOfLines={2}>{cleanSongTitle(picked.title)}</Text>
           </View>
 
-          <Text style={styles.modeLabel}>TU NOMBRE EN PANTALLA</Text>
+          <Text style={styles.confirmNameLabel}>Escribe tu nombre para entrar a la lista</Text>
           <TextInput
             style={styles.singerInput}
             placeholder="Nombre o apodo"
@@ -644,27 +690,30 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   topBar: { paddingTop: spacing.lg, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   topBack: { color: colors.ink, fontSize: 26, width: 28, fontWeight: '700' },
-  topSide: { width: 28 },
+  topSideLeft: { width: 64, alignItems: 'flex-start' },
+  topSideRight: { width: 64, alignItems: 'flex-end', justifyContent: 'center' },
+  headerStep: { color: colors.inkFaint, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
   topCenter: { alignItems: 'center', gap: 3 },
   topLogo: { width: 120, height: 22 },
   screenTitle: { color: colors.ink, fontSize: 27, fontWeight: '900', letterSpacing: 3, textAlign: 'center', marginTop: spacing.md, paddingHorizontal: spacing.xl },
-  progressRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.md },
-  progressBar: { flex: 1, height: 3 },
-  stepLabelRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xl, marginTop: spacing.sm },
-  stepLabel: { color: colors.lime, fontSize: 13, fontWeight: '800', letterSpacing: 1.5 },
-  stepCount: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1 },
+  screenTitleSong: { fontSize: 25, letterSpacing: 1.5, lineHeight: 30 },
+  stepSubtitle: { color: colors.inkSoft, fontSize: 14, lineHeight: 19, textAlign: 'center', marginTop: spacing.sm, paddingHorizontal: spacing.xl },
+  progressRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
+  progressBar: { flex: 1, height: 5 },
 
   searchWrap: { marginHorizontal: spacing.xl, marginTop: spacing.md, gap: spacing.sm },
   searchDuo: { position: 'absolute', right: 0, bottom: 0, zIndex: 1 },
-  welcomeBubble: { position: 'absolute', right: 20, bottom: 270, zIndex: 2, backgroundColor: colors.lime, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, maxWidth: 210 },
+  duoFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 96, zIndex: 2 },
+  welcomeBubble: { position: 'absolute', right: 20, zIndex: 2, backgroundColor: colors.lime, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, maxWidth: 220 },
   welcomeBubbleText: { color: colors.limeInk, fontSize: 13, fontWeight: '800', lineHeight: 17 },
-  welcomeTail: { position: 'absolute', right: 26, bottom: -5, width: 10, height: 10, backgroundColor: colors.lime, transform: [{ rotate: '45deg' }] },
+  welcomeTail: { position: 'absolute', left: '50%', marginLeft: -5, bottom: -5, width: 10, height: 10, backgroundColor: colors.lime, transform: [{ rotate: '45deg' }] },
   searchBar: {
-    backgroundColor: colors.surface2,
+    backgroundColor: '#161616',
     borderWidth: 2,
     borderColor: colors.lime,
-    paddingVertical: 13,
+    paddingVertical: 15,
     paddingHorizontal: spacing.md,
+    minHeight: 54,
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'center',
@@ -673,6 +722,11 @@ const styles = StyleSheet.create({
   searchIcon: { color: colors.lime, fontSize: 18, fontWeight: '700' },
   searchInput: { color: colors.ink, fontSize: 16, fontWeight: '600', flex: 1, padding: 0 },
   searchClear: { color: colors.inkFaint, fontSize: 15, fontWeight: '700' },
+  chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  chip: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface2, paddingVertical: 6, paddingHorizontal: 10 },
+  chipActive: { backgroundColor: colors.lime, borderColor: colors.lime },
+  chipText: { color: colors.inkSoft, fontSize: 12, fontWeight: '700' },
+  chipTextActive: { color: colors.limeInk },
   searchCta: { backgroundColor: colors.lime, paddingVertical: spacing.md, alignItems: 'center' },
   searchCtaText: { color: colors.limeInk, fontWeight: '800', fontSize: 13, letterSpacing: 1 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: spacing.xl, marginTop: spacing.lg },
@@ -680,9 +734,20 @@ const styles = StyleSheet.create({
   list: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: 2, paddingBottom: spacing.xl },
   empty: { color: colors.inkSoft, fontSize: 15, lineHeight: 21, paddingVertical: spacing.lg, textAlign: 'center' },
   songList: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.sm, paddingBottom: spacing.xl },
-  songListWithDuo: { paddingBottom: 320 },
   searching: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.lg },
   searchingText: { color: colors.inkFaint, fontSize: 14 },
+  popularRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    backgroundColor: colors.surface2,
+    borderWidth: 1,
+    borderColor: colors.line,
+  },
+  popularRank: { color: colors.lime, fontSize: 18, fontWeight: '900', width: 20 },
+  popularTitle: { color: colors.ink, fontSize: 15, fontWeight: '700', flex: 1 },
+  popularCount: { color: colors.lime, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
   songRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -715,7 +780,7 @@ const styles = StyleSheet.create({
   confirmPreview: { marginHorizontal: spacing.xl, marginTop: spacing.md, height: 150, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'rgba(199,243,0,0.4)', justifyContent: 'flex-end', padding: spacing.sm, overflow: 'hidden' },
   confirmPreviewTitle: { color: colors.ink, fontSize: 13, backgroundColor: 'rgba(12,14,16,0.7)', alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2 },
   singerInput: { marginHorizontal: spacing.xl, marginTop: spacing.xs, backgroundColor: colors.bg, borderBottomWidth: 2, borderBottomColor: colors.lime, color: colors.ink, fontSize: 15, fontWeight: '700', paddingVertical: 8, paddingHorizontal: 12 },
-  namePrompt: { color: colors.ink, fontSize: 17, fontWeight: '800', marginHorizontal: spacing.xl, marginTop: spacing.md },
+  confirmNameLabel: { color: colors.ink, fontSize: 17, fontWeight: '800', marginHorizontal: spacing.xl, marginTop: spacing.md },
   modeLabel: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, marginHorizontal: spacing.xl, marginTop: spacing.md },
   modeRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
   modeBtn: { flex: 1, borderWidth: 1, paddingVertical: spacing.sm, alignItems: 'center' },
