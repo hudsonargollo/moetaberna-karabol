@@ -6,7 +6,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
-import { pickDuo } from '../lib/crew';
+import { momentPose } from '../lib/crew';
 import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'YourTurn'>;
@@ -28,7 +28,7 @@ const PREP_SECONDS = 10;
 export function YourTurnScreen({ route, navigation }: Props) {
   const { venueId, tableId, queueEntryId, title } = route.params;
   const [lineIdx, setLineIdx] = useState(0);
-  const [pose] = useState(pickDuo);
+  const [pose] = useState(() => momentPose('yourTurn'));
   const [secondsLeft, setSecondsLeft] = useState(PREP_SECONDS);
   const bar = useRef(new Animated.Value(0)).current;
 

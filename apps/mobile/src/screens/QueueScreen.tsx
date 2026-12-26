@@ -15,7 +15,7 @@ import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { EqBars } from '../components/EqBars';
 import { QueueRowMotion } from '../components/QueueRowMotion';
-import { pickDuo } from '../lib/crew';
+import { momentPose, pickDuo } from '../lib/crew';
 import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Queue'>;
@@ -39,6 +39,7 @@ export function QueueScreen({ route, navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [lineIdx, setLineIdx] = useState(0);
   const [pose] = useState(pickDuo);
+  const [cheer] = useState(() => momentPose('singing'));
 
   useEffect(() => {
     ballotStore.focus(venueId, tableId);
@@ -107,8 +108,8 @@ export function QueueScreen({ route, navigation }: Props) {
             accent={colors.gold}
             variant="figure"
             size={118}
-            aspect={pose.aspect}
-            source={pose.img}
+            aspect={cheer.aspect}
+            source={cheer.img}
             onTap={() => setLineIdx((n) => (n + 1) % CREW_LINES.length)}
           />
           <View style={{ flex: 1 }}>
