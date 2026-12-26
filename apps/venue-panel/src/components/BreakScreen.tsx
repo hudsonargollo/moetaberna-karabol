@@ -1,12 +1,10 @@
 import { useEffect, useState, type MutableRefObject, type ReactNode } from 'react';
 import { VOTE_OPTIONS, cleanSongTitle } from '@karaokebo/shared';
-import { mediaSrc } from '../lib/media';
-import { showDateText } from '../lib/poster';
+import { ScreenSlide } from './ScreenSlide';
 
 // The break between singers: the vote, the bar's messages and posters take
 // turns on the stage, with the score under them while a ballot is open. The
 // music and the QR sit under La Lista.
-// On a night without karaoke the same screen is the billboard.
 
 const VOTE_SECONDS = 12;
 const NEXT_SECONDS = 8;
@@ -24,8 +22,6 @@ export interface ScreenSliderItem {
 }
 
 interface Props {
-  /** Not a karaoke night: concert posters take the stage. */
-  billboard?: boolean;
   logo: string;
   items: ScreenSliderItem[];
   // Both live in the board so the rotation carries on from one break to the next.
@@ -43,16 +39,12 @@ interface Props {
 }
 
 export function BreakScreen(props: Props) {
-  const { billboard, logo, items, cursorRef, shownOnceRef, vote, next } = props;
+  const { logo, items, cursorRef, shownOnceRef, vote, next } = props;
   const [messageTurn, setMessageTurn] = useState(false);
 
   const messages = items.filter((i) => !shownOnceRef.current.has(i.id));
   const locked = Boolean(vote && vote.secondsLeft <= VOTE_LOCK_SECONDS);
-  const hasBase = Boolean(vote || next);
-  // With no song to go back to, a message still leaves after its seconds: the
-  // next one follows, and a lone one takes turns with the house screen.
-  const turn = hasBase ? messageTurn : messages.length > 1 || !messageTurn;
-  const message = messages.length > 0 && !locked && turn ? messages[cursorRef.current % messages.length] : null;
+  const message = messages.length > 0 && !locked && messageTurn ? messages[cursorRef.current % messages.length] : null;
 
   const holdSeconds = message ? Math.max(3, message.durationSec) : vote ? VOTE_SECONDS : NEXT_SECONDS;
   const [beat, setBeat] = useState(0);
@@ -70,22 +62,14 @@ export function BreakScreen(props: Props) {
     return () => clearTimeout(timer);
   }, [beat, holdSeconds, messages.length === 0]);
 
-  // The billboard's resting slide is the big logo: the header one steps aside.
-  const bigLogo = Boolean(billboard && !message && !vote && !next);
   const biggestBin = vote ? Math.max(1, ...vote.distribution) : 1;
 
   return (
     <div className="brk">
       <header className="brk-head">
-        <img
-          src={logo}
-          alt={bigLogo ? '' : 'MOE TABERNA'}
-          aria-hidden={bigLogo}
-          className="brk-logo"
-          style={bigLogo ? { visibility: 'hidden' } : undefined}
-        />
+        <img src={logo} alt="MOE TABERNA" className="brk-logo" />
         <div className="brk-head-right">
-          {!billboard && <span className="brk-kicker">Entre canción y canción</span>}
+          <span className="brk-kicker">Entre canción y canción</span>
           {vote && (
             <span className={`brk-clock${vote.secondsLeft <= VOTE_LOCK_SECONDS ? ' urgent' : ''}`}>
               {vote.secondsLeft}s
@@ -97,25 +81,7 @@ export function BreakScreen(props: Props) {
       <section className="brk-stage">
         {message ? (
           <div key={message.id} className="brk-slide brk-slide--message">
-            {message.kind === 'CONCERT' ? (
-              <div className="brk-concert">
-                {/* Uploaded posters come as a path on the API. */}
-                <img
-                  src={mediaSrc(message.imageUrl)}
-                  alt=""
-                  className="brk-concert-art"
-                />
-                <div className="brk-concert-info">
-                  <span className="brk-kicker">En vivo en Moe</span>
-                  <strong>{message.text}</strong>
-                  {message.eventDate && <span className="brk-concert-date">{showDateText(message.eventDate)}</span>}
-                </div>
-              </div>
-            ) : message.kind === 'TEXT' ? (
-              <p className="brk-message">{message.text}</p>
-            ) : (
-              <img src={mediaSrc(message.imageUrl)} alt="" className="brk-poster" />
-            )}
+            <ScreenSlide item={message} />
           </div>
         ) : vote ? (
           <div key="vote" className="brk-slide">
@@ -143,11 +109,6 @@ export function BreakScreen(props: Props) {
             <h2 className="brk-title">A continuación</h2>
             <div className="brk-who">{next.who}</div>
             <div className="brk-song brk-song--big">{cleanSongTitle(next.title)}</div>
-          </div>
-        ) : billboard ? (
-          <div key="house" className="brk-slide">
-            <img src={logo} alt="MOE TABERNA" className="brk-house-logo" />
-            <p className="brk-message">Buena música, buena noche.</p>
           </div>
         ) : null}
       </section>

@@ -9,6 +9,7 @@ import elpirataPose from '../assets/crew/elpirata-04.webp';
 
 import { BreakPlayer } from '../components/BreakPlayer';
 import { BreakScreen, type ScreenSliderItem } from '../components/BreakScreen';
+import { OffAirBanner } from '../components/OffAirBanner';
 import { pickDuo } from '../lib/duo';
 import { API_URL } from '../lib/config';
 
@@ -658,8 +659,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     }
   }
 
-  // On a billboard night the column holds the karaoke days instead of the list.
-  const listOff = billboard && !nowPlaying;
+  // No karaoke going: the video takes the whole stage, and the column holds the
+  // bar's banner and its hosts instead of the list.
+  const offAir = billboard && !nowPlaying && !data?.voting;
 
   const endingSoon = !showSplash && duration > 0 && duration - currentTime <= NEXT_UP_SECONDS;
 
@@ -695,6 +697,36 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     : `https://moe.clubemkt.digital/app?slug=${encodeURIComponent(selectedVenue || 'moetaberna')}`;
   const joinUrl = data?.joinUrl || fallbackJoinUrl;
   const activeQr = data?.qrImageDataUrl || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=2&data=${encodeURIComponent(joinUrl)}`;
+
+  // The break's music: in the column's mini player, or the whole stage off air.
+  const breakPlayer = breakVideo && (
+    <iframe
+      key={`${breakVideo.trackId ?? breakVideo.youtubeVideoId}_${interludeNonce}`}
+      ref={interludePlayerRef}
+      className={offAir ? 'board-video' : undefined}
+      src={`https://www.youtube.com/embed/${breakVideo.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}${breakVideo.startAt ? `&start=${breakVideo.startAt}` : ''}`}
+      title={breakVideo.title}
+      allow="autoplay; encrypted-media"
+      onLoad={onInterludeLoad}
+    />
+  );
+  // A video uploaded in Pantallas; off air it plays when the lineup has nothing.
+  const idleFile = idleVideo?.fileUrl ? (
+    <video
+      key={`idle_${idleIndex}_${idleVideo.fileUrl}`}
+      ref={(el) => {
+        // React does not keep the muted attribute in step; autoplay needs it.
+        if (el) el.muted = !soundOn;
+      }}
+      className="board-video board-idle-video"
+      src={`${API_URL}${idleVideo.fileUrl}`}
+      autoPlay
+      playsInline
+      loop={idleVideos.length === 1}
+      onEnded={() => setIdleIndex((i) => i + 1)}
+      onError={() => setTimeout(() => setIdleIndex((i) => i + 1), 5000)}
+    />
+  ) : null;
 
   return (
     <div className="board">
@@ -758,26 +790,14 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               />
             </>
           ) : breakMode ? (
-            <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
+            <>
+              <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
+              {offAir && (breakPlayer || (interlude === null && idleFile))}
+            </>
           ) : idleMode && idleVideo ? (
             <>
               <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
-              {idleVideo.fileUrl ? (
-                <video
-                  key={`idle_${idleIndex}_${idleVideo.fileUrl}`}
-                  ref={(el) => {
-                    // React does not keep the muted attribute in step; autoplay needs it.
-                    if (el) el.muted = !soundOn;
-                  }}
-                  className="board-video board-idle-video"
-                  src={`${API_URL}${idleVideo.fileUrl}`}
-                  autoPlay
-                  playsInline
-                  loop={idleVideos.length === 1}
-                  onEnded={() => setIdleIndex((i) => i + 1)}
-                  onError={() => setTimeout(() => setIdleIndex((i) => i + 1), 5000)}
-                />
-              ) : (
+              {idleFile || (
                 <iframe
                   key={`idle_${idleIndex}_${idleVideo.youtubeVideoId}`}
                   ref={idlePlayerRef}
@@ -855,9 +875,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             </div>
           )}
 
-          {breakMode && (
+          {breakMode && !offAir && (
             <BreakScreen
-              billboard={billboard && !voting}
               logo={data?.logoUrl || wordmarkHero}
               items={screenItems}
               cursorRef={messageCursorRef}
@@ -880,7 +899,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   : null
               }
               next={
-                nextUp && !billboard
+                nextUp
                   ? {
                       who: (
                         <>
@@ -896,7 +915,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           )}
 
           {(nowPlaying || breakMode || idleMode) && !soundOn && !playbackError && (
-            <button className={`board-sound-btn${breakMode ? ' board-sound-btn--break' : ''}`} onClick={enableSound}>
+            <button className={`board-sound-btn${breakMode && !offAir ? ' board-sound-btn--break' : ''}`} onClick={enableSound}>
               🔊 Toca para activar el sonido
             </button>
           )}
@@ -954,13 +973,22 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         )}
       </div>
 
-      {/* The column beside the stage: La Lista, the break player, the QR. */}
+      {/* The column beside the stage: La Lista, the break player, the QR.
+          Off air, the bar's banner and its hosts. */}
       <aside className="board-queue-sidebar">
-        {listOff ? (
-          <div className="board-offnight">
-            <img src={duoPose} alt="" className="board-empty-duo" />
-            <strong>Karaoke los miércoles y jueves</strong>
-          </div>
+        {offAir ? (
+          <>
+            <OffAirBanner
+              logo={data?.logoUrl || wordmarkHero}
+              items={screenItems}
+              cursorRef={messageCursorRef}
+              shownOnceRef={shownOnceRef}
+            />
+            <div className="board-crew">
+              <img src={duoPose} alt="" className="board-crew-duo" />
+              <img src={data?.logoUrl || wordmarkHero} alt="" className="board-crew-logo" />
+            </div>
+          </>
         ) : (
           <>
             <div className="board-queue-header">
@@ -1025,21 +1053,14 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         )}
 
         <AnimatePresence>
-          {breakVideo && (
+          {breakVideo && !offAir && (
             <BreakPlayer
               key="dock"
               title={breakName.length ? breakName.join(' — ') : breakArtist}
               artist={breakName.length ? breakArtist : 'MOE TV'}
               {...breakTime}
             >
-              <iframe
-                key={`${breakVideo.trackId ?? breakVideo.youtubeVideoId}_${interludeNonce}`}
-                ref={interludePlayerRef}
-                src={`https://www.youtube.com/embed/${breakVideo.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}${breakVideo.startAt ? `&start=${breakVideo.startAt}` : ''}`}
-                title={breakVideo.title}
-                allow="autoplay; encrypted-media"
-                onLoad={onInterludeLoad}
-              />
+              {breakPlayer}
             </BreakPlayer>
           )}
         </AnimatePresence>
