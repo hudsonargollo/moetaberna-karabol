@@ -1,15 +1,16 @@
 // Walkable 3D recreation of Moe Taberna for the landing page, built on the
-// vendored three.js module. The room is modelled from a video of the real bar,
-// and the mural, neons, posters, TVs and shirts are cut from that footage
-// (./assets/bar3d).
+// vendored three.js module. The floor plan follows the owner's drawing; the
+// finishes and signs come from photos and a video of the bar (./assets/bar3d,
+// the v-* files are cut from the photos).
 //
-//   z-  ┌──────────── stage · drums · yellow neon ────────────┐
-//       │ brick column                              door      │
-//       │ red bench      6   7   8   9   10      red booths   │
-//       │                 5   4   3              guitar · TV  │
-//       │ ┌ mural block ┐           2          ┌─ bar + 7 ─┐  │
-//       │ └─ CHEERS ────┘  2 + couch    1      └─ stools ──┘  │
-//   z+  └────────────── entrance ───────── red bench · shirts ┘
+// Metres. +z is the entrance, -z the stage; facing the stage, +x is your right.
+//
+//   x-  ┌ WC ┐                      ┌── sofa nook ──┐
+//       │    └─╲ Moe sofa           │   (mural)     └ door
+//       │ face  ╲_______ 2 tables __╱                  │
+//       │ stage    7    6    5    4       3    2    1  │
+//       │          booths (pipe wall)   ═══ bar ═══════│
+//   x+  └──────────────────────────────────────────────┘
 //
 // Controls: drag to look, tap the floor to walk (or WASD / arrows), pinch to
 // zoom, tap a table to reserve it. The page keeps scrolling over the canvas;
@@ -32,69 +33,150 @@ const FALLBACK_TABLES = [
   { id: 'local-9', label: 'Barra 1' }, { id: 'local-10', label: 'Barra 2' },
 ];
 
-// Where each numbered table card stands in the real room.
+// Which table in the drawing carries each reservation number: [x, z].
 const TABLE_SPOTS = {
-  1: [0.9, 4.6], 2: [0.55, 2.65], 3: [0.0, 0.8], 4: [-0.5, -1.05], 5: [-1.0, -2.9],
-  6: [-1.55, -4.7], 7: [0.0, -6.15], 8: [0.55, -4.9], 9: [1.1, -3.4], 10: [1.55, -1.75],
+  1: [-0.75, 6.0], 2: [-0.75, 4.15], 3: [-0.75, 2.3],        // big tables facing the bar
+  4: [-0.55, -0.55], 5: [-0.55, -2.15], 6: [-0.55, -3.75], 7: [-0.55, -5.3], // middle row
+  8: [2.7, 0.4],                                             // first booth past the bar
 };
-const STOOL_Z = [-0.85, -0.15, 0.55, 1.25, 1.95, 2.65, 3.3];
+const BOOTH_TABLES = [[2.7, -1.35], [2.7, -3.1], [2.7, -4.85]];   // plus Mesa 8
+const SMALL_TABLES = [[-2.15, -2.8], [-2.15, -1.35]];             // along the quilted wall
+const CORNER_TABLE = [-2.3, 0.55];
+const STOOL_Z = [2.55, 3.25, 3.95, 4.65, 5.35, 6.05, 6.75];
 const BARRA_STOOLS = { 1: 1, 2: 4 };     // "Barra N" → index into STOOL_Z
 
-const ROOM = { xL: -3.6, xR: 4.2, zB: -9, zF: 6.5, h: 3.0 };
+const H = 3.0;
 const EYE = 1.62;
+const BODY = 0.2;                        // how close a visitor gets to anything
 
-// Named spots the buttons glide to: position, heading (yaw) and tilt.
+// The walls, going round the room (from the drawing). The door wall is DE→A.
+const OUTLINE = [
+  [-3.6, 7.6], [3.5, 7.6],               // entrance end
+  [3.5, -7.5],                           // pipe wall
+  [-5.0, -7.5],                          // behind the stage
+  [-5.0, -5.6],                          // face mural
+  [-2.85, -3.9],                         // Moe sofa
+  [-2.85, -0.5],                         // quilted wall
+  [-3.6, 0.6], [-5.4, 0.6], [-5.4, 5.6], [-3.6, 5.6],  // sofa nook, then the door
+];
+
+// The sofa under the Moe sign runs along the slanted wall.
+const SOFA = (() => {
+  const a = [-5.0, -5.6], b = [-2.85, -3.9];
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+  const along = [dx / len, dz / len];
+  let out = [along[1], -along[0]];       // the side that faces into the room
+  if (out[0] < 0) out = [-out[0], -out[1]];
+  return { mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], along, out, len };
+})();
+const onSofa = (u, v) => [SOFA.mid[0] + SOFA.along[0] * u + SOFA.out[0] * v, SOFA.mid[1] + SOFA.along[1] * u + SOFA.out[1] * v];
+
+// Named spots the buttons glide to: position and the point looked at.
+const view = (label, x, z, tx, tz, pitch) => ({ label, x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
 const VIEWS = {
-  entrada: { label: 'Entrada', x: 0.35, z: 6.2, yaw: 0.24, pitch: -0.07 },
-  barra: { label: 'Barra', x: -1.15, z: 1.75, yaw: -1.55, pitch: -0.07 },
-  mesas: { label: 'Mesas', x: -0.9, z: 0.1, yaw: -0.62, pitch: -0.2 },
-  escenario: { label: 'Escenario', x: 0.0, z: -2.1, yaw: 0.03, pitch: -0.09 },
+  entrada: view('Entrada', -2.3, 6.9, 0.1, -1.0, -0.13),
+  barra: view('Barra', -2.2, 5.0, 1.8, 3.2, -0.1),
+  mesas: view('Mesas', -1.7, 1.2, 1.2, -3.6, -0.2),
+  sofas: view('Sofás', -1.45, -5.8, -3.9, -4.4, -0.18),
+  escenario: view('Escenario', 0.9, -1.6, -0.6, -7.0, -0.1),
 };
 
-// The nook on the mural wall: two unnumbered tables between the wall and a
-// couch that faces it. `u` runs along the wall (towards the stage), `v` away from it.
-const MURAL = { x: -2.6, z: 3.65, ry: Math.atan2(2.5, 2.0) };
-const onMural = (u, v) => [
-  MURAL.x + u * Math.cos(MURAL.ry) + v * Math.sin(MURAL.ry),
-  MURAL.z - u * Math.sin(MURAL.ry) + v * Math.cos(MURAL.ry),
+// ---- where a visitor can stand ----
+function insideRoom(x, z) {
+  let inside = false;
+  for (let i = 0, j = OUTLINE.length - 1; i < OUTLINE.length; j = i++) {
+    const [xi, zi] = OUTLINE[i], [xj, zj] = OUTLINE[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+const nearWall = (x, z) => OUTLINE.some(([ax, az], i) => {
+  const [bx, bz] = OUTLINE[(i + 1) % OUTLINE.length];
+  const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+  return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t) < BODY;
+});
+// Solid furniture: [x0, x1, z0, z1].
+const BLOCKS = [
+  [0.45, 3.5, 2.0, 7.6],                 // bar stools, counter and back bar
+  [2.0, 3.5, -5.85, 1.35],               // booths
+  [2.1, 3.5, 1.35, 2.0],                 // pillar at the end of the bar
+  [-1.8, 3.5, -7.5, -6.05],              // stage and the dead corner beside it
+  [-5.4, -4.6, 0.6, 5.6],                // sofa in the nook
+  [-4.6, -3.95, 0.6, 1.15], [-4.6, -3.95, 5.05, 5.6],
+  [-4.3, -3.6, 1.85, 4.15],              // long table
 ];
-function inNook(x, z) {
-  const dx = x - MURAL.x, dz = z - MURAL.z, c = Math.cos(MURAL.ry), s = Math.sin(MURAL.ry);
-  return Math.abs(dx * c - dz * s) < 1.3 && dx * s + dz * c < 1.78;
+// Tables with their stools: [x, z, radius].
+const ROUNDS = [
+  ...Object.entries(TABLE_SPOTS).filter(([n]) => n !== '8').map(([n, p]) => [...p, n < 4 ? 0.6 : 0.52]),
+  ...SMALL_TABLES.map((p) => [...p, 0.45]),
+  [...CORNER_TABLE, 0.48],
+  [-4.72, -7.12, 0.4],                   // kegs under the mural
+  [...onSofa(0, 0.3), 0.6], [...onSofa(-0.8, 0.3), 0.6], [...onSofa(0.8, 0.3), 0.6], [...onSofa(-0.55, 0.8), 0.42], [...onSofa(0.55, 0.8), 0.42],
+];
+function blocked(x, z) {
+  return !insideRoom(x, z) || nearWall(x, z)
+    || BLOCKS.some(([a, b, c, d]) => x > a - BODY && x < b + BODY && z > c - BODY && z < d + BODY)
+    || ROUNDS.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r);
 }
 
-// Solid things a visitor walks around: [x0, x1, z0, z1].
-const BLOCKS = [
-  [1.45, 4.2, -1.65, 3.75],     // bar and its stools
-  [2.45, 4.2, -8.2, -2.15],     // booths
-  [2.85, 4.2, 3.75, 6.5],       // entrance bench
-  [-3.6, -2.7, -6.4, -5.3],     // bench by the stage
-];
-
-function blocked(x, z) {
-  if (x < -3.3 || x > 3.9 || z < -6.75 || z > 6.2) return true;
-  if (inNook(x, z)) return true;
-  if (BLOCKS.some(([a, b, c, d]) => x > a && x < b && z > c && z < d)) return true;
-  // the angled mural block: behind the line (-3.6,4.9) → (-1.6,2.4)
-  return x < -1.36 && z > 1.05 && (x + 3.6) * 0.78 + (z - 4.9) * 0.625 < 0.28;
+// ---- path finding: A* on a small floor grid, then pulled straight ----
+const CELL = 0.15, GX = -5.4, GZ = -7.5, COLS = Math.ceil(8.9 / CELL), ROWS = Math.ceil(15.1 / CELL);
+let grid = null;
+const cellX = (c) => GX + (c + 0.5) * CELL, cellZ = (r) => GZ + (r + 0.5) * CELL;
+function freeCells() {
+  return (grid ??= Uint8Array.from({ length: COLS * ROWS }, (_, i) => (blocked(cellX(i % COLS), cellZ((i / COLS) | 0)) ? 0 : 1)));
+}
+function nearestFree(x, z) {
+  const free = freeCells();
+  let best = -1, dist = Infinity;
+  for (let i = 0; i < free.length; i++) {
+    if (!free[i]) continue;
+    const d = (cellX(i % COLS) - x) ** 2 + (cellZ((i / COLS) | 0) - z) ** 2;
+    if (d < dist) { dist = d; best = i; }
+  }
+  return best;
 }
 function clearLine(a, b) {
-  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.12);
+  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.08);
   for (let i = 1; i <= n; i++) {
     if (blocked(a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false;
   }
   return true;
 }
-// Straight there when nothing is in the way, otherwise through the middle aisle.
 function route(from, to) {
-  if (clearLine(from, to)) return [to];
-  const pts = [{ x: -0.2, z: from.z }, { x: -0.2, z: to.z }, to];
+  if (!blocked(to.x, to.z) && clearLine(from, to)) return [to];
+  const free = freeCells();
+  const start = nearestFree(from.x, from.z), goal = nearestFree(to.x, to.z);
+  const cost = new Float32Array(free.length).fill(Infinity), came = new Int32Array(free.length).fill(-1);
+  const h = (i) => Math.hypot((i % COLS) - (goal % COLS), ((i / COLS) | 0) - ((goal / COLS) | 0));
+  cost[start] = 0;
+  const open = [[h(start), start]];
+  while (open.length) {
+    let k = 0;
+    for (let i = 1; i < open.length; i++) if (open[i][0] < open[k][0]) k = i;
+    const [, at] = open.splice(k, 1)[0];
+    if (at === goal) break;
+    const c = at % COLS, r = (at / COLS) | 0;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const nc = c + dc, nr = r + dr, next = nr * COLS + nc;
+        if ((!dr && !dc) || nc < 0 || nr < 0 || nc >= COLS || nr >= ROWS || !free[next]) continue;
+        const g = cost[at] + (dr && dc ? 1.414 : 1);
+        if (g < cost[next]) { cost[next] = g; came[next] = at; open.push([g + h(next), next]); }
+      }
+    }
+  }
+  if (goal !== start && came[goal] < 0) return [];
+  const pts = [];
+  for (let i = goal; i >= 0; i = came[i]) pts.unshift({ x: cellX(i % COLS), z: cellZ((i / COLS) | 0) });
+  if (!blocked(to.x, to.z)) pts.push({ x: to.x, z: to.z });
+  // skip every corner that can be cut in a straight line
   const path = [];
   let at = from;
-  for (const p of pts) {
-    if (!clearLine(at, p)) continue;
-    path.push(p);
-    at = p;
+  for (let i = 0; i < pts.length; i++) {
+    if (i + 1 < pts.length && clearLine(at, pts[i + 1])) continue;
+    path.push(pts[i]);
+    at = pts[i];
   }
   return path;
 }
@@ -243,204 +325,292 @@ export async function initBarScene(container) {
     scene.add(inst);
     return inst;
   }
+  const lathe = (pts, seg = 24) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
   const shadows = [];
   const shade = (x, z, s, y = 0.006) => shadows.push([x, y, z, -Math.PI / 2, 0, 0, s]);
 
-  // ---- light: warm ceiling, teal under the bar, purple on the drums ----
-  scene.add(new THREE.AmbientLight(0x8a7458, 1.1));
-  scene.add(new THREE.HemisphereLight(0xffe2a8, 0x1a2a24, 0.7));
+  // ---- light: warm tungsten, blue over the floor by the stage, green under the bar ----
+  scene.add(new THREE.AmbientLight(0x8d8494, 1.25));
+  scene.add(new THREE.HemisphereLight(0xfff0d8, 0x20242c, 0.75));
   const point = (color, power, dist, x, y, z) => add(new THREE.PointLight(color, power, dist, 1.8), x, y, z);
-  point(0xffca6a, 11, 9, -0.1, 2.6, 4.3);
-  point(0xffb830, 10, 9, 0.6, 2.7, 0.4);
-  point(0xffb21e, 9, 6, 3.1, 2.1, 0.7);
-  point(0x1fe8b4, 5, 4.5, 1.6, 0.55, 1.2);
-  point(0xffa63a, 8, 7, 1.0, 2.6, -4.0);
-  const stageLight = point(0xa128ff, 12, 6, -0.4, 1.0, -7.6);
+  point(0xffd08a, 12, 9, -0.8, 2.6, 5.2);
+  point(0xffc47a, 9, 9, 0.2, 2.6, 0.4);
+  point(0x2f55ff, 10, 7, 0.2, 2.4, -4.6);
+  point(0xffa050, 7, 6, -3.8, 2.3, 3.0);
+  point(0x22e070, 5, 4, 0.7, 0.6, 4.4);
+  point(0xff3a28, 3, 3.5, -3.3, 2.0, -4.3);
+  const stageLight = point(0x2a7bff, 9, 5.5, 0.2, 1.7, -6.3);
 
-  const W = ROOM.xR - ROOM.xL, D = ROOM.zF - ROOM.zB, xm = (ROOM.xL + ROOM.xR) / 2, zm = (ROOM.zB + ROOM.zF) / 2;
+  // ---- finishes ----
+  const quilt = (repeat) => paint(256, 256, (g, w) => {
+    g.fillStyle = '#77733f'; g.fillRect(0, 0, w, w);
+    for (let y = 0; y < w; y += 32) { g.fillStyle = 'rgba(20,20,0,0.16)'; g.fillRect(0, y, w, 14); }
+    g.strokeStyle = 'rgba(30,28,8,0.75)'; g.lineWidth = 3;
+    for (let k = -w; k <= w * 2; k += 64) {
+      g.beginPath(); g.moveTo(k, 0); g.lineTo(k + w, w); g.stroke();
+      g.beginPath(); g.moveTo(k, 0); g.lineTo(k - w, w); g.stroke();
+    }
+  }, repeat);
+  const greyBrick = [148, 128, 122];
+  const floorTex = tiles([1 / 0.6, 1 / 0.6]);
+  const plaster = std(0x1d1b1d, 0.9);
 
-  // ---- shell ----
-  const floor = plane(W, D, std(0xffffff, 0.26, { map: tiles([W / 0.6, D / 0.6]), metalness: 0.05 }), xm, 0, zm);
-  floor.rotation.x = -Math.PI / 2;
-  const ceiling = plane(W, D, std(0x2a2318, 0.95), xm, ROOM.h, zm);
+  // floor and ceiling take the shape of the room
+  const outline = new THREE.Shape(OUTLINE.map(([x, z]) => new THREE.Vector2(x, z)));
+  const floor = new THREE.Mesh(new THREE.ShapeGeometry(outline), std(0xffffff, 0.24, { map: floorTex, metalness: 0.05, side: THREE.DoubleSide }));
+  floor.rotation.x = Math.PI / 2;
+  scene.add(floor);
+  const ceiling = new THREE.Mesh(new THREE.ShapeGeometry(outline), std(0x151316, 0.95, { side: THREE.DoubleSide }));
   ceiling.rotation.x = Math.PI / 2;
-  plane(W, ROOM.h, M.black, xm, ROOM.h / 2, ROOM.zB, 0);
-  plane(W, ROOM.h, M.black, xm, ROOM.h / 2, ROOM.zF, Math.PI);
-  plane(D, ROOM.h, M.black, ROOM.xL, ROOM.h / 2, zm, Math.PI / 2);
-  plane(D, ROOM.h, M.black, ROOM.xR, ROOM.h / 2, zm, -Math.PI / 2);
-  // wooden wainscot behind the booths
-  box(0.04, 0.95, 7.4, M.dark, ROOM.xR - 0.02, 0.475, -5.3);
+  ceiling.position.y = H;
+  scene.add(ceiling);
 
-  // the left wall is barely in the footage: kept plain, so it doesn't read as a hole
-  box(0.04, 0.95, 10.2, M.dark, ROOM.xL + 0.02, 0.475, -3.8);
-  halo(0x7a3ad0, 5.0, 2.4, ROOM.xL + 0.05, 1.7, -5.6, Math.PI / 2, 0.16);
-  halo(0xffa63a, 4.0, 2.2, ROOM.xL + 0.05, 1.9, -1.2, Math.PI / 2, 0.14);
+  // each wall gets a frame of its own: u runs along it from its middle, +z points into the room
+  const walls = OUTLINE.map(([ax, az], i) => {
+    const [bx, bz] = OUTLINE[(i + 1) % OUTLINE.length];
+    const len = Math.hypot(bx - ax, bz - az);
+    const g = new THREE.Group();
+    g.position.set((ax + bx) / 2, 0, (az + bz) / 2);
+    let ry = Math.atan2(-(bz - az), bx - ax);
+    if (!insideRoom(g.position.x + Math.sin(ry) * 0.05, g.position.z + Math.cos(ry) * 0.05)) ry += Math.PI;
+    g.rotation.y = ry;
+    scene.add(g);
+    // where a world point falls along this wall
+    g.u = (x, z) => (x - g.position.x) * Math.cos(ry) - (z - g.position.z) * Math.sin(ry);
+    g.len = len;
+    plane(len, H, plaster, 0, H / 2, 0, 0, g);
+    return g;
+  });
+  const [doorEnd, pipeWall, stageWall, faceWall, sofaWall, quiltWall, bendWall, nookLeft, nookBack, nookRight, doorWall] = walls;
 
-  // ---- the mural block by the entrance ----
+  const panel = (wall, w, h, mat, u, y, off = 0.012) => plane(w, h, mat, u, y, off, 0, wall);
+  const brickBand = (wall, w, u, y = 2.55, h = 0.9) => panel(wall, w, h, std(0xffffff, 0.9, { map: bricks([w, h], greyBrick), emissive: 0x0d0a0a }), u, y, 0.008);
+  const quilted = (wall, w, u, y = 1.05, h = 2.1) => panel(wall, w, h, std(0xffffff, 0.5, { map: quilt([w / 0.9, h / 0.9]), emissive: 0x0c0c04 }), u, y, 0.008);
+  const rail = (wall, w, u, y) => box(w, 0.09, 0.05, std(0x6a4a1c, 0.5), u, y, 0.03, wall);
+  // a picture cut from the photos, hung flat on a wall
+  const hang = (wall, name, w, h, u, y, color = 0xd8d8d8, off = 0.03) => panel(wall, w, h, tint(name, color), u, y, off);
+  // round metal signs
+  const disc = (wall, name, r, u, y, off = 0.04, color = 0xd0d0d0) => add(new THREE.Mesh(new THREE.CircleGeometry(r, 36), tint(name, color)), u, y, off, wall);
+  const glow = (wall, color, w, h, u, y, opacity = 0.3, off = 0.035) => panel(wall, w, h, additive(glowTex, color, opacity), u, y, off);
+  // a black square column with signs on it
+  const pillar = (x, z, w, d) => box(w, H, d, M.matte, x, H / 2, z);
+
+  // ---- Moe sofa wall: brick above, wood panel with the logo, guitar ----
+  brickBand(sofaWall, sofaWall.len, 0);
+  rail(sofaWall, sofaWall.len, 0, 2.07);
+  panel(sofaWall, sofaWall.len, 2.05, std(0xffffff, 0.55, { map: wood([2, 1], '#4a2418', 3), emissive: 0x0e0503 }), 0, 1.025, 0.008);
+  hang(sofaWall, 'v-moe', 1.7, 0.76, 0, 1.38, 0xffffff, 0.016);
+  hang(sofaWall, 'v-guitar', 0.4, 1.2, 0, 2.3, 0xffffff, 0.06);
+  glow(sofaWall, 0xff2a18, 1.0, 1.5, 0, 2.3, 0.35, 0.065);
+
+  // ---- face mural and premium-beer sign ----
+  brickBand(faceWall, faceWall.len, 0);
+  quilted(faceWall, faceWall.len, 0);
   {
-    const shape = new THREE.Shape([[-3.6, 4.9], [-1.6, 2.4], [-1.6, 1.3], [-3.6, 1.3]].map(([x, z]) => new THREE.Vector2(x, z)));
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: ROOM.h, bevelEnabled: false });
-    geo.rotateX(Math.PI / 2);
-    add(new THREE.Mesh(geo, M.matte), 0, ROOM.h, 0);
-    const face = new THREE.Group();
-    face.position.set(MURAL.x, 0, MURAL.z);
-    face.rotation.y = MURAL.ry;
-    scene.add(face);
-    const len = 3.2;
-    plane(len, 1.8, tint('mural', 0xd0d0d0), 0, 1.2, 0.012, 0, face);
-    plane(len, 0.3, lit(wood([4, 0.2], '#4d2a14', 2), { color: 0xaaaaaa }), 0, 0.15, 0.012, 0, face);
-    plane(len, 0.88, tint('cheers', 0xdedede), 0, 2.56, 0.012, 0, face);
-    box(len, 0.08, 0.07, std(0x7a6420, 0.5), 0, 2.11, 0.04, face);
-    plane(0.7, 0.45, additive(glowTex, 0xff7a2a, 0.3), 0.15, 2.55, 0.03, 0, face);
-    // screen and pillar on the block's far corner
-    box(0.06, 0.45, 0.72, M.matte, -1.57, 2.35, 1.85);
-    plane(0.66, 0.39, tint('tv-wall'), -1.53, 2.35, 1.85, Math.PI / 2);
-    box(0.09, ROOM.h, 0.09, M.matte, -1.6, 1.5, 2.4);
-    floorGlow(0x1fe8b4, 0.5, 3.4, -2.55, 3.7, 0.18).rotation.z = Math.atan2(2.0, 2.5);
-  }
-  // planks and brick on the wall left of the mural
-  plane(1.6, 2.08, std(0xffffff, 0.6, { map: wood([1, 1], '#6d3a18', 4) }), ROOM.xL + 0.01, 1.04, 5.7, Math.PI / 2);
-  plane(1.6, 0.92, std(0xffffff, 0.9, { map: bricks([1.6, 0.9]) }), ROOM.xL + 0.01, 2.54, 5.7, Math.PI / 2);
-  // entrance door
-  box(1.1, 2.25, 0.06, std(0x5e1116, 0.5), -0.6, 1.12, ROOM.zF - 0.03);
-  box(0.46, 0.9, 0.02, std(0x2b1a10, 0.3), -0.6, 1.45, ROOM.zF - 0.07);
-
-  // ---- red tufted couch, facing the mural wall ----
-  {
-    const couch = new THREE.Group();
-    couch.position.set(MURAL.x, 0, MURAL.z);
-    couch.rotation.y = MURAL.ry;
-    scene.add(couch);
-    box(2.1, 0.44, 0.55, M.red, 0, 0.22, 1.2, couch);
-    box(2.1, 0.42, 0.18, M.tufted, 0, 0.65, 1.53, couch);
-    box(2.1, 0.44, 0.17, M.red, 0, 0.22, 1.55, couch);
-    cyl(0.09, 0.09, 2.1, M.tufted, 0, 0.86, 1.53, 16, couch).rotation.z = Math.PI / 2;
-    [-0.6, 0.6].forEach((u) => { const [x, z] = onMural(u, 1.35); shade(x, z, 1.5); });
+    const u = faceWall.u(-5.0, -6.75);
+    hang(faceWall, 'v-face', 1.3, 2.88, u, 1.46, 0xffffff, 0.04);
+    disc(faceWall, 'v-premium', 0.24, faceWall.u(-5.0, -5.82), 2.5);
   }
 
-  // ---- the bar ----
-  box(0.55, 1.06, 4.75, M.olive, 2.38, 0.53, 1.125);
-  box(0.8, 0.07, 4.85, std(0x17100c, 0.18, { metalness: 0.2 }), 2.34, 1.1, 1.12);
-  cyl(0.28, 0.28, 1.06, M.olive, 2.38, 0.53, -1.25, 24);
-  cyl(0.42, 0.42, 0.07, std(0x17100c, 0.18), 2.34, 1.1, -1.25, 24);
-  const led = lit(null, { color: 0x4dffc8 });
-  box(0.02, 0.035, 4.75, led, 2.1, 1.04, 1.125);
-  halo(0x21f0b4, 5.2, 0.8, 2.09, 0.98, 1.125, -Math.PI / 2, 0.42);
-  floorGlow(0x19e8ac, 1.9, 6.2, 1.85, 1.1, 0.34);
-  // taps, jugs and odds and ends on the counter
-  cyl(0.07, 0.09, 0.42, M.chrome, 2.45, 1.35, 0.75);
-  [-0.1, 0.1].forEach((dz) => cyl(0.018, 0.03, 0.2, M.matte, 2.36, 1.62, 0.75 + dz, 8));
-  [-0.9, -0.75, 1.55, 2.2].forEach((z, i) => cyl(0.06, 0.05, 0.2, M.gel, 2.3 + (i % 2) * 0.12, 1.235, z, 12));
-  box(0.02, 0.22, 0.34, lit(null, { color: 0x9fb8c8 }), 2.55, 1.28, 2.75);
-  box(0.24, 0.02, 0.34, M.chrome, 2.43, 1.145, 2.75);
+  // ---- quilted wall, column with the Harley and Budweiser signs ----
+  brickBand(quiltWall, quiltWall.len, 0);
+  quilted(quiltWall, quiltWall.len, 0);
+  rail(quiltWall, quiltWall.len, 0, 2.12);
+  {
+    pillar(-2.83, -3.85, 0.42, 0.42);
+    const gas = add(new THREE.Mesh(new THREE.CircleGeometry(0.22, 36), tint('v-gas')), -2.61, 1.78, -3.85);
+    gas.rotation.y = Math.PI / 2;
+    box(0.2, 0.44, 0.36, std(0x8a1014, 0.4, { emissive: 0x3a0406 }), -2.52, 2.5, -3.85);
+    plane(0.36, 0.44, tint('v-bud', 0xffffff), -2.41, 2.5, -3.85, Math.PI / 2);
+  }
+  // split air conditioner, then the column with the screens
+  box(0.22, 0.3, 1.1, M.white, -2.72, 2.55, -2.3);
+  pillar(-2.86, -0.5, 0.38, 0.5);
+  box(0.07, 0.56, 0.82, M.matte, -2.6, 2.5, -0.5);
+  plane(0.76, 0.5, tint('v-tv', 0xffffff), -2.55, 2.5, -0.5, Math.PI / 2);
+  box(0.03, 0.66, 0.4, M.matte, -2.65, 1.75, -0.5);
+  plane(0.34, 0.6, lit(null, { color: 0xdfeeff }), -2.62, 1.75, -0.5, Math.PI / 2);
+  {
+    const harley = add(new THREE.Mesh(new THREE.CircleGeometry(0.19, 36), tint('v-harley')), -2.65, 1.18, -0.5);
+    harley.rotation.y = Math.PI / 2;
+  }
 
-  // back bar: lit shelves and bottles
-  box(0.4, 1.0, 3.0, M.dark, 3.98, 0.5, 0.45);
-  plane(2.3, 0.85, lit(bricks([2.4, 0.8], [190, 140, 60]), { color: 0xc89a40 }), ROOM.xR - 0.015, 1.5, 0.7, -Math.PI / 2);
+  // ---- the bend into the nook: brick and the gold tinsel curtain ----
+  brickBand(bendWall, bendWall.len, 0);
+  const tinsel = paint(256, 256, (g, w) => {
+    g.fillStyle = '#3a2c10'; g.fillRect(0, 0, w, w);
+    for (let x = 0; x < w; x += 4) {
+      for (let y = 0; y < w; y += 9) {
+        g.fillStyle = ['#fff3b0', '#d7a92c', '#8f6a14', '#f4d35e', '#6fbf6a'][(rnd() * (rnd() > 0.93 ? 5 : 4)) | 0];
+        g.fillRect(x, y + (x % 3), 2.4, 8);
+      }
+    }
+  });
+  panel(bendWall, bendWall.len - 0.1, 2.0, lit(tinsel, { color: 0xb8b0a0 }), 0, 1.1, 0.02);
+  disc(bendWall, 'v-round', 0.27, 0, 2.3, 0.05, 0xffffff);
+  glow(bendWall, 0xffd860, 1.1, 1.1, 0, 2.3, 0.3, 0.055);
+
+  // ---- sofa nook: the CHEERS wall and the Moe banner ----
+  hang(nookBack, 'mural', 3.6, 1.8, 0, 1.2, 0xc8c8c8, 0.012);
+  hang(nookBack, 'cheers', 3.6, 0.88, 0, 2.55, 0xd8d8d8, 0.014);
+  glow(nookBack, 0xff7a2a, 1.4, 0.8, 0.2, 2.55, 0.28);
+  panel(nookBack, nookBack.len - 3.6, H, std(0xffffff, 0.6, { map: wood([1, 2], '#5a2e14', 4) }), -2.3, H / 2, 0.01);
+  panel(nookBack, nookBack.len - 3.6, H, std(0xffffff, 0.6, { map: wood([1, 2], '#5a2e14', 4) }), 2.3, H / 2, 0.01);
+  [nookLeft, nookRight].forEach((w) => {
+    brickBand(w, w.len, 0);
+    panel(w, w.len, 2.1, std(0xffffff, 0.6, { map: wood([2, 2], '#4a2614', 4) }), 0, 1.05, 0.008);
+  });
+
+  // ---- entrance: glass doors, windows onto the street ----
+  brickBand(doorWall, doorWall.len, 0);
+  [-0.45, 0.45].forEach((u) => {
+    box(0.82, 2.2, 0.06, std(0x4a2c14, 0.5), u, 1.1, 0.03, doorWall);
+    panel(doorWall, 0.64, 1.88, lit(null, { color: 0x6a62a8 }), u, 1.14, 0.065);
+    glow(doorWall, 0x6ad0ff, 0.34, 0.6, u, 1.55, 0.7, 0.07);
+  });
+  brickBand(doorEnd, doorEnd.len, 0);
+  quilted(doorEnd, 2.4, doorEnd.u(-1.4, 7.6));
+  hang(doorEnd, 'shirts', 1.55, 0.78, doorEnd.u(1.2, 7.6), 2.45);
+  hang(doorEnd, 'stones', 0.62, 0.62, doorEnd.u(-0.2, 7.6), 1.6);
+
+  // ---- the decorated wall: red pipes, discs and lamps ----
+  const pipeRed = std(0xb3231c, 0.35, { metalness: 0.45, emissive: 0x2a0503 });
+  const tube3 = (a, b) => {
+    const from = new THREE.Vector3(...a), to = new THREE.Vector3(...b);
+    const m = add(new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, from.distanceTo(to), 10), pipeRed), 0, 0, 0);
+    m.position.addVectors(from, to).multiplyScalar(0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), pipeRed), ...b);
+    add(new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), pipeRed), ...a);
+  };
+  const PX = 3.42;
+  [-4.4, -2.2, 0.0].forEach((z, i) => {
+    tube3([PX, 1.35, z - 0.75], [PX, 2.65, z - 0.75]);
+    tube3([PX, 2.65, z - 0.75], [PX, 2.65, z + 0.2]);
+    tube3([PX, 2.65, z + 0.2], [PX, 2.1, z + 0.55]);
+    tube3([PX, 1.35, z - 0.75], [PX, 1.35, z - 0.25]);
+    const u = pipeWall.u(3.5, z);
+    disc(pipeWall, ['v-rhcp', 'v-heineken', 'v-harley'][i], 0.3, u + 0.05, 1.95);
+    const lampZ = z + 0.82;
+    box(0.1, 0.26, 0.16, M.matte, 3.43, 2.2, lampZ);
+    box(0.02, 0.2, 0.1, lit(null, { color: 0xffd87a }), 3.37, 2.2, lampZ);
+    halo(0xffb040, 0.8, 0.8, 3.35, 2.2, lampZ, -Math.PI / 2, 0.45);
+  });
+  [['p5', 0.34, 0.66, -6.2], ['p3', 0.27, 0.55, -5.55], ['nirvana', 0.26, 1.4, -6.9], ['queen', 0.5, 0.5, -1.2]].forEach(([n, w, h, z]) => hang(pipeWall, n, w, h, pipeWall.u(3.5, z), 1.95));
+  [-3.3, 1.0].forEach((z) => {
+    box(0.08, 0.6, 1.0, M.matte, 3.42, 2.55, z);
+    plane(0.92, 0.52, tint(z < 0 ? 'tv-wall' : 'tv-acdc', 0xffffff), 3.36, 2.55, z, -Math.PI / 2);
+  });
+
+  // ---- booths: tufted backs standing out from the pipe wall ----
+  [-5.75, -3.98, -2.22, -0.47, 1.27].forEach((z, i) => {
+    box(1.45, 0.98, 0.14, M.matte, 2.78, 0.49, z);
+    [1, -1].forEach((side) => {
+      if ((i === 0 && side === -1) || (i === 4 && side === 1)) return;
+      box(1.4, 0.62, 0.06, M.tufted, 2.78, 0.72, z + side * 0.09);
+      box(1.4, 0.4, 0.4, M.red, 2.78, 0.2, z + side * 0.28);
+      const roll = cyl(0.075, 0.075, 1.4, M.tufted, 2.78, 1.04, z + side * 0.03, 14);
+      roll.rotation.z = Math.PI / 2;
+    });
+    shade(2.75, z, 1.7);
+  });
+
+  // ---- sofas: under the Moe sign, and around the long table in the nook ----
+  const sofa = (w, x, z, ry) => {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    scene.add(g);
+    box(w, 0.22, 0.52, M.matte, 0, 0.11, 0.3, g);
+    box(w, 0.22, 0.56, M.red, 0, 0.34, 0.31, g);
+    box(w, 0.56, 0.14, M.tufted, 0, 0.7, 0.09, g);
+    cyl(0.085, 0.085, w, M.tufted, 0, 0.98, 0.09, 16, g).rotation.z = Math.PI / 2;
+    return g;
+  };
+  {
+    const ry = Math.atan2(SOFA.out[0], SOFA.out[1]);
+    [-0.56, 0.56].forEach((u) => sofa(1.08, ...onSofa(u, 0.03), ry));
+    [-0.8, 0, 0.8].forEach((u) => shade(...onSofa(u, 0.35), 1.1));
+  }
+  sofa(4.9, -5.37, 3.1, Math.PI / 2);
+  sofa(1.35, -4.62, 0.63, 0);
+  sofa(1.35, -4.62, 5.57, Math.PI);
+  box(0.66, 0.06, 2.25, M.wood, -3.95, 0.75, 3.0);
+  [2.1, 3.9].forEach((z) => {
+    box(0.5, 0.72, 0.07, M.legs, -3.95, 0.36, z);
+    shade(-3.95, z, 1.2);
+  });
+  [2.4, 3.5].forEach((z) => cyl(0.04, 0.05, 0.16, M.gel, -3.95, 0.87, z, 10));
+
+  // ---- the bar: green-lit counter, back bar, fridge and signs ----
+  box(0.5, 1.06, 5.55, M.olive, 1.4, 0.53, 4.8);
+  box(0.7, 0.07, 5.65, std(0x17100c, 0.18, { metalness: 0.2 }), 1.36, 1.1, 4.8);
+  box(0.02, 0.035, 5.55, lit(null, { color: 0x45ff7a }), 1.14, 1.04, 4.8);
+  box(0.5, 0.035, 0.02, lit(null, { color: 0x45ff7a }), 1.4, 1.04, 2.01);
+  halo(0x21f070, 6.0, 0.8, 1.13, 0.98, 4.8, -Math.PI / 2, 0.4);
+  floorGlow(0x19e870, 1.6, 6.8, 0.9, 4.8, 0.3);
+  cyl(0.07, 0.09, 0.42, M.chrome, 1.45, 1.35, 4.3);
+  [-0.1, 0.1].forEach((dz) => cyl(0.018, 0.03, 0.2, M.matte, 1.36, 1.62, 4.3 + dz, 8));
+  [2.4, 2.6, 5.5, 6.3].forEach((z, i) => cyl(0.06, 0.05, 0.2, M.gel, 1.32 + (i % 2) * 0.12, 1.235, z, 12));
+  box(0.02, 0.22, 0.34, lit(null, { color: 0x9fb8c8 }), 1.55, 1.28, 3.0);
+
+  box(0.4, 1.0, 4.4, M.dark, 3.28, 0.5, 4.6);
+  brickBand(pipeWall, 5.6, pipeWall.u(3.5, 4.8), 2.55, 0.9);
+  panel(pipeWall, 2.9, 0.85, lit(bricks([2.9, 0.8], [190, 140, 60]), { color: 0xc89a40 }), pipeWall.u(3.5, 4.3), 1.5);
   const bottles = [];
   [1.04, 1.44, 1.84].forEach((y) => {
-    box(0.26, 0.03, 2.3, M.chrome, 4.05, y - 0.02, 0.7);
-    for (let z = -0.38; z < 1.8; z += 0.13) bottles.push([4.03 + rnd() * 0.04, y, z + rnd() * 0.02, 0, 0, 0, 0.8 + rnd() * 0.3]);
+    box(0.26, 0.03, 2.9, M.chrome, 3.35, y - 0.02, 4.3);
+    for (let z = 2.95; z < 5.7; z += 0.13) bottles.push([3.33 + rnd() * 0.04, y, z + rnd() * 0.02, 0, 0, 0, 0.8 + rnd() * 0.3]);
   });
   const bottleGeo = new THREE.LatheGeometry([[0, 0], [0.045, 0], [0.045, 0.19], [0.016, 0.25], [0.016, 0.33], [0, 0.33]].map(([x, y]) => new THREE.Vector2(x, y)), 10);
   const glass = copies(bottleGeo, std(0xffffff, 0.15, { metalness: 0.15, emissive: 0x241a08 }), bottles);
   const liquor = [0x3f8a4a, 0xa0581c, 0xd8c9a0, 0x8c1f2f, 0xc9992e, 0x2a5a90].map((c) => new THREE.Color(c));
   bottles.forEach((_, i) => glass.setColorAt(i, liquor[(rnd() * liquor.length) | 0]));
-
-  // fridges
-  [2.22, 2.9].forEach((z) => {
-    box(0.55, 1.95, 0.64, M.matte, 3.9, 0.975, z);
-    plane(0.58, 1.92, tint('fridge', 0xd4d4d4), 3.615, 0.99, z, -Math.PI / 2);
+  // the green PROST fridge at the far end of the back bar
+  box(0.55, 1.95, 0.64, M.matte, 3.2, 0.975, 2.3);
+  plane(0.56, 1.9, tint('v-prost', 0xffffff), 2.915, 0.99, 2.3, -Math.PI / 2);
+  box(0.55, 1.95, 0.64, M.matte, 3.2, 0.975, 6.6);
+  plane(0.56, 1.9, tint('fridge', 0xd4d4d4), 2.915, 0.99, 6.6, -Math.PI / 2);
+  plane(1.35, 0.52, tint('v-neon', 0xffffff), 3.44, 2.45, 4.3, -Math.PI / 2);
+  halo(0xff5a2a, 2.2, 1.1, 3.43, 2.45, 4.3, -Math.PI / 2, 0.22);
+  // column at the end of the bar with the Amstel, Chili Peppers and Heineken signs
+  pillar(2.8, 1.68, 1.4, 0.5);
+  [['v-amstel', 0.32, 2.5], ['v-rhcp', 0.19, 1.95], ['v-heineken', 0.21, 1.48]].forEach(([n, r, y]) => {
+    const m = add(new THREE.Mesh(new THREE.CircleGeometry(r, 36), tint(n, 0xffffff)), 2.4, y, 1.95);
+    m.rotation.y = 0;
   });
-  halo(0xcfe8ff, 1.8, 2.2, 3.58, 1.3, 2.55, -Math.PI / 2, 0.12);
+  halo(0xfff0d0, 1.2, 1.2, 2.4, 2.5, 1.96, 0, 0.25);
 
-  // signs and screens above the back bar
-  const barWall = (name, w, h, y, z, color) => plane(w, h, tint(name, color), ROOM.xR - 0.03, y, z, -Math.PI / 2);
-  plane(1.45, 0.8, additive(photo('moe-bar')), ROOM.xR - 0.02, 2.35, 0.75, -Math.PI / 2);
-  halo(0xffd21a, 2.4, 1.5, ROOM.xR - 0.05, 2.35, 0.75, -Math.PI / 2, 0.22);
-  barWall('tv-acdc', 0.92, 0.53, 2.05, -0.7, 0xe0e0e0);
-  barWall('tv-acdc', 0.92, 0.53, 2.56, 2.6, 0xe0e0e0);
-  plane(0.5, 0.5, tint('beer', 0xeeeeee), ROOM.xR - 0.06, 1.5, -0.62, -Math.PI / 2);
-  halo(0xffc21a, 1.3, 1.3, ROOM.xR - 0.07, 1.5, -0.62, -Math.PI / 2, 0.3);
-  plane(0.46, 0.34, tint('yes', 0xeeeeee), 3.86, 1.78, 1.62, -Math.PI / 2);
-  halo(0xff9a1a, 1.0, 0.8, 3.85, 1.78, 1.62, -Math.PI / 2, 0.3);
-  box(0.22, 0.27, 0.92, M.white, 4.09, 2.7, -0.7);
-
-  // brick band with the shirts, mirror nook and poster towards the entrance
-  plane(3.2, 1.0, std(0xffffff, 0.9, { map: bricks([3.2, 1]), emissive: 0x1c0e04 }), ROOM.xR - 0.01, 2.5, 4.9, -Math.PI / 2);
-  plane(1.55, 0.78, tint('shirts'), ROOM.xR - 0.02, 2.48, 4.35, -Math.PI / 2);
-  box(0.06, 0.07, 3.2, std(0x6a4a1c, 0.5), ROOM.xR - 0.03, 1.98, 4.9);
-  plane(0.7, 1.9, std(0x20303a, 0.08, { metalness: 0.9 }), ROOM.xR - 0.012, 0.99, 3.65, -Math.PI / 2);
-  const tree = cyl(0.01, 0.2, 0.55, std(0x2a1a44, 0.6, { emissive: 0x4a1a80 }), 3.9, 1.0, 3.66, 10);
-  halo(0xb050ff, 0.8, 0.8, 3.86, tree.position.y, 3.66, -Math.PI / 2, 0.35);
-  barWall('stones', 0.66, 0.66, 1.45, 5.05);
-  // entrance bench, long table and table mats
-  box(0.55, 0.45, 2.5, M.red, 3.92, 0.225, 5.1);
-  box(0.14, 0.55, 2.5, M.tufted, 4.12, 0.73, 5.1);
-  box(0.46, 0.05, 2.2, M.wood, 3.2, 0.76, 5.0);
-  [4.1, 5.9].forEach((z) => box(0.08, 0.74, 0.08, M.matte, 3.2, 0.37, z));
-  cyl(0.04, 0.05, 0.16, M.gel, 3.2, 0.87, 4.7, 10);
-
-  // ---- right wall past the bar: guitar, lamp, screen, posters, booths ----
-  const onRight = (name, w, h, y, z) => {
-    box(0.03, h + 0.04, w + 0.04, M.matte, ROOM.xR - 0.02, y, z);
-    plane(w, h, tint(name), ROOM.xR - 0.042, y, z, -Math.PI / 2);
-  };
-  onRight('guitar', 0.45, 0.9, 1.95, -1.85);
-  const lamp = cyl(0.17, 0.17, 0.05, lit(null, { color: 0xeafff4 }), ROOM.xR - 0.05, 2.35, -3.0, 24);
-  lamp.rotation.z = Math.PI / 2;
-  halo(0xbfffe6, 1.2, 1.2, ROOM.xR - 0.09, 2.35, -3.0, -Math.PI / 2, 0.55);
-  onRight('tv-wall', 0.86, 0.45, 2.45, -4.0);
-  onRight('p5', 0.34, 0.66, 1.78, -2.75);
-  onRight('p4', 0.3, 0.6, 2.02, -3.65);
-  onRight('p3', 0.27, 0.55, 1.72, -4.65);
-  onRight('p2', 0.24, 0.55, 1.55, -5.65);
-  onRight('p1', 0.24, 0.5, 1.95, -6.4);
-  onRight('clock', 0.36, 0.36, 2.45, -5.35);
-  onRight('nirvana', 0.3, 1.6, 1.95, -8.1);
-  box(0.22, 0.27, 0.85, M.white, 4.09, 2.62, -6.9);
-  [-2.3, -4.2, -6.1, -8.0].forEach((z, i) => {
-    box(1.35, 1.15, 0.16, M.matte, 3.52, 0.575, z);
-    [1, -1].forEach((side) => {
-      if ((i === 0 && side === 1) || (i === 3 && side === -1)) return;
-      box(1.3, 0.72, 0.05, M.tufted, 3.52, 0.78, z + side * 0.105);
-      box(1.3, 0.42, 0.42, M.red, 3.52, 0.21, z + side * 0.3);
-    });
-    box(0.05, 1.16, 0.18, M.red, 2.83, 0.58, z);
-    shade(3.5, z, 1.7);
+  // ---- stage on pallets: neon, drums, amps, kegs ----
+  const stageX = 0.27, stageZ = -6.78;
+  [0.06, 0.2].forEach((y) => {
+    box(4.15, 0.04, 1.45, M.legs, stageX, y + 0.02, stageZ);
+    for (let x = -1.75; x <= 2.3; x += 0.45) box(0.14, 0.1, 1.45, M.dark, x, y - 0.03, stageZ);
   });
-  [-3.25, -5.15, -7.05].forEach((z) => {
-    box(1.0, 0.05, 0.6, M.dark, 3.55, 0.77, z);
-    box(0.07, 0.75, 0.07, M.matte, 3.55, 0.375, z);
-    cyl(0.035, 0.045, 0.17, M.gel, 3.6, 0.88, z, 10);
-  });
-
-  // ---- stage, neon, drum kit ----
-  box(4.6, 0.24, 1.9, std(0x231a2c, 0.5), -0.35, 0.12, -8.05);
-  plane(4.6, 2.76, std(0x14222a, 0.85), -0.35, 1.62, ROOM.zB + 0.012);
-  plane(1.55, 0.97, additive(photo('moe-stage')), -0.45, 2.0, ROOM.zB + 0.05);
-  halo(0xffd21a, 2.8, 1.8, -0.45, 2.0, ROOM.zB + 0.04, 0, 0.2);
-  halo(0x9a28ff, 4.2, 2.2, -0.45, 0.75, ROOM.zB + 0.03, 0, 0.5);
-  floorGlow(0xa128ff, 3.6, 2.4, -0.45, -7.9, 0.55, 0.252);
-  box(0.85, 2.15, 0.05, std(0x123a38, 0.6), 2.3, 1.07, ROOM.zB + 0.03);
-  box(0.95, 2.22, 0.03, std(0x5a1a18, 0.6), 2.3, 1.11, ROOM.zB + 0.02);
-  const badge = paint(128, 64, (g) => {
-    g.fillStyle = '#b9b9c0'; g.font = 'italic 700 34px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('Peavey', 64, 32);
-  });
-  [-2.35, 1.6].forEach((x) => {
-    box(0.55, 1.75, 0.45, M.matte, x, 1.1, -8.55);
-    plane(0.34, 0.17, lit(badge, { transparent: true }), x, 1.6, -8.32);
-    shade(x, -8.4, 1.0, 0.245);
-  });
-  box(0.55, 0.14, 0.3, M.vinyl, -1.75, 1.15, -8.7);
-  box(0.5, 0.45, 0.35, M.matte, -1.75, 0.47, -8.6);
+  box(4.15, 0.03, 1.45, std(0x123c46, 0.6), stageX, 0.27, stageZ);
+  panel(stageWall, stageWall.len, H, std(0x141a24, 0.85), 0, H / 2, 0.008);
   {
-    const shell = std(0x7a2090, 0.22, { metalness: 0.45, emissive: 0x3a0a60 });
+    const u = (x) => stageWall.u(x, -7.5);
+    panel(stageWall, 1.55, 0.97, additive(photo('moe-stage')), u(0.3), 2.2, 0.05);
+    glow(stageWall, 0xffd21a, 2.6, 1.6, u(0.3), 2.2, 0.2, 0.04);
+    glow(stageWall, 0x2a6aff, 4.2, 2.2, u(0.3), 0.8, 0.45, 0.03);
+    hang(stageWall, 'v-republica', 0.78, 0.89, u(-1.35), 2.0, 0xffffff);
+    // doorway to the toilets
+    box(0.95, 2.15, 0.04, std(0x07070a, 1), u(-3.9), 1.07, 0.02, stageWall);
+    const wc = paint(128, 64, (g) => {
+      g.fillStyle = '#111'; g.fillRect(0, 0, 128, 64);
+      g.fillStyle = '#ffe6a8'; g.font = '700 42px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('WC', 64, 34);
+    });
+    panel(stageWall, 0.4, 0.2, lit(wc), u(-3.9), 2.35, 0.04);
+  }
+  floorGlow(0x2a7bff, 3.6, 1.6, stageX, -6.6, 0.45, 0.292);
+  floorGlow(0x2a5bff, 4.5, 2.6, 0.2, -5.3, 0.3);
+  {
+    const shell = std(0x2a2f90, 0.22, { metalness: 0.45, emissive: 0x0c1260 });
     const skin = paint(256, 256, (g) => {
-      g.fillStyle = '#6a2a9a'; g.fillRect(0, 0, 256, 256);
+      g.fillStyle = '#242a7a'; g.fillRect(0, 0, 256, 256);
       g.fillStyle = '#f3e8ff'; g.font = 'italic 700 60px serif'; g.textAlign = 'center'; g.fillText('Pearl', 128, 82);
-      g.fillStyle = '#12001c'; g.beginPath(); g.arc(88, 168, 26, 0, 7); g.fill();
+      g.fillStyle = '#05061c'; g.beginPath(); g.arc(88, 168, 26, 0, 7); g.fill();
     });
     const drum = (r, len, x, y, z, tilt) => {
       const m = add(new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 28), [shell, M.white, shell]), x, y, z);
@@ -450,44 +620,67 @@ export async function initBarScene(container) {
       m.children[0].position.y -= 0.014;
       return m;
     };
-    drum(0.34, 0.4, -0.45, 0.6, -8.0, Math.PI / 2);
-    add(new THREE.Mesh(new THREE.CircleGeometry(0.31, 40), lit(skin)), -0.45, 0.6, -7.785);
-    drum(0.18, 0.22, -0.68, 1.12, -8.1, 0.5);
-    drum(0.19, 0.24, -0.22, 1.14, -8.1, 0.5);
-    drum(0.25, 0.4, 0.22, 0.66, -7.95, 0.08);
-    drum(0.19, 0.14, -0.98, 0.82, -7.95, 0.12);
-    [[-1.15, 1.4, -8.0], [0.55, 1.48, -8.15], [0.4, 1.25, -7.85]].forEach(([x, y, z]) => {
+    const X = 0.3, Z = -6.95;
+    drum(0.34, 0.4, X, 0.64, Z, Math.PI / 2);
+    add(new THREE.Mesh(new THREE.CircleGeometry(0.31, 40), lit(skin)), X, 0.64, Z + 0.215);
+    drum(0.18, 0.22, X - 0.23, 1.16, Z - 0.1, 0.5);
+    drum(0.19, 0.24, X + 0.23, 1.18, Z - 0.1, 0.5);
+    drum(0.25, 0.4, X + 0.67, 0.7, Z + 0.05, 0.08);
+    drum(0.19, 0.14, X - 0.53, 0.86, Z + 0.05, 0.12);
+    [[X - 0.7, 1.44, Z], [X + 1.0, 1.52, Z - 0.15], [X + 0.85, 1.29, Z + 0.15]].forEach(([x, y, z]) => {
       cyl(0.27, 0.27, 0.012, M.brass, x, y, z, 28).rotation.x = 0.18;
-      cyl(0.015, 0.015, y - 0.24, M.chrome, x, (y + 0.24) / 2, z, 8);
+      cyl(0.015, 0.015, y - 0.28, M.chrome, x, (y + 0.28) / 2, z, 8);
     });
-    [[-0.98, -7.95, 0.52], [-0.82, -8.1, 0.8]].forEach(([x, z, h]) => cyl(0.015, 0.02, h, M.chrome, x, 0.24 + h / 2, z, 8));
+    [[X - 0.53, Z + 0.05, 0.52], [X - 0.37, Z - 0.1, 0.8]].forEach(([x, z, h]) => cyl(0.015, 0.02, h, M.chrome, x, 0.28 + h / 2, z, 8));
   }
-  // grey brick column with the lit sign, left of the stage
-  box(0.9, ROOM.h, 0.5, std(0xffffff, 0.9, { map: bricks([0.9, 3], [92, 84, 92]) }), -3.15, ROOM.h / 2, -8.7);
-  box(0.42, 0.18, 0.06, lit(null, { color: 0xff3a2a }), -3.1, 2.3, -8.42);
-  halo(0xff3a5a, 1.2, 0.8, -3.1, 2.3, -8.38, 0, 0.55);
-  box(0.55, 1.9, 0.35, M.matte, -3.1, 0.95, -8.2);
-  // red bench by the stage and along the left wall
-  box(0.75, 0.45, 0.95, M.red, -3.2, 0.225, -5.85);
-  box(0.75, 0.62, 0.18, M.tufted, -3.2, 0.76, -6.24);
-  shade(-3.2, -5.85, 1.5);
-
+  // monitor, mixer rack, kegs and the green stool
+  const wedge = box(0.6, 0.3, 0.4, M.matte, -1.0, 0.45, -6.35);
+  wedge.rotation.set(-0.4, 0.2, 0);
+  [0.45, 0.65, 0.85].forEach((y) => box(0.55, 0.16, 0.4, M.vinyl, -1.45, y, -7.1));
+  const keg = lathe([[0, 0], [0.17, 0], [0.19, 0.04], [0.19, 0.16], [0.205, 0.18], [0.19, 0.2], [0.19, 0.4], [0.205, 0.42], [0.19, 0.44], [0.19, 0.55], [0.15, 0.58], [0, 0.58]]);
+  copies(keg, M.chrome, [[-1.45, 0.93, -7.1], [2.15, 0, -5.9], [2.15, 0.29, -6.9], [-4.72, 0, -7.12], [-4.72, 0.58, -7.12]]);
+  cyl(0.19, 0.19, 0.05, std(0x1f7a46, 0.4), 1.75, 0.86, -6.45, 24);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(0.035, 0.56, 0.035, M.dark, 1.75 + a * 0.12, 0.56, -6.45 + b * 0.12));
   // lighting truss and spot cans over the stage
-  box(3.8, 0.05, 0.05, M.chrome, -0.5, 2.82, -7.0);
-  [-2.1, -1.55, -1.0, 0.1, 0.65, 1.2].forEach((x, i) => {
-    cyl(0.07, 0.09, 0.18, M.matte, x, 2.71, -7.0, 12).rotation.x = -0.5;
-    halo([0xff2a3a, 0xa040ff][i % 2], 0.22, 0.22, x, 2.66, -6.9, 0, 0.8);
+  box(3.8, 0.05, 0.05, M.chrome, 0.2, 2.82, -5.9);
+  [-1.4, -0.85, -0.3, 0.8, 1.35, 1.9].forEach((x, i) => {
+    cyl(0.07, 0.09, 0.18, M.matte, x, 2.71, -5.9, 12).rotation.x = -0.5;
+    halo([0x2a6aff, 0x30ff80][i % 2], 0.24, 0.24, x, 2.66, -5.8, 0, 0.8);
   });
 
-  // ---- ceiling: conduits, panels, fans ----
-  const tube = std(0xd8d2bc, 0.6, { emissive: 0x3a3424 });
-  [[-1.35, -1.0, 13], [1.55, -3.0, 10]].forEach(([x, z, len]) => box(0.03, 0.03, len, tube, x, ROOM.h - 0.02, z));
-  [2.4, -4.6].forEach((z) => box(5.4, 0.03, 0.03, tube, 0.2, ROOM.h - 0.025, z));
-  [[0.9, 1.7], [-0.9, -3.3], [0.4, 4.9]].forEach(([x, z]) => box(0.34, 0.05, 0.34, lit(null, { color: 0xfff0c0 }), x, ROOM.h - 0.03, z));
-  const fans = [[0.3, 3.6], [1.9, 0.6], [-0.2, -3.9]].map(([x, z], i) => {
-    cyl(0.02, 0.02, 0.25, M.white, x, ROOM.h - 0.12, z, 8);
+  // ---- ceiling: conduits, fans, pennants and fairy lights ----
+  const tube = std(0x8d887a, 0.6, { emissive: 0x1a1810 });
+  [[-1.5, -0.5, 13], [1.7, 0.2, 14]].forEach(([x, z, len]) => box(0.03, 0.03, len, tube, x, H - 0.02, z));
+  [2.4, -4.6].forEach((z) => box(5.6, 0.03, 0.03, tube, 0.2, H - 0.025, z));
+  const flags = [[], [], []], bulbs = [], santas = [];
+  const string = (ax, az, bx, bz) => {
+    const len = Math.hypot(bx - ax, bz - az), ry = Math.atan2(bx - ax, bz - az) + Math.PI / 2;
+    const sag = (t) => H - 0.14 - Math.sin(t * Math.PI) * 0.14;
+    for (let d = 0.15, i = 0; d < len; d += 0.3, i++) {
+      const t = d / len;
+      flags[i % 3].push([ax + (bx - ax) * t, sag(t) - 0.1, az + (bz - az) * t, 0, ry, 0]);
+    }
+    for (let d = 0.05; d < len; d += 0.17) {
+      const t = d / len;
+      bulbs.push([ax + (bx - ax) * t + 0.03, sag(t) + 0.01, az + (bz - az) * t]);
+    }
+    santas.push([(ax + bx) / 2, H - 0.14, (az + bz) / 2]);
+  };
+  string(-3.5, 6.8, 3.4, 5.0);
+  string(-3.5, 3.6, 3.4, 2.2);
+  string(-2.7, 0.2, 3.4, -1.4);
+  string(-2.7, -2.0, 3.4, -3.9);
+  string(-2.7, -3.9, 3.4, -5.7);
+  const pennant = new THREE.BufferGeometry();
+  pennant.setAttribute('position', new THREE.Float32BufferAttribute([-0.11, 0.1, 0, 0.11, 0.1, 0, 0, -0.17, 0], 3));
+  [0xd8261e, 0xf2c21a, 0x17151a].forEach((c, i) => copies(pennant, new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }), flags[i]));
+  copies(new THREE.SphereGeometry(0.014, 6, 4), lit(null, { color: 0xffe9b0 }), bulbs);
+  copies(new THREE.ConeGeometry(0.11, 0.24, 14), std(0xc81e22, 0.7, { emissive: 0x2a0406 }), santas.map(([x, y, z]) => [x, y - 0.06, z, 0, 0, 0.35]));
+  copies(new THREE.TorusGeometry(0.1, 0.028, 8, 20).rotateX(Math.PI / 2), M.white, santas.map(([x, y, z]) => [x + 0.04, y - 0.175, z, 0, 0, 0.35]));
+  const fans = [[0.1, 4.9], [-0.2, 0.9], [0.1, -3.0]].map(([x, z], i) => {
+    cyl(0.02, 0.02, 0.2, M.white, x, H - 0.1, z, 8);
     const g = new THREE.Group();
-    g.position.set(x, ROOM.h - 0.27, z);
+    g.position.set(x, H - 0.23, z);
     g.rotation.y = i * 0.7;
     scene.add(g);
     cyl(0.12, 0.09, 0.09, M.white, 0, 0, 0, 20, g);
@@ -501,8 +694,7 @@ export async function initBarScene(container) {
   });
 
   // ---- bar stools: red seats on chrome ----
-  const lathe = (pts, seg = 24) => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), seg);
-  const stools = [...STOOL_Z.map((z) => [1.72, z]), [2.3, -1.85]];
+  const stools = STOOL_Z.map((z) => [0.78, z]);
   const at = (y, list = stools) => list.map(([x, z]) => [x, y, z]);
   copies(lathe([[0, 0], [0.17, 0], [0.19, 0.03], [0.18, 0.07], [0.13, 0.09], [0, 0.095]]), M.red, at(0.74));
   copies(new THREE.TorusGeometry(0.175, 0.016, 8, 28).rotateX(Math.PI / 2), M.chrome, at(0.75));
@@ -515,7 +707,7 @@ export async function initBarScene(container) {
   copies(new THREE.TorusGeometry(0.19, 0.014, 8, 28).rotateX(Math.PI / 2), M.chrome, at(0.26));
   stools.forEach(([x, z]) => shade(x, z, 0.6));
 
-  // ---- tables, ottomans and what sits on them ----
+  // ---- tables, their seats and what sits on them ----
   const tables = await loadTables();
   const bookable = new Map();          // table id → { table, top }
   const targets = [];
@@ -536,43 +728,64 @@ export async function initBarScene(container) {
     targets.push(hit);
   }
 
-  const parts = { leg: [], rail: [], ottoman: [], gel: [], pump: [], ash: [] };
-  // a folding table with its bottle and ashtray, turned `ry` about its centre
-  function setTable(x, z, ry, stools) {
+  const parts = { leg: [], rail: [], ottoman: [], seat: [], post: [], gel: [], ash: [] };
+  // a folding table of w × d, with black ottomans or wooden stools around it
+  function setTable(x, z, ry, { w = 0.72, d = 0.72, ottomans = [], wooden = [], bare = false } = {}) {
     const c = Math.cos(ry), s = Math.sin(ry);
     const to = (dx, y, dz) => [x + dx * c + dz * s, y, z - dx * s + dz * c];
-    const top = box(0.72, 0.05, 0.72, M.wood.clone(), x, 0.76, z);
+    const top = box(w, 0.05, d, M.wood.clone(), x, 0.76, z);
     top.rotation.y = ry;
-    [-0.29, 0.29].forEach((dz) => {
+    [-d * 0.4, d * 0.4].forEach((dz) => {
       parts.leg.push([...to(0, 0.37, dz), 0, ry, 0.62], [...to(0, 0.37, dz), 0, ry, -0.62]);
     });
     parts.rail.push([...to(-0.26, 0.1, 0), 0, ry], [...to(0.26, 0.1, 0), 0, ry]);
-    stools.forEach(([dx, dz]) => {
+    ottomans.forEach(([dx, dz]) => { const p = to(dx, 0, dz); parts.ottoman.push(p); shade(p[0], p[2], 0.55); });
+    wooden.forEach(([dx, dz]) => {
       const p = to(dx, 0, dz);
-      parts.ottoman.push(p);
-      shade(p[0], p[2], 0.62);
+      parts.seat.push([p[0], 0.55, p[2]]);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => parts.post.push([p[0] + a * 0.1, 0.27, p[2] + b * 0.1]));
+      shade(p[0], p[2], 0.5);
     });
-    parts.gel.push(to(-0.14, 0.785, 0.01));
-    parts.pump.push([...to(-0.14, 0.99, 0.01), 0, ry]);
-    parts.ash.push([...to(0.2, 0.8, 0.1), 0, rnd(), 0]);
-    shade(x, z, 1.1);
+    if (!bare) {
+      parts.gel.push(to(-0.14, 0.785, 0.01));
+      parts.ash.push([...to(0.2, 0.8, 0.1), 0, rnd(), 0]);
+    }
+    shade(x, z, Math.max(w, d) * 1.5);
     return top;
   }
+  const card = (text, x, z) => {
+    // back to back, so the number reads from both sides
+    const map = tentMat(text);
+    map.side = THREE.FrontSide;
+    plane(0.13, 0.18, map, x, 0.875, z + 0.008);
+    plane(0.13, 0.18, map, x, 0.875, z - 0.008, Math.PI);
+  };
 
   Object.entries(TABLE_SPOTS).forEach(([n, [x, z]]) => {
-    const top = setTable(x, z, 0, [[-0.5, 0.05], [0.5, -0.05], [0.05, -0.55], [-0.05, 0.55]]);
-    plane(0.13, 0.18, tentMat(n), x + 0.04, 0.875, z - 0.02, 0.15);
+    const big = n < 4;
+    const top = setTable(x, z, 0, big
+      ? { w: 1.05, d: 0.66, wooden: [[-0.25, -0.52], [0.25, -0.52], [-0.25, 0.52], [0.25, 0.52]] }
+      : n < 8 ? { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] } : {});
+    card(n, x + 0.05, z);
     const table = tables.find((t) => numberOf(t.label, 'mesa') === Number(n));
-    if (table) hitBox(table, 0.86, 0.45, 0.86, x, 0.88, z, top);
+    if (table) hitBox(table, big ? 1.1 : 0.86, 0.45, 0.86, x, 0.88, z, top);
   });
-  // the two regular tables by the mural, a stool between them and one at each end
-  setTable(...onMural(-0.65, 0.55), MURAL.ry, [[-0.6, -0.1], [0.65, -0.1]]);
-  setTable(...onMural(0.65, 0.55), MURAL.ry, [[0.6, -0.1]]);
+  BOOTH_TABLES.forEach(([x, z]) => setTable(x, z, 0));
+  SMALL_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.6, d: 0.6, ottomans: [[0.05, -0.44], [0.4, 0.15]] }));
+  setTable(...CORNER_TABLE, Math.PI / 4, { ottomans: [[-0.45, 0.1], [0.45, -0.1]] });
+  {
+    const ry = Math.atan2(SOFA.out[0], SOFA.out[1]);
+    [-0.52, 0.52].forEach((u) => {
+      const [x, z] = onSofa(u, 0.92);
+      setTable(x, z, ry, { w: 0.66, d: 0.55 });
+    });
+  }
   copies(new THREE.BoxGeometry(0.05, 0.92, 0.045), M.legs, parts.leg);
-  copies(new THREE.BoxGeometry(0.045, 0.045, 0.62), M.legs, parts.rail);
-  copies(lathe([[0, 0], [0.18, 0], [0.2, 0.03], [0.2, 0.43], [0.17, 0.47], [0, 0.485]]), M.vinyl, parts.ottoman);
+  copies(new THREE.BoxGeometry(0.045, 0.045, 0.56), M.legs, parts.rail);
+  copies(lathe([[0, 0], [0.17, 0], [0.19, 0.03], [0.19, 0.43], [0.16, 0.47], [0, 0.485]]), M.vinyl, parts.ottoman);
+  copies(new THREE.CylinderGeometry(0.165, 0.165, 0.055, 22), M.dark, parts.seat);
+  copies(new THREE.BoxGeometry(0.04, 0.54, 0.04), M.dark, parts.post);
   copies(lathe([[0, 0], [0.038, 0], [0.04, 0.13], [0.018, 0.17], [0, 0.17]], 14), M.gel, parts.gel);
-  copies(new THREE.BoxGeometry(0.05, 0.05, 0.018), M.pump, parts.pump);
   copies(lathe([[0, 0], [0.04, 0], [0.065, 0.035], [0.05, 0.035], [0.03, 0.012], [0, 0.012]], 5), M.ash, parts.ash);
 
   // the two bookable places at the counter
@@ -580,9 +793,9 @@ export async function initBarScene(container) {
     const table = tables.find((t) => numberOf(t.label, 'barra') === Number(n));
     if (!table) return;
     const z = STOOL_Z[i];
-    const top = box(0.3, 0.012, 0.3, std(0x3a2a18, 0.4), 2.18, 1.142, z);
-    plane(0.13, 0.17, tentMat(`B${n}`), 2.2, 1.23, z, -Math.PI / 2);
-    hitBox(table, 0.75, 0.75, 0.6, 1.9, 0.95, z, top);
+    const top = box(0.3, 0.012, 0.3, std(0x3a2a18, 0.4), 1.18, 1.142, z);
+    plane(0.13, 0.17, tentMat(`B${n}`), 1.2, 1.23, z, -Math.PI / 2);
+    hitBox(table, 0.75, 0.75, 0.6, 0.95, 0.95, z, top);
   });
   copies(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false }), shadows);
 
@@ -728,10 +941,13 @@ export async function initBarScene(container) {
     const table = cast(e, targets)?.object.userData.entry;
     if (table) { stop(); openReservation(table.table); return; }
     const hit = cast(e, [floor]);
-    if (!hit || blocked(hit.point.x, hit.point.z)) return;
-    marker.position.set(hit.point.x, 0.02, hit.point.z);
+    if (!hit) return;
+    // a tap on furniture walks to the closest free spot beside it
+    let { x, z } = hit.point;
+    if (blocked(x, z)) { const i = nearestFree(x, z); x = cellX(i % COLS); z = cellZ((i / COLS) | 0); }
+    marker.position.set(x, 0.02, z);
     marker.visible = true;
-    walkTo(hit.point);
+    walkTo({ x, z });
   }
   el.addEventListener('pointerup', release);
   el.addEventListener('pointercancel', release);
