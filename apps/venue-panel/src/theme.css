@@ -1086,7 +1086,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 }
 
 .board-bottom-logo {
-  height: 22px;
+  height: 36px;
   width: auto;
   opacity: 0.9;
 }
@@ -2056,265 +2056,121 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   font-size: 1.4rem;
 }
 
-/* ---- between-songs interlude + the on-TV ballot ---- */
-/* The interlude is wallpaper: dimmed so the ballot card stays the loudest thing
-   on the screen while the room is still tapping. */
-.board-interlude-video {
-  filter: brightness(0.45) saturate(0.85);
-}
-
-/* While the ballot is up the stage is wallpaper, not content: blur it out of
-   existence instead of only dimming it, so the room looks at the vote and nothing
-   else. The scale covers the soft edges a blur pulls in from the frame. */
-.board-video-wrap--voting .board-interlude-video,
-.board-video-wrap--voting .board-stage-img,
-.board-video-wrap--voting .board-idle-splash {
-  filter: blur(18px) brightness(0.32) saturate(0.7);
-  transform: scale(1.08);
-}
-
-.board-interlude-tag {
+/* ---- the Moe mark on top of video ---- */
+.board-brand-corner {
   position: absolute;
-  top: 20px;
-  left: 24px;
+  top: 1rem;
+  left: 1rem;
   z-index: 30;
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-  background: rgba(0, 0, 0, 0.55);
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  padding: 6px 14px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.4rem 1rem;
+  background: rgba(11, 11, 14, 0.82);
+  border: 1px solid var(--gold-line);
+  border-radius: var(--corner-md);
 }
+.board-brand-corner img { height: 3rem; width: auto; }
+.board-brand-corner span { font: 800 1rem var(--font-display); letter-spacing: 0.14em; color: var(--gold); }
+.board-splash-logo { position: absolute; top: 1rem; left: 1.5rem; height: 3.5rem; width: auto; }
 
-.board-ballot {
+/* ---- the break between singers ---- */
+.brk {
   position: absolute;
   inset: 0;
   z-index: 45;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(8px, 1.2vh, 16px);
-  padding: clamp(16px, 3vh, 40px);
-  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--gold) 10%, rgba(0, 0, 0, 0.72)) 0%, rgba(0, 0, 0, 0.9) 72%);
-  /* The gradient is thinnest at its centre, which is exactly where the stage
-     shows through. Blur the backdrop too so the vote is the only sharp thing. */
-  backdrop-filter: blur(10px) saturate(0.7);
-  -webkit-backdrop-filter: blur(10px) saturate(0.7);
-  color: #fff;
-  animation: splashFadeIn 0.35s ease-out;
-}
-
-.board-ballot-head {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.board-ballot-tag {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: clamp(1.1rem, 2.1vw, 1.8rem);
-  letter-spacing: 0.02em;
-  color: var(--gold);
-}
-
-.board-ballot-clock {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: clamp(1rem, 1.8vw, 1.5rem);
-  color: var(--lime);
-  border: 2px solid var(--gold-line);
-  border-radius: 999px;
-  padding: 4px 16px;
-  min-width: 4.5ch;
-  text-align: center;
-}
-
-.board-ballot-clock.urgent {
-  color: var(--color-on-accent);
-  background: var(--magenta);
-  border-color: var(--magenta);
-  animation: splashBounce 0.6s infinite alternate;
-}
-
-.board-ballot-who {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(1.4rem, 3vw, 2.4rem);
-}
-
-.board-ballot-title {
-  max-width: 80vw;
-  font-size: clamp(1rem, 1.6vw, 1.3rem);
-  color: var(--ink-soft);
-}
-
-.board-ballot-options {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  width: min(72vw, 900px);
-}
-
-.board-ballot-opt {
   display: grid;
-  grid-template-columns: 2ch 1.8em auto 1fr 3ch;
-  align-items: center;
-  gap: clamp(8px, 1.4vw, 18px);
-  background: var(--surface-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: clamp(4px, 0.9vh, 10px) clamp(10px, 1.6vw, 20px);
-}
-
-.board-ballot-value {
-  font-family: var(--font-mono);
-  font-size: clamp(1rem, 1.2vw, 1rem);
-  color: var(--ink-faint);
-}
-
-.board-ballot-emoji {
-  font-size: clamp(1.4rem, 2.6vw, 2.2rem);
-  line-height: 1;
-}
-
-.board-ballot-label {
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: clamp(1rem, 1.1vw, 1rem);
-  letter-spacing: 0.08em;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 1rem;
+  padding: 1rem 1.25rem 1.25rem;
+  background: radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--magenta) 16%, var(--bg)) 0%, var(--bg) 62%);
   color: var(--ink);
-  min-width: 7ch;
+  animation: splashFadeIn 0.35s var(--ease-enter);
 }
-
-.board-ballot-bar {
-  display: block;
-  height: clamp(8px, 1.4vh, 14px);
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 999px;
-  overflow: hidden;
-}
-
-.board-ballot-bar i {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: var(--ember);
-  transition: width 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-
-.board-ballot-count {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: clamp(1rem, 1.3vw, 1.15rem);
+.brk-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.brk-logo { height: 3.5rem; width: auto; }
+.brk-head-right { display: flex; align-items: center; gap: 1rem; }
+.brk-kicker { font: 700 1rem var(--font-body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
+.brk-clock {
+  min-width: 4.5ch;
+  padding: 0.25rem 1rem;
+  text-align: center;
+  font: 800 1.5rem var(--font-display);
+  font-variant-numeric: tabular-nums;
   color: var(--gold);
-  text-align: right;
+  border: 2px solid var(--gold-line);
+  border-radius: var(--corner-full);
 }
+.brk-clock.urgent { color: var(--color-on-accent); background: var(--magenta); border-color: var(--magenta); }
 
-.board-ballot-foot {
-  display: flex;
-  align-items: center;
-  gap: clamp(14px, 2.4vw, 30px);
-  margin-top: clamp(4px, 1vh, 12px);
-  padding-top: clamp(8px, 1.4vh, 16px);
-  border-top: 1px solid var(--line);
+.brk-stage, .brk-player, .brk-vote {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-lg);
 }
-
-.board-ballot-score {
+.brk-stage { min-height: 0; overflow: hidden; display: flex; }
+.brk-slide {
+  flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-
-.board-ballot-score strong {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: clamp(1.6rem, 3.4vw, 2.8rem);
-  color: var(--gold);
-  line-height: 1;
-}
-
-.board-ballot-score span {
-  font-family: var(--font-mono);
-  font-size: clamp(1rem, 1vw, 1rem);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
-
-.board-ballot-qr {
-  width: clamp(74px, 14vh, 192px);
-  height: clamp(74px, 14vh, 192px);
-  background: #fff;
-  border-radius: var(--radius-sm);
-  padding: 4px;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
-
-.board-ballot-join {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-align: left;
-}
-
-.board-ballot-join strong {
-  font-family: var(--font-display);
-  font-size: clamp(1rem, 1.5vw, 1.3rem);
-}
-
-.board-ballot-join span {
-  font-family: var(--font-mono);
-  font-size: clamp(1rem, 1vw, 1rem);
-  color: var(--lime);
-}
-
-/* ---- admin message slider under the ballot ---- */
-/* The bar's own messages cycle in the band under the vote; the ballot keeps its
-   full footprint above it so nobody loses the clock while the room taps. */
-.board-ballot--with-slider {
-  padding-bottom: clamp(120px, 21vh, 220px);
-}
-.board-message-slider {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 46;
-  height: clamp(100px, 18vh, 180px);
-  display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px clamp(24px, 4vw, 72px);
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0.28) 0%, rgba(0, 0, 0, 0.86) 100%);
-  border-top: 1px solid var(--gold-line);
-  overflow: hidden;
-}
-.board-message-text {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: clamp(1.8rem, 4vw, 3.4rem);
-  line-height: 1.05;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  gap: 0.75rem;
+  padding: 1.25rem;
   text-align: center;
+  animation: boardMessagePop var(--duration-slow) var(--ease-enter);
+}
+.brk-title { margin: 0; font: 800 2rem/1.15 var(--font-display); color: var(--gold); }
+.brk-who { display: flex; align-items: center; justify-content: center; gap: 0.75rem; font: 800 1.9rem var(--font-display); }
+.brk-song { max-width: 100%; font-size: 1.25rem; color: var(--ink-soft); }
+.brk-song--big { font-size: 2rem; }
+.brk-options { display: flex; flex-direction: column; gap: 0.4rem; width: 100%; margin-top: 0.5rem; }
+.brk-opt {
+  display: grid;
+  grid-template-columns: 2rem 8rem 1fr 3ch;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 1rem;
+  background: var(--surface-2);
+  border-radius: var(--corner-md);
+}
+.brk-opt-emoji { font-size: 1.5rem; line-height: 1; }
+.brk-opt-label { text-align: left; font: 800 1rem var(--font-display); letter-spacing: 0.08em; }
+.brk-opt-bar { height: 0.7rem; overflow: hidden; background: rgba(255, 255, 255, 0.1); border-radius: var(--corner-full); }
+.brk-opt-bar i { display: block; height: 100%; background: var(--ember); border-radius: var(--corner-full); transition: width var(--duration-stage) var(--ease-enter); }
+.brk-opt-count { text-align: right; font: 800 1.25rem var(--font-display); color: var(--gold); font-variant-numeric: tabular-nums; }
+.brk-slide--message { padding: 1rem; }
+.brk-message {
+  margin: 0;
+  font: 800 3.5rem/1.1 var(--font-display);
+  text-transform: uppercase;
   color: var(--gold);
-  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.9);
-  animation: boardMessagePop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  overflow-wrap: anywhere;
 }
-.board-message-image {
-  height: 100%;
-  max-width: 100%;
-  object-fit: contain;
-  border-radius: 10px;
-  animation: boardMessagePop 0.45s ease-out;
-}
+.brk-poster { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+
+.brk-side { display: flex; flex-direction: column; justify-content: center; gap: 1rem; min-height: 0; }
+.brk-player { padding: 0.9rem; }
+.brk-cover { aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: var(--corner-md); }
+.brk-cover iframe, .brk-cover img { display: block; width: 100%; height: 100%; border: 0; object-fit: contain; }
+.brk-track, .brk-artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.brk-track { margin-top: 0.75rem; font: 800 1.35rem var(--font-display); }
+.brk-artist { font-size: 1rem; color: var(--ink-soft); }
+.brk-progress { height: 0.35rem; margin-top: 0.75rem; overflow: hidden; background: rgba(255, 255, 255, 0.16); border-radius: var(--corner-full); }
+.brk-progress i { display: block; height: 100%; background: var(--gold); transform-origin: left; transition: transform 0.5s linear; }
+.brk-times { display: flex; justify-content: space-between; margin-top: 0.3rem; font-size: 1rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+.brk-vote { display: flex; align-items: center; gap: 1rem; padding: 0.9rem; }
+.brk-vote div { display: flex; flex-direction: column; }
+.brk-qr { width: 9rem; height: 9rem; flex: none; padding: 4px; background: #fff; border-radius: var(--corner-sm); image-rendering: pixelated; }
+.brk-score { font: 800 2.25rem/1.1 var(--font-display); color: var(--gold); }
+.brk-votes { color: var(--ink-soft); font-size: 1rem; }
+.brk-scan { margin-top: 0.4rem; font: 800 1.1rem var(--font-display); }
+
+/* In the break the sound button sits in the header beside the logo, clear of the cards. */
+.board-sound-btn.board-sound-btn--break { top: 1.1rem; bottom: auto; left: 9rem; right: auto; z-index: 46; }
+
 @keyframes boardMessagePop {
   from { opacity: 0; transform: translateY(14px) scale(0.97); }
   to { opacity: 1; transform: none; }
