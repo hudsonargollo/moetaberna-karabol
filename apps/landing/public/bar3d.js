@@ -8,7 +8,7 @@
 //       │ red bench      6   7   8   9   10      red booths   │
 //       │                 5   4   3              guitar · TV  │
 //       │ ┌ mural block ┐           2          ┌─ bar + 7 ─┐  │
-//       │ └─ CHEERS ────┘  couch        1      └─ stools ──┘  │
+//       │ └─ CHEERS ────┘  2 + couch    1      └─ stools ──┘  │
 //   z+  └────────────── entrance ───────── red bench · shirts ┘
 //
 // Controls: drag to look, tap the floor to walk (or WASD / arrows), pinch to
@@ -51,17 +51,29 @@ const VIEWS = {
   escenario: { label: 'Escenario', x: 0.0, z: -2.1, yaw: 0.03, pitch: -0.09 },
 };
 
+// The nook on the mural wall: two unnumbered tables between the wall and a
+// couch that faces it. `u` runs along the wall (towards the stage), `v` away from it.
+const MURAL = { x: -2.6, z: 3.65, ry: Math.atan2(2.5, 2.0) };
+const onMural = (u, v) => [
+  MURAL.x + u * Math.cos(MURAL.ry) + v * Math.sin(MURAL.ry),
+  MURAL.z - u * Math.sin(MURAL.ry) + v * Math.cos(MURAL.ry),
+];
+function inNook(x, z) {
+  const dx = x - MURAL.x, dz = z - MURAL.z, c = Math.cos(MURAL.ry), s = Math.sin(MURAL.ry);
+  return Math.abs(dx * c - dz * s) < 1.3 && dx * s + dz * c < 1.78;
+}
+
 // Solid things a visitor walks around: [x0, x1, z0, z1].
 const BLOCKS = [
   [1.45, 4.2, -1.65, 3.75],     // bar and its stools
   [2.45, 4.2, -8.2, -2.15],     // booths
   [2.85, 4.2, 3.75, 6.5],       // entrance bench
-  [-2.7, -0.85, 3.55, 4.55],    // red couch
   [-3.6, -2.7, -6.4, -5.3],     // bench by the stage
 ];
 
 function blocked(x, z) {
   if (x < -3.3 || x > 3.9 || z < -6.75 || z > 6.2) return true;
+  if (inNook(x, z)) return true;
   if (BLOCKS.some(([a, b, c, d]) => x > a && x < b && z > c && z < d)) return true;
   // the angled mural block: behind the line (-3.6,4.9) → (-1.6,2.4)
   return x < -1.36 && z > 1.05 && (x + 3.6) * 0.78 + (z - 4.9) * 0.625 < 0.28;
@@ -224,7 +236,8 @@ export async function initBarScene(container) {
     const inst = new THREE.InstancedMesh(geo, mat, list.length);
     const o = new THREE.Object3D();
     list.forEach(([x, y, z, rx = 0, ry = 0, rz = 0, s = 1], i) => {
-      o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.scale.setScalar(s); o.updateMatrix();
+      // yaw goes first when a part is both turned and tilted
+      o.position.set(x, y, z); o.rotation.set(rx, ry, rz, ry && rz ? 'YXZ' : 'XYZ'); o.scale.setScalar(s); o.updateMatrix();
       inst.setMatrixAt(i, o.matrix);
     });
     scene.add(inst);
@@ -270,8 +283,8 @@ export async function initBarScene(container) {
     geo.rotateX(Math.PI / 2);
     add(new THREE.Mesh(geo, M.matte), 0, ROOM.h, 0);
     const face = new THREE.Group();
-    face.position.set(-2.6, 0, 3.65);
-    face.rotation.y = Math.atan2(2.5, 2.0);
+    face.position.set(MURAL.x, 0, MURAL.z);
+    face.rotation.y = MURAL.ry;
     scene.add(face);
     const len = 3.2;
     plane(len, 1.8, tint('mural', 0xd0d0d0), 0, 1.2, 0.012, 0, face);
@@ -292,12 +305,18 @@ export async function initBarScene(container) {
   box(1.1, 2.25, 0.06, std(0x5e1116, 0.5), -0.6, 1.12, ROOM.zF - 0.03);
   box(0.46, 0.9, 0.02, std(0x2b1a10, 0.3), -0.6, 1.45, ROOM.zF - 0.07);
 
-  // ---- red tufted couch in front of the mural ----
-  box(1.5, 0.44, 0.55, M.red, -1.78, 0.22, 3.95);
-  box(1.5, 0.62, 0.2, M.tufted, -1.78, 0.74, 4.28);
-  const roll = cyl(0.11, 0.11, 1.5, M.tufted, -1.78, 1.05, 4.28, 16);
-  roll.rotation.z = Math.PI / 2;
-  shade(-1.78, 4.1, 2.2);
+  // ---- red tufted couch, facing the mural wall ----
+  {
+    const couch = new THREE.Group();
+    couch.position.set(MURAL.x, 0, MURAL.z);
+    couch.rotation.y = MURAL.ry;
+    scene.add(couch);
+    box(2.1, 0.44, 0.55, M.red, 0, 0.22, 1.2, couch);
+    box(2.1, 0.42, 0.18, M.tufted, 0, 0.65, 1.53, couch);
+    box(2.1, 0.44, 0.17, M.red, 0, 0.22, 1.55, couch);
+    cyl(0.09, 0.09, 2.1, M.tufted, 0, 0.86, 1.53, 16, couch).rotation.z = Math.PI / 2;
+    [-0.6, 0.6].forEach((u) => { const [x, z] = onMural(u, 1.35); shade(x, z, 1.5); });
+  }
 
   // ---- the bar ----
   box(0.55, 1.06, 4.75, M.olive, 2.38, 0.53, 1.125);
@@ -518,24 +537,37 @@ export async function initBarScene(container) {
   }
 
   const parts = { leg: [], rail: [], ottoman: [], gel: [], pump: [], ash: [] };
-  Object.entries(TABLE_SPOTS).forEach(([n, [x, z]]) => {
+  // a folding table with its bottle and ashtray, turned `ry` about its centre
+  function setTable(x, z, ry, stools) {
+    const c = Math.cos(ry), s = Math.sin(ry);
+    const to = (dx, y, dz) => [x + dx * c + dz * s, y, z - dx * s + dz * c];
     const top = box(0.72, 0.05, 0.72, M.wood.clone(), x, 0.76, z);
+    top.rotation.y = ry;
     [-0.29, 0.29].forEach((dz) => {
-      parts.leg.push([x, 0.37, z + dz, 0, 0, 0.62], [x, 0.37, z + dz, 0, 0, -0.62]);
+      parts.leg.push([...to(0, 0.37, dz), 0, ry, 0.62], [...to(0, 0.37, dz), 0, ry, -0.62]);
     });
-    parts.rail.push([x - 0.26, 0.1, z], [x + 0.26, 0.1, z]);
-    [[-0.5, 0.05], [0.5, -0.05], [0.05, -0.55], [-0.05, 0.55]].forEach(([dx, dz]) => {
-      parts.ottoman.push([x + dx, 0, z + dz]);
-      shade(x + dx, z + dz, 0.62);
+    parts.rail.push([...to(-0.26, 0.1, 0), 0, ry], [...to(0.26, 0.1, 0), 0, ry]);
+    stools.forEach(([dx, dz]) => {
+      const p = to(dx, 0, dz);
+      parts.ottoman.push(p);
+      shade(p[0], p[2], 0.62);
     });
-    plane(0.13, 0.18, tentMat(n), x + 0.04, 0.875, z - 0.02, 0.15);
-    parts.gel.push([x - 0.14, 0.785, z + 0.01]);
-    parts.pump.push([x - 0.14, 0.99, z + 0.01]);
-    parts.ash.push([x + 0.2, 0.8, z + 0.1, 0, rnd(), 0]);
+    parts.gel.push(to(-0.14, 0.785, 0.01));
+    parts.pump.push([...to(-0.14, 0.99, 0.01), 0, ry]);
+    parts.ash.push([...to(0.2, 0.8, 0.1), 0, rnd(), 0]);
     shade(x, z, 1.1);
+    return top;
+  }
+
+  Object.entries(TABLE_SPOTS).forEach(([n, [x, z]]) => {
+    const top = setTable(x, z, 0, [[-0.5, 0.05], [0.5, -0.05], [0.05, -0.55], [-0.05, 0.55]]);
+    plane(0.13, 0.18, tentMat(n), x + 0.04, 0.875, z - 0.02, 0.15);
     const table = tables.find((t) => numberOf(t.label, 'mesa') === Number(n));
     if (table) hitBox(table, 0.86, 0.45, 0.86, x, 0.88, z, top);
   });
+  // the two regular tables by the mural, a stool between them and one at each end
+  setTable(...onMural(-0.65, 0.55), MURAL.ry, [[-0.6, -0.1], [0.65, -0.1]]);
+  setTable(...onMural(0.65, 0.55), MURAL.ry, [[0.6, -0.1]]);
   copies(new THREE.BoxGeometry(0.05, 0.92, 0.045), M.legs, parts.leg);
   copies(new THREE.BoxGeometry(0.045, 0.045, 0.62), M.legs, parts.rail);
   copies(lathe([[0, 0], [0.18, 0], [0.2, 0.03], [0.2, 0.43], [0.17, 0.47], [0, 0.485]]), M.vinyl, parts.ottoman);
