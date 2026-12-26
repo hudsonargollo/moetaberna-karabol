@@ -4,7 +4,8 @@ import { API_URL } from '../lib/config';
 import { showDateText } from '../lib/poster';
 
 // The break between singers: the vote, the bar's messages and posters take
-// turns on the left; the music video, score and QR stay put on the right.
+// turns on the stage, with the score and QR under them while a ballot is open.
+// The music sits under La Lista (BreakPlayer).
 // On a night without karaoke the same screen is the billboard.
 
 const VOTE_SECONDS = 12;
@@ -23,7 +24,7 @@ export interface ScreenSliderItem {
 }
 
 interface Props {
-  /** Not a karaoke night: posters big, the player in a corner. */
+  /** Not a karaoke night: concert posters take the stage. */
   billboard?: boolean;
   logo: string;
   items: ScreenSliderItem[];
@@ -39,20 +40,11 @@ interface Props {
     averageVote: number | null;
   } | null;
   next: { who: ReactNode; title: string } | null;
-  track: { title: string; artist: string; current: number; duration: number } | null;
-  /** The music video itself. YouTube requires the player to stay visible. */
-  player: ReactNode;
-  fallbackArt: string;
   qr: string;
 }
 
-function clockText(seconds: number) {
-  const s = Math.max(0, Math.floor(seconds));
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-}
-
 export function BreakScreen(props: Props) {
-  const { billboard, logo, items, cursorRef, shownOnceRef, vote, next, track, player, fallbackArt, qr } = props;
+  const { billboard, logo, items, cursorRef, shownOnceRef, vote, next, qr } = props;
   const [messageTurn, setMessageTurn] = useState(false);
 
   const messages = items.filter((i) => !shownOnceRef.current.has(i.id));
@@ -80,14 +72,13 @@ export function BreakScreen(props: Props) {
   }, [beat, holdSeconds, messages.length === 0]);
 
   const biggestBin = vote ? Math.max(1, ...vote.distribution) : 1;
-  const progress = track && track.duration > 0 ? Math.min(1, track.current / track.duration) : 0;
 
   return (
-    <div className={`brk${billboard ? ' brk--billboard' : ''}`}>
+    <div className="brk">
       <header className="brk-head">
         <img src={logo} alt="MOE TABERNA" className="brk-logo" />
         <div className="brk-head-right">
-          <span className="brk-kicker">{billboard ? 'Karaoke los miércoles y jueves' : 'Entre canción y canción'}</span>
+          {!billboard && <span className="brk-kicker">Entre canción y canción</span>}
           {vote && (
             <span className={`brk-clock${vote.secondsLeft <= VOTE_LOCK_SECONDS ? ' urgent' : ''}`}>
               {vote.secondsLeft}s
@@ -154,39 +145,20 @@ export function BreakScreen(props: Props) {
         ) : null}
       </section>
 
-      <aside className="brk-side">
-        <div className="brk-player">
-          <div className="brk-cover">{player ?? <img src={fallbackArt} alt="" />}</div>
-          {track && (
-            <>
-              <div className="brk-track">{track.title}</div>
-              <div className="brk-artist">{track.artist}</div>
-              <div className="brk-progress">
-                <i style={{ transform: `scaleX(${progress})` }} />
-              </div>
-              <div className="brk-times">
-                <span>{clockText(track.current)}</span>
-                <span>{track.duration > 0 ? clockText(track.duration) : ''}</span>
-              </div>
-            </>
-          )}
-        </div>
-
-        {vote && (
-          <div className="brk-vote">
-            <img src={qr} alt="QR para votar" className="brk-qr" />
-            <div>
-              <strong className="brk-score">
-                {vote.averageVote != null ? `★ ${vote.averageVote.toFixed(1)}` : '★ —'}
-              </strong>
-              <span className="brk-votes">
-                {vote.voteCount} {vote.voteCount === 1 ? 'voto' : 'votos'}
-              </span>
-              <span className="brk-scan">Escanea y vota</span>
-            </div>
+      {vote && (
+        <div className="brk-vote">
+          <img src={qr} alt="QR para votar" className="brk-qr" />
+          <div>
+            <strong className="brk-score">
+              {vote.averageVote != null ? `★ ${vote.averageVote.toFixed(1)}` : '★ —'}
+            </strong>
+            <span className="brk-votes">
+              {vote.voteCount} {vote.voteCount === 1 ? 'voto' : 'votos'}
+            </span>
+            <span className="brk-scan">Escanea y vota</span>
           </div>
-        )}
-      </aside>
+        </div>
+      )}
     </div>
   );
 }

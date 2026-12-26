@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence } from 'motion/react';
 import { cleanSongTitle, singerInitials } from '@karaokebo/shared';
 import stageWide from '../assets/stage.webp';
 import logo from '../assets/logo.webp';
@@ -6,6 +7,7 @@ import wordmarkHero from '../assets/wordmark.webp';
 import elianaPose from '../assets/crew/eliana-02.webp';
 import elpirataPose from '../assets/crew/elpirata-04.webp';
 
+import { BreakPlayer } from '../components/BreakPlayer';
 import { BreakScreen, type ScreenSliderItem } from '../components/BreakScreen';
 import { pickDuo } from '../lib/duo';
 import { API_URL } from '../lib/config';
@@ -663,8 +665,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // - Always visible if idle (!nowPlaying)
   // - Always visible when upcoming songs are in queue
   // - Or when cursor hovers near sidebar or during error/fallback
-  const showList =
-    !(billboard && !nowPlaying) && (!nowPlaying || upcoming.length > 0 || sidebarHovered || Boolean(playbackError));
+  const showList = !nowPlaying || upcoming.length > 0 || sidebarHovered || Boolean(playbackError);
+  // On a billboard night the column holds the karaoke days instead of the list.
+  const listOff = billboard && !nowPlaying;
 
   const voting = data?.voting ?? null;
   const tally = voting?.tally ?? null;
@@ -873,7 +876,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               cursorRef={messageCursorRef}
               shownOnceRef={shownOnceRef}
               qr={activeQr}
-              fallbackArt={duoPose}
               vote={
                 voting
                   ? {
@@ -903,27 +905,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                       title: nextUp.title,
                     }
                   : null
-              }
-              track={
-                breakVideo
-                  ? {
-                      title: breakName.length ? breakName.join(' — ') : breakArtist,
-                      artist: breakName.length ? breakArtist : 'MOE TV',
-                      ...breakTime,
-                    }
-                  : null
-              }
-              player={
-                breakVideo ? (
-                  <iframe
-                    key={`${breakVideo.trackId ?? breakVideo.youtubeVideoId}_${interludeNonce}`}
-                    ref={interludePlayerRef}
-                    src={`https://www.youtube.com/embed/${breakVideo.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}${breakVideo.startAt ? `&start=${breakVideo.startAt}` : ''}`}
-                    title={breakVideo.title}
-                    allow="autoplay; encrypted-media"
-                    onLoad={onInterludeLoad}
-                  />
-                ) : null
               }
             />
           )}
@@ -989,75 +970,104 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
       {/* Dynamic Sidebar: "La Lista" (First 15s & Last 15s) */}
       <aside className={`board-queue-sidebar ${showList ? 'visible' : 'hidden'}`}>
-        <div className="board-queue-header">
-          <div className="board-queue-title-wrap">
-            <h1>⚡ LA LISTA</h1>
-            {upcoming.length > 0 && (
-              <span className="board-queue-count-pill">{upcoming.length} {upcoming.length === 1 ? 'turno' : 'turnos'}</span>
-            )}
+        {listOff ? (
+          <div className="board-offnight">
+            <img src={duoPose} alt="" className="board-empty-duo" />
+            <strong>Karaoke los miércoles y jueves</strong>
           </div>
-          {availableVenues.length > 1 ? (
-            <select
-              value={selectedVenue}
-              onChange={(e) => setSelectedVenue(e.target.value)}
-              className="board-venue-select"
-            >
-              {availableVenues.map((v) => (
-                <option key={v.id} value={v.slug || v.id}>
-                  {v.name}
-                </option>
-              ))}
-            </select>
-          ) : null}
-        </div>
-
-        {error && <div className="msg-error" style={{ fontSize: '0.8rem', padding: '6px 8px' }}>{error}</div>}
-
-        <div className="board-rows">
-          {upcoming.length === 0 ? (
-            <div className="board-empty-lista">
-              <img src={duoPose} alt="Moe's Motte" className="board-empty-duo" />
-              <strong>La Lista está libre</strong>
-              <p>Sé el primero en pedir canción y abrir el escenario</p>
-            </div>
-          ) : (
-            upcoming.map((entry, i) => (
-              <div className={`board-row rank-${i + 1}`} key={entry.id}>
-                <div className={`board-row-rank-badge pos-${i + 1}`}>
-                  <span className="rank-num">{i + 1}</span>
-                  {i === 0 && <span className="rank-next-label">SIGUIENTE</span>}
-                </div>
-                <div className="board-row-text">
-                  <div className="board-row-name">
-                    <SingerFace name={entry.singerName} avatar={entry.singerAvatar} size={28} />
-                    <span className="singer-label">🎤 {entry.singerName || 'Cantante'}</span>
-                    <span className="table-chip">{seatOf(entry)}</span>
-                    {entry.mode !== 'SOLO' && (
-                      <span className={`board-row-mode ${entry.mode === 'BATTLE' ? 'battle' : 'duo'}`}>
-                        {entry.mode === 'BATTLE' ? '⚔️ BATTLE' : '👥 DÚO'}
-                      </span>
-                    )}
-                  </div>
-                  <div className="board-row-song">🎵 {cleanSongTitle(entry.title)}</div>
-                </div>
-                {entry.eta && i !== 0 && (
-                  <span className="board-row-eta">{entry.eta}</span>
+        ) : (
+          <>
+            <div className="board-queue-header">
+              <div className="board-queue-title-wrap">
+                <h1>⚡ LA LISTA</h1>
+                {upcoming.length > 0 && (
+                  <span className="board-queue-count-pill">{upcoming.length} {upcoming.length === 1 ? 'turno' : 'turnos'}</span>
                 )}
               </div>
-            ))
-          )}
-        </div>
-
-        {/* Only when the stage has no QR of its own: one code on the TV at a time. */}
-        {((interludeMode && !voting) || playbackError) && (
-          <div className="board-cta">
-            {activeQr && <img src={activeQr} alt="QR para cantar" className="board-cta-qr-thumb" />}
-            <div className="board-cta-text">
-              <div>Escanea para entrar a <strong>La Lista</strong></div>
-              <span className="board-cta-brand">moe.clubemkt.digital</span>
+              {availableVenues.length > 1 ? (
+                <select
+                  value={selectedVenue}
+                  onChange={(e) => setSelectedVenue(e.target.value)}
+                  className="board-venue-select"
+                >
+                  {availableVenues.map((v) => (
+                    <option key={v.id} value={v.slug || v.id}>
+                      {v.name}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
             </div>
-          </div>
+
+            {error && <div className="msg-error" style={{ fontSize: '0.8rem', padding: '6px 8px' }}>{error}</div>}
+
+            <div className="board-rows">
+              {upcoming.length === 0 ? (
+                <div className="board-empty-lista">
+                  <img src={duoPose} alt="Moe's Motte" className="board-empty-duo" />
+                  <strong>La Lista está libre</strong>
+                  <p>Sé el primero en pedir canción y abrir el escenario</p>
+                </div>
+              ) : (
+                upcoming.map((entry, i) => (
+                  <div className={`board-row rank-${i + 1}`} key={entry.id}>
+                    <div className={`board-row-rank-badge pos-${i + 1}`}>
+                      <span className="rank-num">{i + 1}</span>
+                      {i === 0 && <span className="rank-next-label">SIGUIENTE</span>}
+                    </div>
+                    <div className="board-row-text">
+                      <div className="board-row-name">
+                        <SingerFace name={entry.singerName} avatar={entry.singerAvatar} size={28} />
+                        <span className="singer-label">🎤 {entry.singerName || 'Cantante'}</span>
+                        <span className="table-chip">{seatOf(entry)}</span>
+                        {entry.mode !== 'SOLO' && (
+                          <span className={`board-row-mode ${entry.mode === 'BATTLE' ? 'battle' : 'duo'}`}>
+                            {entry.mode === 'BATTLE' ? '⚔️ BATTLE' : '👥 DÚO'}
+                          </span>
+                        )}
+                      </div>
+                      <div className="board-row-song">🎵 {cleanSongTitle(entry.title)}</div>
+                    </div>
+                    {entry.eta && i !== 0 && (
+                      <span className="board-row-eta">{entry.eta}</span>
+                    )}
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Only when the stage has no QR of its own: one code on the TV at a time. */}
+            {((interludeMode && !voting) || playbackError) && (
+              <div className="board-cta">
+                {activeQr && <img src={activeQr} alt="QR para cantar" className="board-cta-qr-thumb" />}
+                <div className="board-cta-text">
+                  <div>Escanea para entrar a <strong>La Lista</strong></div>
+                  <span className="board-cta-brand">moe.clubemkt.digital</span>
+                </div>
+              </div>
+            )}
+          </>
         )}
+
+        <AnimatePresence>
+          {breakVideo && (
+            <BreakPlayer
+              key="dock"
+              title={breakName.length ? breakName.join(' — ') : breakArtist}
+              artist={breakName.length ? breakArtist : 'MOE TV'}
+              {...breakTime}
+            >
+              <iframe
+                key={`${breakVideo.trackId ?? breakVideo.youtubeVideoId}_${interludeNonce}`}
+                ref={interludePlayerRef}
+                src={`https://www.youtube.com/embed/${breakVideo.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}${breakVideo.startAt ? `&start=${breakVideo.startAt}` : ''}`}
+                title={breakVideo.title}
+                allow="autoplay; encrypted-media"
+                onLoad={onInterludeLoad}
+              />
+            </BreakPlayer>
+          )}
+        </AnimatePresence>
       </aside>
     </div>
   );

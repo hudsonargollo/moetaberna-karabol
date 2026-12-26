@@ -1224,6 +1224,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .board-queue-sidebar .board-rows {
   margin-top: 12px;
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -2081,15 +2082,16 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   inset: 0;
   z-index: 45;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 20rem);
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
+  grid-auto-rows: auto;
   gap: 1rem;
   padding: 1rem 1.25rem 1.25rem;
   background: radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--magenta) 16%, var(--bg)) 0%, var(--bg) 62%);
   color: var(--ink);
   animation: splashFadeIn 0.35s var(--ease-enter);
 }
-.brk-head { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.brk-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .brk-logo { height: 3.5rem; width: auto; }
 .brk-head-right { display: flex; align-items: center; gap: 1rem; }
 .brk-kicker { font: 700 1rem var(--font-body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
@@ -2127,13 +2129,13 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .brk-who { display: flex; align-items: center; justify-content: center; gap: 0.75rem; font: 800 1.9rem var(--font-display); }
 .brk-song { max-width: 100%; font-size: 1.25rem; color: var(--ink-soft); }
 .brk-song--big { font-size: 2rem; }
-.brk-options { display: flex; flex-direction: column; gap: 0.4rem; width: 100%; margin-top: 0.5rem; }
+.brk-options { display: flex; flex-direction: column; gap: 0.3rem; width: 100%; margin-top: 0.25rem; }
 .brk-opt {
   display: grid;
   grid-template-columns: 2rem 8rem 1fr 3ch;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.45rem 1rem;
+  padding: 0.25rem 1rem;
   background: var(--surface-2);
   border-radius: var(--corner-md);
 }
@@ -2159,9 +2161,8 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .brk-concert-date { font: 800 clamp(1.25rem, 2vw, 2.25rem)/1.2 var(--font-display); color: var(--gold); }
 .brk-concert-date::first-letter { text-transform: uppercase; }
 
-.brk-side { display: flex; flex-direction: column; justify-content: center; gap: 1rem; min-height: 0; }
 .brk-player { padding: 0.9rem; }
-.brk-cover { aspect-ratio: 16 / 9; overflow: hidden; background: #000; border-radius: var(--corner-md); }
+.brk-cover { width: 100%; aspect-ratio: 16 / 9; min-height: 200px; overflow: hidden; background: #000; border-radius: var(--corner-md); }
 .brk-cover iframe, .brk-cover img { display: block; width: 100%; height: 100%; border: 0; object-fit: contain; }
 .brk-track, .brk-artist { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .brk-track { margin-top: 0.75rem; font: 800 1.35rem var(--font-display); }
@@ -2169,16 +2170,23 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .brk-progress { height: 0.35rem; margin-top: 0.75rem; overflow: hidden; background: rgba(255, 255, 255, 0.16); border-radius: var(--corner-full); }
 .brk-progress i { display: block; height: 100%; background: var(--gold); transform-origin: left; transition: transform 0.5s linear; }
 .brk-times { display: flex; justify-content: space-between; margin-top: 0.3rem; font-size: 1rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
-.brk-vote { display: flex; align-items: center; gap: 1rem; padding: 0.9rem; }
+.brk-vote { display: flex; align-items: center; justify-content: center; gap: 1.5rem; padding: 0.75rem; }
 .brk-vote div { display: flex; flex-direction: column; }
-.brk-qr { width: 9rem; height: 9rem; flex: none; padding: 4px; background: #fff; border-radius: var(--corner-sm); image-rendering: pixelated; }
+.brk-qr { width: 7.5rem; height: 7.5rem; flex: none; padding: 4px; background: #fff; border-radius: var(--corner-sm); image-rendering: pixelated; }
 .brk-score { font: 800 2.25rem/1.1 var(--font-display); color: var(--gold); }
 .brk-votes { color: var(--ink-soft); font-size: 1rem; }
 .brk-scan { margin-top: 0.4rem; font: 800 1.1rem var(--font-display); }
 
-/* 392px keeps the video at least 200px tall, the smallest YouTube allows. */
-.brk--billboard { grid-template-columns: minmax(0, 1fr) max(392px, 22vw); }
-.brk--billboard .brk-side { justify-content: flex-end; }
+/* The mini-player docked at the bottom of La Lista's column. It clips while it
+   slides; the list above gives up the room. */
+.board-dock { flex: none; margin-top: auto; overflow: hidden; }
+.board-dock .brk-player { margin-top: 12px; }
+/* With the player docked the list is shorter: fade the row it cuts. */
+.board-queue-sidebar:has(.board-dock) .board-rows { mask-image: linear-gradient(#000 calc(100% - 2.5rem), transparent); }
+.board-queue-sidebar:has(.board-dock) .board-empty-lista { padding: 8px 16px; }
+.board-queue-sidebar:has(.board-dock) .board-empty-duo { height: 13vh; }
+.board-offnight { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; text-align: center; overflow: hidden; }
+.board-offnight strong { max-width: 14ch; font: 800 1.5rem/1.2 var(--font-display); color: var(--gold); }
 .brk-house-logo { width: min(32rem, 70%); height: auto; }
 
 /* In the break the sound button sits in the header beside the logo, clear of the cards. */
