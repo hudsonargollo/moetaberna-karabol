@@ -250,6 +250,15 @@ const music = (venueId: string, path = '') => `/music/${encodeURIComponent(venue
 const playlist = (venueId: string, listId: string, path = '') =>
   music(venueId, `/playlists/${encodeURIComponent(listId)}${path}`);
 
+export type ScreenMode = 'karaoke' | 'billboard';
+
+export interface TonightMode {
+  mode: ScreenMode;
+  automatic: ScreenMode;
+  /** Set when staff changed tonight by hand. */
+  override: ScreenMode | null;
+}
+
 export const api = {
   login: (identifier: string, password: string) =>
     request<{ token: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }),
@@ -366,6 +375,9 @@ export const api = {
     request<void>(playlist(venueId, listId, `/tracks/${encodeURIComponent(trackId)}`), { method: 'DELETE' }),
   orderTracks: (venueId: string, listId: string, order: string[]) =>
     request<void>(playlist(venueId, listId, '/order'), { method: 'PUT', body: JSON.stringify({ order }) }),
+  tonightMode: (venueId: string) => request<TonightMode>(`/queue/${encodeURIComponent(venueId)}/mode`),
+  setTonightMode: (venueId: string, mode: ScreenMode | null) =>
+    request<TonightMode>(`/queue/${encodeURIComponent(venueId)}/mode`, { method: 'PUT', body: JSON.stringify({ mode }) }),
   playTrack: (venueId: string, trackId: string) =>
     request<void>(music(venueId, '/play'), { method: 'POST', body: JSON.stringify({ trackId }) }),
   setPlaylistDay: (venueId: string, day: number, playlistId: string) =>

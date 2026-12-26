@@ -103,6 +103,8 @@ model Venue {
   silverDiscountPercent Int     @default(20)
   bronzeDiscountPercent Int     @default(10)
   logoUrl             String?
+  screenMode          String? // staff override for one night: 'karaoke' | 'billboard'
+  screenModeNight     String? // bar night (YYYY-MM-DD) the override belongs to
   createdAt           DateTime @default(now())
 
   tables Table[]

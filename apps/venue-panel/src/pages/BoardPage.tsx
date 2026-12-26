@@ -46,6 +46,8 @@ interface BoardVoting {
 }
 
 interface BoardData {
+  /** Karaoke night, or the concert billboard. */
+  mode?: 'karaoke' | 'billboard';
   venueName: string;
   venueSlug?: string;
   logoUrl: string | null;
@@ -258,10 +260,13 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // The stage is dark between songs while a ballot is open, so this is the window
   // the interlude fills. Derived from the queue alone, never a local timer: a clock
   // here could advance the next singer while the server still holds the stage.
-  const interludeMode = !nowPlaying && upcoming.length > 0;
+  // Not a karaoke night: concert posters and the playlist, unless staff put a
+  // song on stage themselves.
+  const billboard = data?.mode === 'billboard';
+  const interludeMode = !billboard && !nowPlaying && upcoming.length > 0;
 
-  // Between singers: a ballot is open, or songs are waiting for the stage.
-  const breakMode = !nowPlaying && (interludeMode || Boolean(data?.voting));
+  // Between singers (a ballot is open, or songs are waiting), or billboard night.
+  const breakMode = !nowPlaying && (billboard || interludeMode || Boolean(data?.voting));
 
   // Asked again on every board poll, so a change from the Música tab reaches the
   // TV mid-break. The same track keeps the same object: the player is not reloaded.
@@ -321,7 +326,13 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   /** The break track finished, or YouTube refused to play it. */
   const nextBreakTrack = async (failed: boolean) => {
     const track = interludeRef.current;
-    if (!track?.trackId) {
+    if (!track) {
+      // Borrowed from MOE TV: on to its next video.
+      setIdleIndex((i) => i + 1);
+      setInterludeNonce((n) => n + 1);
+      return;
+    }
+    if (!track.trackId) {
       // Curated track: replay rather than leave YouTube's suggestions on the TV.
       if (!failed) setInterludeNonce((n) => n + 1);
       return;
@@ -652,7 +663,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // - Always visible if idle (!nowPlaying)
   // - Always visible when upcoming songs are in queue
   // - Or when cursor hovers near sidebar or during error/fallback
-  const showList = !nowPlaying || upcoming.length > 0 || sidebarHovered || Boolean(playbackError);
+  const showList =
+    !(billboard && !nowPlaying) && (!nowPlaying || upcoming.length > 0 || sidebarHovered || Boolean(playbackError));
 
   const voting = data?.voting ?? null;
   const tally = voting?.tally ?? null;
@@ -855,6 +867,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
           {breakMode && (
             <BreakScreen
+              billboard={billboard && !voting}
               logo={data?.logoUrl || wordmarkHero}
               items={screenItems}
               cursorRef={messageCursorRef}
@@ -879,7 +892,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   : null
               }
               next={
-                nextUp
+                nextUp && !billboard
                   ? {
                       who: (
                         <>

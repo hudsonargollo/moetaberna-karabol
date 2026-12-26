@@ -1170,7 +1170,8 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 
 .board-queue-sidebar.hidden {
   transform: translateX(100%);
-  margin-right: -340px;
+  /* Its full width, or a black strip stays behind on a 1080p TV. */
+  margin-right: calc(-1 * clamp(280px, 28vw, 26rem));
   opacity: 0;
   pointer-events: none;
 }
@@ -2174,6 +2175,11 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .brk-score { font: 800 2.25rem/1.1 var(--font-display); color: var(--gold); }
 .brk-votes { color: var(--ink-soft); font-size: 1rem; }
 .brk-scan { margin-top: 0.4rem; font: 800 1.1rem var(--font-display); }
+
+/* 392px keeps the video at least 200px tall, the smallest YouTube allows. */
+.brk--billboard { grid-template-columns: minmax(0, 1fr) max(392px, 22vw); }
+.brk--billboard .brk-side { justify-content: flex-end; }
+.brk-house-logo { width: min(32rem, 70%); height: auto; }
 
 /* In the break the sound button sits in the header beside the logo, clear of the cards. */
 .board-sound-btn.board-sound-btn--break { top: 1.1rem; bottom: auto; left: 9rem; right: auto; z-index: 46; }

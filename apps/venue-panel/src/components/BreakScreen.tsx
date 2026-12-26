@@ -5,6 +5,7 @@ import { showDateText } from '../lib/poster';
 
 // The break between singers: the vote, the bar's messages and posters take
 // turns on the left; the music video, score and QR stay put on the right.
+// On a night without karaoke the same screen is the billboard.
 
 const VOTE_SECONDS = 12;
 const NEXT_SECONDS = 8;
@@ -22,6 +23,8 @@ export interface ScreenSliderItem {
 }
 
 interface Props {
+  /** Not a karaoke night: posters big, the player in a corner. */
+  billboard?: boolean;
   logo: string;
   items: ScreenSliderItem[];
   // Both live in the board so the rotation carries on from one break to the next.
@@ -49,7 +52,7 @@ function clockText(seconds: number) {
 }
 
 export function BreakScreen(props: Props) {
-  const { logo, items, cursorRef, shownOnceRef, vote, next, track, player, fallbackArt, qr } = props;
+  const { billboard, logo, items, cursorRef, shownOnceRef, vote, next, track, player, fallbackArt, qr } = props;
   const [messageTurn, setMessageTurn] = useState(false);
 
   const messages = items.filter((i) => !shownOnceRef.current.has(i.id));
@@ -80,11 +83,11 @@ export function BreakScreen(props: Props) {
   const progress = track && track.duration > 0 ? Math.min(1, track.current / track.duration) : 0;
 
   return (
-    <div className="brk">
+    <div className={`brk${billboard ? ' brk--billboard' : ''}`}>
       <header className="brk-head">
         <img src={logo} alt="MOE TABERNA" className="brk-logo" />
         <div className="brk-head-right">
-          <span className="brk-kicker">Entre canción y canción</span>
+          <span className="brk-kicker">{billboard ? 'Karaoke los miércoles y jueves' : 'Entre canción y canción'}</span>
           {vote && (
             <span className={`brk-clock${vote.secondsLeft <= VOTE_LOCK_SECONDS ? ' urgent' : ''}`}>
               {vote.secondsLeft}s
@@ -142,6 +145,11 @@ export function BreakScreen(props: Props) {
             <h2 className="brk-title">A continuación</h2>
             <div className="brk-who">{next.who}</div>
             <div className="brk-song brk-song--big">{cleanSongTitle(next.title)}</div>
+          </div>
+        ) : billboard ? (
+          <div key="house" className="brk-slide">
+            <img src={logo} alt="" className="brk-house-logo" />
+            <p className="brk-message">Buena música, buena noche.</p>
           </div>
         ) : null}
       </section>

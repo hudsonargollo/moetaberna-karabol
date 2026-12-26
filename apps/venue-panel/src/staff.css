@@ -221,3 +221,9 @@
 .app-shell .tv-preview .tv-concert img { width: auto; max-width: 50%; }
 .app-shell .tv-concert div { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .app-shell .tv-concert span { color: var(--gold); font: 700 var(--text-body) var(--font-body); }
+
+/* ---- tonight's TV mode ---- */
+.tonight { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.tonight h2 { margin: 0 0 0.25rem; font-size: 1.15rem; }
+.tonight p { margin: 0; }
+.tonight-options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
