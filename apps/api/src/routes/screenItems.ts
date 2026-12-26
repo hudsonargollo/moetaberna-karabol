@@ -1,11 +1,11 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { INTERLUDE_TRACKS, pickInterludeTrack } from '@karaokebo/shared';
+import { BANNED_MUSIC_MESSAGE, INTERLUDE_TRACKS, pickInterludeTrack } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middleware/tenant.js';
 import { barNight, showNight, venueClock } from '../utils/venueClock.js';
-import { searchKaraoke } from '../services/youtubeClient.js';
+import { isBannedVideo, searchKaraoke } from '../services/youtubeClient.js';
 
 // The bar's screens content: text, image and concert items that cycle while the
 // room votes, and videos that play when the list is empty. Staff manage them from the
@@ -148,6 +148,9 @@ screenItemsRouter.post('/:tenantId', ...staffScope, async (req, res) => {
 
   const venueId = req.tenantId!;
   const { kind, text, imageUrl, videoId, durationSec, eventDate, active = true, sortOrder = 0 } = parsed.data;
+  if (kind === 'VIDEO' && (await isBannedVideo(extractVideoId(videoId!)!))) {
+    return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
+  }
   // A concert's lifetime is its date, not a night slot.
   const scope = kind === 'CONCERT' ? 'PERSISTENT' : (parsed.data.scope ?? 'PERSISTENT');
   const night = showNight(venueClock().day);
@@ -186,6 +189,9 @@ screenItemsRouter.patch('/:tenantId/:id', ...staffScope, async (req, res) => {
 
   if (nextKind === 'VIDEO' && videoId !== undefined && !extractVideoId(videoId)) {
     return res.status(400).json({ error: 'Un video necesita un enlace de YouTube válido' });
+  }
+  if (nextKind === 'VIDEO' && videoId !== undefined && (await isBannedVideo(extractVideoId(videoId)!))) {
+    return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
   }
 
   if (
@@ -261,7 +267,9 @@ const IDLE_QUALIFIER = 'official video';
 screenItemsRouter.get('/:tenantId/idle', requireBoardAccess, async (req, res) => {
   const venueId = req.tenantId!;
   const { night, items } = await activeScreenItems(venueId);
-  const staffVideos = items.filter((i) => i.kind === 'VIDEO' && i.videoId);
+  const saved = items.filter((i) => i.kind === 'VIDEO' && i.videoId);
+  const banned = await Promise.all(saved.map((v) => isBannedVideo(v.videoId!)));
+  const staffVideos = saved.filter((_, i) => !banned[i]);
 
   if (staffVideos.length > 0) {
     return res.json({ source: 'admin', videos: staffVideos.map((v) => ({ youtubeVideoId: v.videoId! })) });

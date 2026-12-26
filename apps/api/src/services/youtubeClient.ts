@@ -1,6 +1,8 @@
 import { env } from '../config/env.js';
 import { redis, RedisKeys } from '../config/redis.js';
-import { cleanSongTitle } from '@karaokebo/shared';
+import { cleanSongTitle, isBannedMusic } from '@karaokebo/shared';
+
+const allowed = (song: { title: string; channelTitle: string }) => !isBannedMusic(song.title, song.channelTitle);
 
 /**
  * 3.1 YouTube Integration & Quota Protection Engine
@@ -126,7 +128,7 @@ export async function searchLocalCatalog(query: string): Promise<YoutubeSearchRe
     console.warn('[youtube] error reading dynamic catalog from redis, using seed only', err);
   }
 
-  const allCandidates = Array.from(candidatesMap.values());
+  const allCandidates = Array.from(candidatesMap.values()).filter(allowed);
 
   // If query is empty or "*", return top songs from catalog
   if (!normQuery || normQuery === '*') {
@@ -278,6 +280,12 @@ export async function checkPlayability(videoIds: string[]): Promise<Record<strin
  * offered when the quota runs out — official videos do not belong in it.
  */
 export async function searchKaraoke(query: string, qualifier = 'karaoke'): Promise<YoutubeSearchResult[]> {
+  if (isBannedMusic(query)) return [];
+  // Filtered on the way out, so results cached or catalogued earlier are covered too.
+  return (await searchAny(query, qualifier)).filter(allowed);
+}
+
+async function searchAny(query: string, qualifier: string): Promise<YoutubeSearchResult[]> {
   const normalized = query.trim().toLowerCase().replace(/\s+/g, ' ');
   const cacheKey = RedisKeys.ytSearch(qualifier === 'karaoke' ? normalized : `${normalized}::${qualifier}`);
   const persistentCatalog = qualifier === 'karaoke';
@@ -417,6 +425,7 @@ export async function findAlternativeKaraoke(
 
         const candidates = data.items
           .filter((item) => item.id.videoId && !normExcluded.has(item.id.videoId))
+          .filter((item) => !isBannedMusic(item.snippet.title, item.snippet.channelTitle))
           .map((item) => ({
             youtubeVideoId: item.id.videoId!,
             title: item.snippet.title,
@@ -469,6 +478,37 @@ const toRef = (id: string, item: SnippetItem): VideoRef => ({
 export async function videoRef(videoId: string): Promise<VideoRef | null> {
   const data = await ytGet<{ items: SnippetItem[] }>('videos', { part: 'snippet', id: videoId });
   return data.items[0] ? toRef(videoId, data.items[0]) : null;
+}
+
+/**
+ * The house rule for one video id. The title a client sends proves nothing, so
+ * the catalog (or YouTube, one quota unit, remembered) is asked what it really
+ * is. If neither can say, the texts at hand decide.
+ */
+export async function isBannedVideo(videoId: string, ...texts: (string | null | undefined)[]): Promise<boolean> {
+  if (isBannedMusic(...texts)) return true;
+  const verdictAt = `yt:banned:${videoId}`;
+  const cached = await redis.get(verdictAt);
+  if (cached) return cached === '1';
+  let names: string[];
+  const known = await redis.get(RedisKeys.ytCatalogSong(videoId));
+  if (known) {
+    const song = JSON.parse(known) as YoutubeSearchResult;
+    names = [song.title, song.channelTitle];
+  } else {
+    try {
+      const ref = await videoRef(videoId);
+      if (!ref) return false;
+      names = [ref.title, ref.artist ?? ''];
+    } catch (err) {
+      if (!(err instanceof YoutubeUnavailableError)) throw err;
+      return false;
+    }
+  }
+  const banned = isBannedMusic(...names);
+  // Short enough that a word added to the list applies the same night.
+  await redis.set(verdictAt, banned ? '1' : '0', 'EX', 60 * 60);
+  return banned;
 }
 
 /** The playable videos of a public or unlisted YouTube playlist, in its order. */

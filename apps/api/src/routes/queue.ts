@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import jwt from 'jsonwebtoken';
-import { SocketEvent, cleanSongTitle } from '@karaokebo/shared';
+import { BANNED_MUSIC_MESSAGE, SocketEvent, cleanSongTitle, isBannedMusic } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middleware/tenant.js';
 import { tenantRedis } from '../services/tenantRedis.js';
@@ -10,7 +10,7 @@ import { env } from '../config/env.js';
 import { redis, RedisKeys } from '../config/redis.js';
 import { requireAuth, requireRole, signBoardToken, optionalAuth } from '../middleware/auth.js';
 import { QueueEngine } from '../services/queueEngine.js';
-import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke } from '../services/youtubeClient.js';
+import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke, isBannedVideo } from '../services/youtubeClient.js';
 import { currentInterlude } from '../services/interlude.js';
 import { screenModeFor, setScreenMode } from '../services/screenMode.js';
 import { boardTrack, currentTrack, lineupForTonight } from '../services/music.js';
@@ -118,17 +118,26 @@ async function advanceVenue(
     // rebuild the rotation from what is actually pending and look again.
     const fresh = await prisma.queueEntry.findUnique({
       where: { id: next.queueEntryId },
-      select: { id: true, status: true },
+      select: { id: true, status: true, title: true },
     });
-    if (fresh?.status === 'PENDING') return startEntry(venueId, fresh.id);
+    // A song queued before the house rule is skipped, never staged.
+    if (fresh?.status === 'PENDING') {
+      if (!isBannedMusic(fresh.title)) return startEntry(venueId, fresh.id);
+      await prisma.queueEntry.update({ where: { id: fresh.id }, data: { status: 'SKIPPED' } });
+    }
     await resyncQueue(venueId);
   }
 
-  const pendingPg = await prisma.queueEntry.findFirst({
+  const pendingPg = await prisma.queueEntry.findMany({
     where: { venueId, status: 'PENDING' },
     orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    select: { id: true, title: true },
   });
-  return pendingPg ? startEntry(venueId, pendingPg.id) : null;
+  for (const entry of pendingPg) {
+    if (!isBannedMusic(entry.title)) return startEntry(venueId, entry.id);
+    await prisma.queueEntry.update({ where: { id: entry.id }, data: { status: 'SKIPPED' } });
+  }
+  return null;
 }
 
 const requestSchema = z.object({
@@ -244,6 +253,10 @@ queueRouter.post(
     } catch (err) {
       if (!(err instanceof YoutubeUnavailableError)) throw err;
       console.warn('[queue] could not verify playability, allowing', youtubeVideoId, err.message);
+    }
+
+    if (await isBannedVideo(youtubeVideoId, title)) {
+      return res.status(422).json({ error: BANNED_MUSIC_MESSAGE, reason: 'genre' });
     }
 
     const cleanedTitle = cleanSongTitle(title);
@@ -580,7 +593,7 @@ queueRouter.get(
       where: { venueId, createdAt: { gte: since } },
       _count: { _all: true },
       orderBy: { _count: { youtubeVideoId: 'desc' } },
-      take: 3,
+      take: 20,
     });
     const popular = await Promise.all(
       rows.map(async (row) => {
@@ -592,7 +605,7 @@ queueRouter.get(
         return { youtubeVideoId: row.youtubeVideoId, title: latest?.title ?? '', count: row._count._all };
       }),
     );
-    return res.json(popular);
+    return res.json(popular.filter((song) => !isBannedMusic(song.title)).slice(0, 3));
   },
 );
 
@@ -1025,6 +1038,8 @@ queueRouter.post('/:tenantId/entries', ...staffQueueScope, async (req, res) => {
     console.warn('[queue/staff] could not verify playability, allowing', youtubeVideoId, err.message);
   }
 
+  if (await isBannedVideo(youtubeVideoId, title)) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
+
   // `head` sorts ahead of everything queued: the lowest position minus one.
   // resyncQueue() turns that into a clean 0..n-1 right after.
   const top = await prisma.queueEntry.findFirst({
@@ -1069,6 +1084,7 @@ queueRouter.patch('/:tenantId/entries/:queueEntryId', ...staffQueueScope, async 
   if (!entry) return res.status(404).json({ error: 'Canción no encontrada en este bar.' });
 
   const data: Record<string, unknown> = {};
+  if (isBannedMusic(parsed.data.title)) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
   if (parsed.data.title) data.title = cleanSongTitle(parsed.data.title);
   if (parsed.data.mode) data.mode = parsed.data.mode;
 
@@ -1084,6 +1100,7 @@ queueRouter.patch('/:tenantId/entries/:queueEntryId', ...staffQueueScope, async 
       } catch (err) {
         if (!(err instanceof YoutubeUnavailableError)) throw err;
       }
+      if (await isBannedVideo(youtubeVideoId)) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
       data.youtubeVideoId = youtubeVideoId;
     }
   }
