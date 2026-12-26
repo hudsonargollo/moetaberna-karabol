@@ -70,12 +70,20 @@ export function BreakScreen(props: Props) {
     return () => clearTimeout(timer);
   }, [beat, holdSeconds, messages.length === 0]);
 
+  // The billboard's resting slide is the big logo: the header one steps aside.
+  const bigLogo = Boolean(billboard && !message && !vote && !next);
   const biggestBin = vote ? Math.max(1, ...vote.distribution) : 1;
 
   return (
     <div className="brk">
       <header className="brk-head">
-        <img src={logo} alt="MOE TABERNA" className="brk-logo" />
+        <img
+          src={logo}
+          alt={bigLogo ? '' : 'MOE TABERNA'}
+          aria-hidden={bigLogo}
+          className="brk-logo"
+          style={bigLogo ? { visibility: 'hidden' } : undefined}
+        />
         <div className="brk-head-right">
           {!billboard && <span className="brk-kicker">Entre canción y canción</span>}
           {vote && (
@@ -138,7 +146,7 @@ export function BreakScreen(props: Props) {
           </div>
         ) : billboard ? (
           <div key="house" className="brk-slide">
-            <img src={logo} alt="" className="brk-house-logo" />
+            <img src={logo} alt="MOE TABERNA" className="brk-house-logo" />
             <p className="brk-message">Buena música, buena noche.</p>
           </div>
         ) : null}
