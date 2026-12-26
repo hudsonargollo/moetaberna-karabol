@@ -60,6 +60,10 @@ interface InterludeTrack {
   youtubeVideoId: string;
   title: string;
   label: string;
+  /** Set when the track comes from the staff's lineup (the Música tab). */
+  trackId?: string;
+  /** Seconds in: where the previous break left this track. */
+  startAt?: number;
 }
 
 // The singer's own face. A patron who never added a photo stays a pair of
@@ -134,7 +138,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const [showSplash, setShowSplash] = useState<boolean>(false);
 
   // The between-songs track, so the room is never silent while the ballot is open.
-  const [interlude, setInterlude] = useState<InterludeTrack | null>(null);
+  // undefined = not asked yet this break; null = the bar has nothing queued.
+  const [interlude, setInterlude] = useState<InterludeTrack | null | undefined>(undefined);
   // Bumped when the interlude finishes before the window closes, to replay it
   // instead of leaving YouTube's suggested-videos wall on the TV.
   const [interludeNonce, setInterludeNonce] = useState(0);
@@ -171,6 +176,13 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const playerRef = useRef<HTMLIFrameElement | null>(null);
   const interludePlayerRef = useRef<HTMLIFrameElement | null>(null);
   const idlePlayerRef = useRef<HTMLIFrameElement | null>(null);
+  const interludeRef = useRef<InterludeTrack | null | undefined>(undefined);
+  interludeRef.current = interlude;
+  // The last lineup position sent to the bar, and the track already reported as
+  // over. The sequence drops poll answers that predate a track change.
+  const reportedRef = useRef<{ trackId: string; at: number }>({ trackId: '', at: 0 });
+  const endedTrackRef = useRef('');
+  const interludeSeqRef = useRef(0);
   const nowPlayingRef = useRef<BoardEntry | null>(null);
   const lastPlayedSongIdRef = useRef<string | null>(null);
   const isAdvancingRef = useRef<boolean>(false);
@@ -248,29 +260,90 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // here could advance the next singer while the server still holds the stage.
   const interludeMode = !nowPlaying && upcoming.length > 0;
 
+  // Between singers: a ballot is open, or songs are waiting for the stage.
+  const breakMode = !nowPlaying && (interludeMode || Boolean(data?.voting));
+
+  // Asked again on every board poll, so a change from the Música tab reaches the
+  // TV mid-break. The same track keeps the same object: the player is not reloaded.
   useEffect(() => {
-    if (!interludeMode || !selectedVenue) {
-      setInterlude(null);
+    if (!breakMode || !selectedVenue) {
+      setInterlude(undefined);
+      endedTrackRef.current = '';
       return;
     }
     let cancelled = false;
-    const headers: Record<string, string> = {};
-    const token = advanceTokenRef.current;
-    if (token) headers.Authorization = `Bearer ${token}`;
-    fetch(`${API_URL}/queue/${encodeURIComponent(selectedVenue)}/interlude`, { headers })
-      .then(async (res) => {
-        if (res.status === 204) return null;
-        if (!res.ok) return null;
-        return (await res.json()) as InterludeTrack;
-      })
-      .then((track) => !cancelled && setInterlude(track))
-      .catch(() => {
+    async function ask() {
+      const seq = interludeSeqRef.current;
+      try {
+        const token = advanceTokenRef.current;
+        const res = await fetch(`${API_URL}/queue/${encodeURIComponent(selectedVenue)}/interlude`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) return;
+        const track = res.status === 204 ? null : ((await res.json()) as InterludeTrack);
+        if (cancelled || seq !== interludeSeqRef.current) return;
+        setInterlude((prev) => {
+          if (!prev || !track) return track;
+          // A curated track (no trackId) is never swapped for another mid-break.
+          return prev.trackId === track.trackId ? prev : track;
+        });
+      } catch {
         /* no interlude is worse than no music, and the ballot still reads */
-      });
+      }
+    }
+    void ask();
+    const timer = setInterval(ask, POLL_MS);
     return () => {
       cancelled = true;
+      clearInterval(timer);
     };
-  }, [interludeMode, selectedVenue]);
+  }, [breakMode, selectedVenue]);
+
+  /** Tells the bar how far into the lineup track the TV is. */
+  const reportPosition = (seconds: number) => {
+    const trackId = interludeRef.current?.trackId;
+    if (!trackId || seconds < 1) return;
+    const last = reportedRef.current;
+    if (last.trackId === trackId && Math.abs(seconds - last.at) < 5) return;
+    reportedRef.current = { trackId, at: seconds };
+    postMusic('position', { trackId, seconds }).catch(() => {});
+  };
+
+  const postMusic = (action: 'position' | 'ended', body: object) => {
+    const token = advanceTokenRef.current;
+    return fetch(`${API_URL}/music/${encodeURIComponent(selectedVenue)}/${action}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+    });
+  };
+
+  /** The break track finished, or YouTube refused to play it. */
+  const nextBreakTrack = async (failed: boolean) => {
+    const track = interludeRef.current;
+    if (!track?.trackId) {
+      // Curated track: replay rather than leave YouTube's suggestions on the TV.
+      if (!failed) setInterludeNonce((n) => n + 1);
+      return;
+    }
+    if (endedTrackRef.current === track.trackId) return;
+    endedTrackRef.current = track.trackId;
+    interludeSeqRef.current += 1;
+    try {
+      const res = await postMusic('ended', { trackId: track.trackId });
+      if (!res.ok) throw new Error(String(res.status));
+      const next = res.status === 204 ? null : ((await res.json()) as InterludeTrack);
+      interludeSeqRef.current += 1;
+      // A one-track list that will not play is left alone instead of reloading
+      // in a loop.
+      if (failed && next?.trackId === track.trackId) return;
+      endedTrackRef.current = '';
+      setInterlude(next);
+      setInterludeNonce((n) => n + 1);
+    } catch {
+      endedTrackRef.current = '';
+    }
+  };
 
   // The bar's screens content: slider messages every 15s (staff may edit them
   // mid-window) and the idle rotation every minute (resolved + cached server-side).
@@ -461,8 +534,10 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       if (ev.source === interludePlayerRef.current?.contentWindow) {
         const msg = safeParse(ev.data);
         const ended = msg?.info?.playerState === 0 || msg?.info === 0;
-        if (ended) setInterludeNonce((n) => n + 1);
+        if (msg?.event === 'onError') void nextBreakTrack(true);
+        else if (ended) void nextBreakTrack(false);
         const { currentTime: at, duration: total } = msg?.info ?? {};
+        if (typeof at === 'number' && !ended) reportPosition(at);
         if (typeof at === 'number' || (typeof total === 'number' && total > 0)) {
           setBreakTime((prev) => ({
             current: typeof at === 'number' ? at : prev.current,
@@ -589,22 +664,19 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // video items (or the curated fallback) play instead of the static QR splash.
   const idleVideo = idleVideos.length > 0 ? idleVideos[idleIndex % idleVideos.length] : null;
   const idleMode = !nowPlaying && !interludeMode && !voting && Boolean(idleVideo);
-  // Between singers: a ballot is open, or songs are waiting for the stage.
-  const breakMode = !nowPlaying && (interludeMode || Boolean(voting));
-  // What the mini-player plays. With nobody queued there is no interlude, so the
-  // last ballot of a run borrows the MOE TV video.
-  const breakVideo = !breakMode
+  // What the mini-player plays: the lineup, else the curated track. With nothing
+  // from either on the last ballot of a run, it borrows the MOE TV video.
+  const breakVideo: InterludeTrack | null = !breakMode
     ? null
-    : interludeMode
-      ? interlude
-      : idleVideo
+    : (interlude ??
+      (interlude === null && !interludeMode && idleVideo
         ? { ...idleVideo, label: cleanSongTitle(idleVideo.title) }
-        : null;
+        : null));
   const [breakArtist, ...breakName] = breakVideo ? breakVideo.label.split(' — ') : [''];
 
   useEffect(() => {
     setBreakTime({ current: 0, duration: 0 });
-  }, [breakVideo?.youtubeVideoId, interludeNonce]);
+  }, [breakVideo?.youtubeVideoId, breakVideo?.trackId, interludeNonce]);
 
   const fallbackJoinUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/app?slug=${encodeURIComponent(selectedVenue || 'moetaberna')}`
@@ -831,9 +903,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               player={
                 breakVideo ? (
                   <iframe
-                    key={`${breakVideo.youtubeVideoId}_${interludeNonce}`}
+                    key={`${breakVideo.trackId ?? breakVideo.youtubeVideoId}_${interludeNonce}`}
                     ref={interludePlayerRef}
-                    src={`https://www.youtube.com/embed/${breakVideo.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
+                    src={`https://www.youtube.com/embed/${breakVideo.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}${breakVideo.startAt ? `&start=${breakVideo.startAt}` : ''}`}
                     title={breakVideo.title}
                     allow="autoplay; encrypted-media"
                     onLoad={onInterludeLoad}

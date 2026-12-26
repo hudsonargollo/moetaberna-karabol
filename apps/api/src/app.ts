@@ -10,6 +10,7 @@ import { youtubeRouter } from './routes/youtube.js';
 import { venuesRouter } from './routes/venues.js';
 import { usersRouter } from './routes/users.js';
 import { screenItemsRouter } from './routes/screenItems.js';
+import { musicRouter } from './routes/music.js';
 
 export const app = express();
 
@@ -51,6 +52,7 @@ app.use('/youtube', youtubeRouter);
 app.use('/venues', venuesRouter);
 app.use('/users', usersRouter);
 app.use('/screen-items', screenItemsRouter);
+app.use('/music', musicRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);

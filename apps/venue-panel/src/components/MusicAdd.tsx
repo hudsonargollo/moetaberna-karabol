@@ -1,0 +1,105 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { api, type NewTrack, type YoutubeResult } from '../lib/api';
+
+/** A YouTube link, video or playlist, as opposed to words to search for. */
+const isLink = (text: string) => /youtu\.?be|^(PL|OLAK5uy_)[\w-]{10,}$/.test(text);
+
+/**
+ * One box to add break music: type to search songs, or paste a YouTube link
+ * (a whole playlist comes in at once). `onAdd` resolves to whether it worked.
+ */
+export function MusicAdd({
+  venueId,
+  target,
+  busy,
+  onAdd,
+}: {
+  venueId: string;
+  target: string;
+  busy: boolean;
+  onAdd: (track: NewTrack) => Promise<boolean>;
+}) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<YoutubeResult[]>([]);
+  const [status, setStatus] = useState<'idle' | 'searching' | 'empty' | 'error'>('idle');
+  const seq = useRef(0);
+  const text = query.trim();
+  const link = isLink(text);
+
+  useEffect(() => {
+    const mine = ++seq.current;
+    if (text.length < 2 || link) {
+      setResults([]);
+      setStatus('idle');
+      return;
+    }
+    setStatus('searching');
+    // Each search costs YouTube quota, so wait for a real pause in typing.
+    const timer = setTimeout(() => {
+      api
+        .searchMusic(venueId, text)
+        .then((list) => {
+          if (mine !== seq.current) return;
+          setResults(list ?? []);
+          setStatus(list?.length ? 'idle' : 'empty');
+        })
+        .catch(() => {
+          if (mine === seq.current) setStatus('error');
+        });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [venueId, text, link]);
+
+  async function add(track: NewTrack) {
+    if (await onAdd(track)) setQuery('');
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (link && !busy) void add({ link: text });
+  }
+
+  return (
+    <div className="song-search">
+      <form onSubmit={submit} className="field-row">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Busca una canción… o pega un enlace o playlist de YouTube"
+          style={{ flex: 1, minWidth: 200 }}
+          aria-label={`Añadir música ${target}`}
+        />
+        {link && (
+          <button className="btn" disabled={busy}>
+            {busy ? 'Añadiendo…' : `Añadir ${target}`}
+          </button>
+        )}
+      </form>
+
+      {status === 'searching' && <p className="empty-state">Buscando…</p>}
+      {status === 'error' && <p className="msg-error">No se pudo buscar. Intenta de nuevo o pega un enlace.</p>}
+      {status === 'empty' && <p className="empty-state">Sin resultados. Prueba con otro nombre o pega un enlace.</p>}
+
+      {results.length > 0 && (
+        <ul className="song-results">
+          {results.slice(0, 8).map((r) => (
+            <li key={r.youtubeVideoId}>
+              <button
+                type="button"
+                className="song-result"
+                disabled={busy}
+                onClick={() => add({ youtubeVideoId: r.youtubeVideoId, title: r.title, artist: r.channelTitle })}
+              >
+                {r.thumbnailUrl ? <img src={r.thumbnailUrl} alt="" loading="lazy" /> : <span className="song-thumb-empty">♪</span>}
+                <span className="song-result-text">
+                  <strong>{r.title}</strong>
+                  <span>{r.channelTitle}</span>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
