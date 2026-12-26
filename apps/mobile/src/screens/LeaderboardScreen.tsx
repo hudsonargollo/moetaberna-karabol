@@ -5,7 +5,7 @@ import type { RootStackParamList } from '../../App';
 import { api, type LeaderboardRow } from '../lib/api';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
-import { pickDuo } from '../lib/crew';
+import { momentPose, pickDuo } from '../lib/crew';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Leaderboard'>;
@@ -22,6 +22,7 @@ export function LeaderboardScreen({ route }: Props) {
   const [scope, setScope] = useState<Scope>('tonight');
   const [rows, setRows] = useState<LeaderboardRow[] | null>(null);
   const [pose] = useState(pickDuo);
+  const [champion] = useState(() => momentPose('ranking'));
 
   useEffect(() => {
     setRows(null);
@@ -98,7 +99,7 @@ export function LeaderboardScreen({ route }: Props) {
         )}
 
         <View style={styles.mcRow}>
-          <MascotBlock label="MOE'S MOTTE" accent={colors.gold} variant="figure" size={148} aspect={pose.aspect} source={pose.img} />
+          <MascotBlock label="MOE'S MOTTE" accent={colors.gold} variant="figure" size={148} aspect={champion.aspect} source={champion.img} />
           <TypedBubble accent={colors.cyan} text="¿Quién se anima a subir al trono esta noche?" style={{ flex: 1, maxWidth: undefined }} />
         </View>
       </View>

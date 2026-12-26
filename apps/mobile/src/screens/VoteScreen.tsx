@@ -10,7 +10,7 @@ import { joinVenue } from '../lib/socket';
 import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { MessageSlider } from '../components/MessageSlider';
-import { pickDuo } from '../lib/crew';
+import { momentPose } from '../lib/crew';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Vote'>;
@@ -25,7 +25,7 @@ export function VoteScreen({ route, navigation }: Props) {
   const [closed, setClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState<number | null>(null);
-  const [pose] = useState(pickDuo);
+  const [pose] = useState(() => momentPose('vote'));
 
   const reload = useCallback(() => {
     api
