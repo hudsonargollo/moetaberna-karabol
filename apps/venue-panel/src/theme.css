@@ -2076,8 +2076,9 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .board-banner .brk-concert-info { align-items: center; gap: 0.15rem; text-align: center; }
 .board-banner .brk-concert-info strong { font-size: min(1.75rem, 3.2vh); }
 .board-banner .brk-concert-date { font-size: min(1.25rem, 2.4vh); }
-/* Big, but leaving a poster room to be read above them. */
-.board-crew { flex: none; display: flex; align-items: flex-end; justify-content: center; height: 65vh; margin-top: 8px; }
+/* Big, stepping down while a poster is up so it can be read from the room. */
+.board-crew { flex: none; display: flex; align-items: flex-end; justify-content: center; height: 65vh; margin-top: 8px; transition: height var(--duration-slow) var(--ease-enter); }
+.board-queue-sidebar:has(.board-banner :is(.brk-poster, .brk-concert)) .board-crew { height: 28vh; }
 .board-crew-duo { flex: none; height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.7)); }
 
 /* In the break the sound button sits in the header beside the logo, clear of the cards. */
