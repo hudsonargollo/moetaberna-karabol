@@ -42,13 +42,12 @@ export function LeaderboardScreen({ route }: Props) {
       </View>
       <View style={styles.layerContent}>
         <View style={styles.header}>
-          <Text style={styles.title}>Ranking</Text>
           <View style={styles.tabs}>
-            <Pressable accessibilityRole="button" onPress={() => setScope('tonight')} style={[styles.tab, scope === 'tonight' && styles.tabOn]}>
-              <Text style={[styles.tabText, scope === 'tonight' && styles.tabTextOn]}>LA NOCHE</Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: scope === 'tonight' }} onPress={() => setScope('tonight')} style={[styles.tab, scope === 'tonight' && styles.tabOn]}>
+              <Text style={[styles.tabText, scope === 'tonight' && styles.tabTextOn]}>ESTA NOCHE</Text>
             </Pressable>
-            <Pressable accessibilityRole="button" onPress={() => setScope('all')} style={[styles.tab, scope === 'all' && styles.tabOn]}>
-              <Text style={[styles.tabText, scope === 'all' && styles.tabTextOn]}>TODO</Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: scope === 'all' }} onPress={() => setScope('all')} style={[styles.tab, scope === 'all' && styles.tabOn]}>
+              <Text style={[styles.tabText, scope === 'all' && styles.tabTextOn]}>SIEMPRE</Text>
             </Pressable>
           </View>
         </View>
@@ -119,10 +118,9 @@ const styles = StyleSheet.create({
   hostBackdrop: { position: 'absolute', right: -6, bottom: 210, width: 168, height: 384, opacity: 0.2, zIndex: 0 },
   hostFigure: { width: '100%', height: '100%' },
   layerContent: { flex: 1, position: 'relative', zIndex: 1 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.xl, paddingBottom: spacing.sm },
-  title: { color: colors.ink, fontSize: 24, ...type.heading },
+  header: { padding: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.sm },
   tabs: { flexDirection: 'row', gap: 6 },
-  tab: { borderWidth: 1, borderColor: colors.line, paddingVertical: 4, paddingHorizontal: 10 },
+  tab: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: radius.sm, borderWidth: 1, borderColor: colors.controlBorder },
   tabOn: { borderColor: colors.lime, backgroundColor: 'rgba(199,243,0,0.12)' },
   tabText: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1, fontWeight: '700' },
   tabTextOn: { color: colors.lime },

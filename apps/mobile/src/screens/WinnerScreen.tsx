@@ -1,4 +1,5 @@
-import { Image, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Image, Share, StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
 import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
@@ -14,9 +15,9 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Winner'>;
 // today, so the champion art/badge/title just switches on which of the two
 // names won — swap this for real per-round contestant data once battles
 // have a backend.
-const WINNER_ART: Record<string, { hero: number; aspect: number; badge: number; title: string }> = {
-  MARISOL: { hero: karabol.crew.eliana[7], aspect: karabol.crewAspect.eliana[7], badge: karabol.logo, title: '¡CAMPEONA!' },
-  DIEGO: { hero: karabol.crew.elpirata[3], aspect: karabol.crewAspect.elpirata[3], badge: karabol.logo, title: '¡CAMPEÓN!' },
+const WINNER_ART: Record<string, { hero: number; aspect: number; badge: number; title: string; cheer: string }> = {
+  MARISOL: { hero: karabol.crew.eliana[7], aspect: karabol.crewAspect.eliana[7], badge: karabol.logo, title: '¡CAMPEONA!', cheer: '¡La reina de la noche!' },
+  DIEGO: { hero: karabol.crew.elpirata[3], aspect: karabol.crewAspect.elpirata[3], badge: karabol.logo, title: '¡CAMPEÓN!', cheer: '¡El rey de la noche!' },
 };
 
 // 06 Winner — reached from Battle once voting closes.
@@ -32,7 +33,7 @@ export function WinnerScreen({ route, navigation }: Props) {
       <Text style={styles.title}>{art.title}</Text>
       <View style={styles.heroWrap}>
         <MascotBlock label={winnerLabel} accent={colors.lime} variant="figure" size={290} aspect={art.aspect} source={art.hero} />
-        <TypedBubble accent={colors.lime} text="¡La reina de la noche!" style={styles.winBubble} />
+        <TypedBubble accent={colors.lime} text={art.cheer} style={styles.winBubble} />
       </View>
       <Text style={styles.name}>{winnerLabel}</Text>
 
@@ -43,24 +44,20 @@ export function WinnerScreen({ route, navigation }: Props) {
         </View>
         <View style={styles.stat}>
           <Text style={[styles.statNum, { color: colors.magenta }]}>{votePink}</Text>
-          <Text style={styles.statLabel}>ROJO</Text>
+          <Text style={styles.statLabel}>MARISOL</Text>
         </View>
         <View style={styles.stat}>
-          <Text style={[styles.statNum, { color: colors.cyan }]}>{voteLime}</Text>
-          <Text style={styles.statLabel}>LIMA</Text>
+          <Text style={[styles.statNum, { color: colors.lime }]}>{voteLime}</Text>
+          <Text style={styles.statLabel}>DIEGO</Text>
         </View>
       </View>
 
       <View style={styles.buttons}>
-        <Pressable accessibilityRole="button"
-          style={styles.shareBtn}
+        <Button
+          title="COMPARTIR"
           onPress={() => Share.share({ message: `${winnerLabel} ganó la batalla en Moe Taberna con ${votes} votos 🏆` })}
-        >
-          <Text style={styles.shareBtnText}>COMPARTIR</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" style={styles.rematchBtn} onPress={() => navigation.replace('Battle', { venueId, tableId })}>
-          <Text style={styles.rematchBtnText}>REVANCHA</Text>
-        </Pressable>
+        />
+        <Button title="REVANCHA" variant="ghost" tone={colors.magenta} onPress={() => navigation.replace('Battle', { venueId, tableId })} />
       </View>
     </View>
   );
@@ -78,15 +75,11 @@ const styles = StyleSheet.create({
     ...type.displayItalic,
   },
   heroWrap: { marginVertical: spacing.lg, position: 'relative', alignSelf: 'stretch', height: 300, alignItems: 'center', justifyContent: 'flex-end' },
-  winBubble: { position: 'absolute', top: 10, right: 0, maxWidth: '48%', zIndex: 2 },
+  winBubble: { position: 'absolute', top: 10, right: spacing.md, maxWidth: '48%', zIndex: 2 },
   name: { color: colors.ink, fontSize: 20, ...type.heading },
   stats: { flexDirection: 'row', gap: spacing.xl, marginTop: spacing.lg },
   stat: { alignItems: 'center' },
   statNum: { fontSize: 28, fontWeight: '800' },
   statLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1 },
   buttons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xl },
-  shareBtn: { borderRadius: radius.md, backgroundColor: colors.lime, paddingVertical: spacing.md, paddingHorizontal: spacing.xl },
-  shareBtnText: { color: colors.limeInk, fontWeight: '700', fontSize: 14 },
-  rematchBtn: { borderRadius: radius.md, borderWidth: 1, borderColor: colors.magenta, paddingVertical: spacing.md, paddingHorizontal: spacing.xl },
-  rematchBtnText: { color: colors.magenta, fontWeight: '700', fontSize: 14 },
 });

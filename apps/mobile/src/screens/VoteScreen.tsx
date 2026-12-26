@@ -95,8 +95,7 @@ export function VoteScreen({ route, navigation }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.title}>Vota</Text>
-        <Text style={styles.sub}>{seat}</Text>
+        <Text style={styles.title}>{entry && closed ? 'Votación cerrada' : 'Vota'}</Text>
       </View>
 
       {!entry ? (
@@ -107,7 +106,6 @@ export function VoteScreen({ route, navigation }: Props) {
         </View>
       ) : (
         <View style={styles.body}>
-          <Text style={styles.nowLabel}>{closed ? 'VOTACIÓN CERRADA' : 'VOTA LO QUE ACABAS DE OÍR'}</Text>
           <Text style={styles.nowTitle} numberOfLines={2}>
             {seat} · «{entry.title}»
           </Text>
@@ -122,6 +120,7 @@ export function VoteScreen({ route, navigation }: Props) {
                   <Pressable accessibilityRole="button"
                     key={option.value}
                     disabled={closed || sending !== null}
+                    accessibilityState={{ selected: picked, disabled: closed || sending !== null }}
                     onPress={() => vote(option.value)}
                     style={({ pressed }) => [
                       styles.option,
@@ -165,16 +164,15 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   header: { paddingTop: spacing.xl, paddingHorizontal: spacing.xl, paddingBottom: spacing.sm },
   title: { color: colors.ink, fontSize: 24, ...type.heading },
-  sub: { color: colors.inkFaint, fontSize: 13, marginTop: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   empty: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   emptyHint: { color: colors.inkFaint, fontSize: 13 },
   body: { flex: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.md },
-  nowLabel: { color: colors.cyan, fontSize: 12, letterSpacing: 1 },
   nowTitle: { color: colors.ink, fontSize: 20, fontWeight: '700' },
   notice: { color: colors.inkFaint, fontSize: 14, marginTop: spacing.md },
   ballot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.lg, gap: 6 },
   option: {
+    borderRadius: radius.md,
     flex: 1,
     alignItems: 'center',
     gap: 4,

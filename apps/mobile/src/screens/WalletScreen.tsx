@@ -5,9 +5,9 @@ import { api, type WalletItem } from '../lib/api';
 import { colors, radius, spacing } from '../theme';
 
 const TIER_LABEL: Record<WalletItem['tier'], string> = {
-  GOLD: 'Gold',
-  SILVER: 'Silver',
-  BRONZE: 'Bronze',
+  GOLD: 'Oro',
+  SILVER: 'Plata',
+  BRONZE: 'Bronce',
 };
 
 const TIER_COLOR: Record<WalletItem['tier'], string> = {
@@ -22,11 +22,11 @@ export function WalletScreen() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    api.getWallet().then(setItems).catch(() => setError('Could not load your rewards'));
+    api.getWallet().then(setItems).catch(() => setError('No pudimos cargar tus premios'));
   }, []);
 
   if (error) return <Text style={[styles.message, styles.messageError]}>{error}</Text>;
-  if (items.length === 0) return <Text style={styles.message}>Sing a song to start earning rewards!</Text>;
+  if (items.length === 0) return <Text style={styles.message}>Canta una canción y empieza a ganar premios.</Text>;
 
   return (
     <FlatList
@@ -37,10 +37,10 @@ export function WalletScreen() {
       renderItem={({ item }) => (
         <View style={[styles.card, item.redeemedAt ? styles.cardRedeemed : null]}>
           <Text style={[styles.tier, { color: TIER_COLOR[item.tier] }]}>
-            {TIER_LABEL[item.tier]} — {item.discountPercent}% off
+            {TIER_LABEL[item.tier]} — {item.discountPercent}% de descuento
           </Text>
           <Image source={{ uri: item.qrImageDataUrl }} style={styles.qr} />
-          <Text style={styles.caption}>{item.redeemedAt ? 'Redeemed' : 'Show this to your bartender'}</Text>
+          <Text style={styles.caption}>{item.redeemedAt ? 'Canjeado' : 'Muéstralo en la barra'}</Text>
         </View>
       )}
     />

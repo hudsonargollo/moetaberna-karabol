@@ -169,10 +169,9 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
     <div className="page page-wide">
       <div className="page-head">
         <div>
-          <p className="page-eyebrow">Administración</p>
           <h1>Clientes</h1>
           <p className="page-sub">
-            Quién se sentó, qué cantó y qué le dio el público. Toca un nombre para abrir su ficha.
+            Toca un nombre para abrir su ficha.
             {stamp
               ? ` Actualizado ${String(stamp.getHours()).padStart(2, '0')}:${String(stamp.getMinutes()).padStart(2, '0')}.`
               : ''}
@@ -225,14 +224,14 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
           <div>
             <h2>Ranking del público</h2>
             <p className="page-sub">
-              Ordenado por los ★ que el bar dio a cada uno en sus turnos, no por los puntos.
+              Ordenado por los ★ del público, no por puntos.
             </p>
           </div>
           <div className="scope-switch">
-            <button aria-pressed={scope === 'tonight'} className={scope === 'tonight' ? 'scope-on' : 'btn btn-ghost'} onClick={() => setScope('tonight')}>
+            <button aria-pressed={scope === 'tonight'} className="btn btn-ghost" onClick={() => setScope('tonight')}>
               Esta noche
             </button>
-            <button aria-pressed={scope === 'all'} className={scope === 'all' ? 'scope-on' : 'btn btn-ghost'} onClick={() => setScope('all')}>
+            <button aria-pressed={scope === 'all'} className="btn btn-ghost" onClick={() => setScope('all')}>
               Siempre
             </button>
           </div>

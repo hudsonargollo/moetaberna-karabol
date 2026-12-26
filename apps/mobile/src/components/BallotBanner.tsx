@@ -4,7 +4,7 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { useBallot } from '../lib/ballotStore';
-import { colors, spacing } from '../theme';
+import { colors, radius, spacing } from '../theme';
 
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList>;
@@ -59,6 +59,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     borderWidth: 1,
+    borderRadius: radius.md,
     padding: spacing.md,
   },
   label: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6 },

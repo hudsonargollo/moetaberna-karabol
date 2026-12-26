@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
@@ -53,24 +53,18 @@ export function AvatarPickScreen({ navigation }: Props) {
     navigation.replace('SongPick');
   }
 
-  async function skip() {
-    navigation.replace('SongPick');
-  }
-
   return (
     <Screen>
       <View>
         <Text style={styles.title}>
-          {name ? `Hola, ${name}.\n` : ''}¿Cómo te vemos en la pantalla?
+          {name ? `Hola, ${name}.\n` : ''}¿Con qué cara sales en la pantalla?
         </Text>
-        <Text style={styles.sub}>
-          Tu foto sale junto a tu nombre en el tablero del bar. Sin foto, te anunciamos solo con tu nombre.
-        </Text>
+        <Text style={styles.sub}>Sin foto, el tablero muestra tus iniciales.</Text>
       </View>
 
       <View style={styles.previewWrap}>
         <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.cyan} size={168} />
-        <Text style={styles.previewHint}>{photo ? 'Así te ve el tablero' : 'Sin foto: solo tus iniciales'}</Text>
+        {photo ? <Text style={styles.previewHint}>Así te ve el tablero</Text> : null}
       </View>
 
       <View style={styles.pickRow}>
@@ -83,9 +77,7 @@ export function AvatarPickScreen({ navigation }: Props) {
           />
         )}
         {photo && (
-          <Pressable accessibilityRole="button" onPress={() => setPhoto(null)}>
-            <Text style={styles.remove}>Quitar foto</Text>
-          </Pressable>
+          <Button title="Quitar foto" variant="text" tone={colors.danger} onPress={() => setPhoto(null)} />
         )}
       </View>
 
@@ -95,10 +87,12 @@ export function AvatarPickScreen({ navigation }: Props) {
       )}
 
       <View style={{ marginTop: 'auto', gap: spacing.md }}>
-        <Button title="CONTINUAR 🎤" onPress={confirm} disabled={busy} />
-        <Pressable accessibilityRole="button" onPress={skip}>
-          <Text style={styles.skip}>Seguir sin foto</Text>
-        </Pressable>
+        <Button
+          title={photo ? 'CONTINUAR 🎤' : 'SEGUIR SIN FOTO'}
+          variant={photo || !canPickPhoto ? 'primary' : 'ghost'}
+          onPress={confirm}
+          disabled={busy}
+        />
       </View>
     </Screen>
   );
@@ -110,7 +104,5 @@ const styles = StyleSheet.create({
   previewWrap: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
   previewHint: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.5 },
   pickRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.lg },
-  remove: { color: colors.danger, fontSize: 12, textDecorationLine: 'underline' },
   status: { color: colors.lime, fontSize: 12, textAlign: 'center' },
-  skip: { color: colors.inkFaint, fontSize: 12, textAlign: 'center', textDecorationLine: 'underline' },
 });

@@ -38,9 +38,8 @@ export function RedeemPage() {
     <div className="page page-narrow">
       <div className="page-head">
         <div>
-          <p className="page-eyebrow">Canjes</p>
           <h1>Canjear un premio</h1>
-          <p className="page-sub">Escanea el QR del cliente o escribe su código y presiona Enter.</p>
+          <p className="page-sub">Escanea el QR del cliente o escribe su código.</p>
         </div>
       </div>
 
@@ -70,7 +69,7 @@ export function RedeemPage() {
         <div className="card redeem-result">
           <strong style={{ fontSize: '1.25rem' }}>{redemption.user.displayName ?? 'Cliente'}</strong>
           <span className="redeem-percent">{redemption.discountPercent}%</span>
-          <span className={`pill ${redemption.tier.toLowerCase()}`}>{TIER_LABEL[redemption.tier]} · de descuento</span>
+          <span className={`pill ${redemption.tier.toLowerCase()}`}>{TIER_LABEL[redemption.tier]}</span>
           {redemption.posDiscountId ? (
             <p style={{ color: 'var(--ink-soft)', marginTop: 16 }}>
               Aplica el descuento de Loyverse id: <code style={{ fontFamily: 'var(--font-mono)' }}>{redemption.posDiscountId}</code>

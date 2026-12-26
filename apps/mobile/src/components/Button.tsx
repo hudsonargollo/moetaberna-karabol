@@ -1,35 +1,50 @@
-import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { Text } from './Text';
 import { colors, radius, spacing } from '../theme';
 
 type Props = {
   title: string;
   onPress: () => void;
-  variant?: 'primary' | 'ghost';
+  /** primary: the one gold action of a screen. ghost: every other action. text: the quiet way out. */
+  variant?: 'primary' | 'ghost' | 'text';
+  /** Accent for a ghost or text button that belongs to something coloured (a contestant, a warning). */
+  tone?: string;
   disabled?: boolean;
   loading?: boolean;
+  style?: StyleProp<ViewStyle>;
+  accessibilityLabel?: string;
 };
 
-export function Button({ title, onPress, variant = 'primary', disabled, loading }: Props) {
-  const isGhost = variant === 'ghost';
+export function Button({ title, onPress, variant = 'primary', tone, disabled, loading, style, accessibilityLabel }: Props) {
   const isDisabled = disabled || loading;
+  const ink = variant === 'primary' ? colors.limeInk : tone ?? (variant === 'text' ? colors.inkSoft : colors.ink);
   return (
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [
         styles.base,
-        isGhost ? styles.ghost : styles.primary,
-        isDisabled && styles.disabled,
+        variant === 'primary' && styles.primary,
+        variant === 'ghost' && [styles.ghost, tone ? { borderColor: tone } : null],
+        variant === 'text' && styles.textOnly,
+        isDisabled && variant !== 'text' && styles.disabled,
         pressed && !isDisabled && styles.pressed,
+        style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={isGhost ? colors.ink : colors.limeInk} />
+        <ActivityIndicator color={ink} />
       ) : (
-        <Text style={[styles.text, isGhost ? styles.textGhost : styles.textPrimary, isDisabled && styles.textDisabled]}>
+        <Text
+          style={[
+            styles.label,
+            { color: isDisabled ? colors.inkFaint : ink },
+            variant === 'text' && styles.labelTextOnly,
+          ]}
+        >
           {title}
         </Text>
       )}
@@ -47,11 +62,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   primary: { backgroundColor: colors.lime },
-  ghost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.lineStrong },
-  disabled: { backgroundColor: colors.surface3, borderColor: colors.lineStrong },
+  ghost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.controlBorder },
+  textOnly: { minHeight: 44, paddingVertical: spacing.sm },
+  disabled: { backgroundColor: colors.surface3, borderWidth: 1, borderColor: colors.lineStrong },
   pressed: { opacity: 0.85 },
-  text: { fontSize: 15, fontWeight: '800' },
-  textPrimary: { color: colors.limeInk },
-  textGhost: { color: colors.ink },
-  textDisabled: { color: colors.inkFaint },
+  label: { fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  labelTextOnly: { fontSize: 14, fontWeight: '700', textDecorationLine: 'underline' },
 });

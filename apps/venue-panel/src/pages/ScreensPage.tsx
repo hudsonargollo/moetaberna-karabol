@@ -123,11 +123,9 @@ export function ScreensPage({ venueId }: { venueId: string }) {
     <div className="page">
       <div className="page-head">
         <div>
-          <p className="page-eyebrow">Pantallas</p>
-          <h1>Lo que ven las pantallas</h1>
+          <h1>Pantallas</h1>
           <p className="page-sub">
-            Mientras el voto está abierto, la TV y el teléfono del cliente rotan estos mensajes y la música sigue de
-            fondo. Los videos suenan en la TV cuando La Lista está vacía.
+            Los mensajes rotan durante el voto; los videos suenan cuando La Lista está vacía.
             {night && <> Noche actual: <strong>{night}</strong>.</>}
           </p>
         </div>

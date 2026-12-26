@@ -306,10 +306,8 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
     <div className="page">
       <div className="queue-head">
         <div>
-          <p className="page-eyebrow">Moe Taberna · Santa Cruz</p>
           <h1>La Lista</h1>
           <p className="queue-sub">
-            {rows.length} {rows.length === 1 ? 'canción en espera' : 'canciones en espera'}
             <span className={`live-dot ${live ? 'on' : ''}`}>{live ? 'en vivo' : 'sin conexión'}</span>
           </p>
         </div>
@@ -469,7 +467,7 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
           <p className="empty-state">La lista está vacía. Añade la primera canción o espera a que escaneen el QR.</p>
         ) : (
           <>
-            <p className="queue-hint">Arrastra o usa las flechas para cambiar el orden. Lo de arriba es lo que suena después.</p>
+            <p className="queue-hint">Arrastra o usa las flechas para cambiar el orden.</p>
             <div
               className="queue-list"
               ref={listRef}
@@ -657,7 +655,7 @@ function AddSongCard({
       </div>
       <p className="queue-hint" style={{ marginTop: -6, marginBottom: 12 }}>
         {!singerName.trim()
-          ? 'Escribe quién canta: es el nombre que sale en la pantalla y el que recibe el puntaje.'
+          ? 'El nombre sale en la pantalla y recibe el puntaje.'
           : !picked
             ? 'Busca la canción o pega el enlace de YouTube.'
             : 'Lista para añadir.'}

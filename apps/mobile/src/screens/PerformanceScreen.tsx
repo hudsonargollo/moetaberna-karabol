@@ -11,7 +11,7 @@ import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { MascotBlock } from '../components/MascotBlock';
 import { karabol } from '../assets/karabol';
-import { colors, spacing, type } from '../theme';
+import { colors, spacing } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Performance'>;
 
@@ -60,7 +60,6 @@ export function PerformanceScreen({ route, navigation }: Props) {
 
   return (
     <Screen center>
-      <Text style={styles.cue}>¡TE TOCA!</Text>
       <MascotBlock
         label="TÚ"
         accent={colors.magenta}
@@ -91,14 +90,6 @@ export function PerformanceScreen({ route, navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
-  cue: {
-    color: colors.magenta,
-    fontSize: 34,
-    textShadowColor: 'rgba(255,46,166,0.6)',
-    textShadowRadius: 30,
-    textShadowOffset: { width: 0, height: 0 },
-    ...type.displayItalic,
-  },
   score: { color: colors.lime, fontSize: 64, fontWeight: '800' },
   votes: { color: colors.inkFaint, fontSize: 14, marginTop: -spacing.sm },
   bars: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-end', marginVertical: spacing.lg, height: 64 },

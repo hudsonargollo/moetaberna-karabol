@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
@@ -66,9 +66,7 @@ export function WhatsAppScreen({ navigation }: Props) {
 
       <View style={{ marginTop: 'auto', gap: spacing.md }}>
         <Button title="GUARDAR Y SEGUIR 🎤" onPress={save} loading={busy} disabled={busy} />
-        <Pressable accessibilityRole="button" onPress={() => navigation.replace('AvatarPick')}>
-          <Text style={styles.skip}>Ahora no</Text>
-        </Pressable>
+        <Button title="Ahora no" variant="text" onPress={() => navigation.replace('AvatarPick')} />
       </View>
     </Screen>
   );
@@ -82,11 +80,10 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface2,
     color: colors.ink,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.controlBorder,
     paddingVertical: 12,
     paddingHorizontal: 14,
     fontSize: 16,
   },
   error: { color: colors.danger, fontSize: 13 },
-  skip: { color: colors.inkFaint, fontSize: 12, textAlign: 'center', textDecorationLine: 'underline' },
 });

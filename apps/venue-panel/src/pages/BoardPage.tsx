@@ -689,38 +689,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 onLoad={onPlayerLoad}
               />
 
-              {!soundOn && (
-                <button
-                  type="button"
-                  onClick={enableSound}
-                  style={{
-                    position: 'absolute',
-                    // Bottom-left, above the info strip: the top-left corner belongs
-                    // to the A PUNTO side TV, and a pill over it hides the song the
-                    // next singer is taking.
-                    bottom: 68,
-                    left: 24,
-                    zIndex: 40,
-                    background: 'var(--lime, #C6FF3D)',
-                    color: '#000',
-                    border: 'none',
-                    borderRadius: 999,
-                    padding: '12px 24px',
-                    fontFamily: 'var(--font-display)',
-                    fontWeight: 900,
-                    fontSize: '1rem',
-                    cursor: 'pointer',
-                    boxShadow: '0 6px 20px rgba(0, 0, 0, 0.7), 0 0 15px rgba(198, 255, 61, 0.5)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 8,
-                    transition: 'transform 0.2s ease',
-                  }}
-                >
-                  🔊 ACTIVAR AUDIO DEL ESCENARIO
-                </button>
-              )}
-
               {/* On-screen Live QR code badge while video plays */}
               {activeQr && (
                 <div className="board-live-qr-badge">
@@ -746,7 +714,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 allow="autoplay; encrypted-media"
                 onLoad={onIdleLoad}
               />
-              <div className="board-interlude-tag">📺 MOE TV · LA LISTA ESTÁ LIBRE</div>
+              <div className="board-interlude-tag">📺 MOE TV</div>
               {activeQr && (
                 <div className="board-live-qr-badge">
                   <img src={activeQr} alt="QR para cantar" className="board-live-qr-img" />
@@ -762,9 +730,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               <div className="board-idle-bg-glow" />
               <div className="board-idle-header">
                 <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" className="board-idle-logo" />
-                <div className="board-idle-venue-pill">📍 {data?.venueName ?? 'ESCENARIO EN VIVO'}</div>
                 <h2>¡Es tu turno de brillar!</h2>
-                <p>Apunta la cámara de tu celular al código QR para entrar a <strong>La Lista</strong> y cantar en vivo</p>
               </div>
 
               <div className="board-idle-stage-row">
@@ -777,7 +743,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 {/* Central QR Code Card */}
                 <div className="board-idle-qr-container">
                   <div className="board-idle-qr-card">
-                    <div className="board-idle-qr-badge">📱 ESCANEA PARA CANTAR</div>
                     {activeQr ? (
                       <img src={activeQr} alt="QR para cantar" className="board-idle-qr-img" />
                     ) : (
@@ -930,23 +895,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <div className="board-playback-error">
               <strong>Video no reproducible</strong>
               <span>{playbackError}</span>
-              <button
-                onClick={() => triggerAutoAdvance()}
-                style={{
-                  marginTop: 14,
-                  padding: '10px 24px',
-                  background: 'var(--magenta, #F43F5E)',
-                  color: '#fff',
-                  border: 'none',
-                  borderRadius: 8,
-                  fontSize: '1rem',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 14px rgba(244, 63, 94, 0.4)',
-                }}
-              >
-                ⏭ Saltar a la siguiente canción
-              </button>
+              <div className="board-fallback-actions">
+                <button type="button" onClick={() => triggerAutoAdvance()}>
+                  Saltar canción
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -978,7 +931,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         <div className="board-queue-header">
           <div className="board-queue-title-wrap">
             <h1>⚡ LA LISTA</h1>
-            <span className="board-queue-count-pill">{upcoming.length} {upcoming.length === 1 ? 'turno' : 'turnos'}</span>
+            {upcoming.length > 0 && (
+              <span className="board-queue-count-pill">{upcoming.length} {upcoming.length === 1 ? 'turno' : 'turnos'}</span>
+            )}
           </div>
           {availableVenues.length > 1 ? (
             <select
@@ -992,9 +947,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 </option>
               ))}
             </select>
-          ) : (
-            <span className="board-venue-badge">{data?.venueName ?? '…'}</span>
-          )}
+          ) : null}
         </div>
 
         {error && <div className="msg-error" style={{ fontSize: '0.8rem', padding: '6px 8px' }}>{error}</div>}
@@ -1034,13 +987,16 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           )}
         </div>
 
-        <div className="board-cta">
-          {activeQr && <img src={activeQr} alt="QR" className="board-cta-qr-thumb" />}
-          <div className="board-cta-text">
-            <div>Escanea para entrar a <strong>La Lista</strong></div>
-            <span className="board-cta-brand">moe.clubemkt.digital</span>
+        {/* Only when the stage has no QR of its own: one code on the TV at a time. */}
+        {((interludeMode && !voting) || playbackError) && (
+          <div className="board-cta">
+            {activeQr && <img src={activeQr} alt="QR para cantar" className="board-cta-qr-thumb" />}
+            <div className="board-cta-text">
+              <div>Escanea para entrar a <strong>La Lista</strong></div>
+              <span className="board-cta-brand">moe.clubemkt.digital</span>
+            </div>
           </div>
-        </div>
+        )}
       </aside>
     </div>
   );

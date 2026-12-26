@@ -150,10 +150,7 @@ export function AuthScreen({ navigation }: Props) {
         <Image source={karabol.wordmark} style={styles.brand} resizeMode="contain" />
         <View style={styles.headBlock}>
           <Text style={styles.title}>Crea tu cuenta</Text>
-          <Text style={styles.sub}>
-            Para entrar al open mic necesitas una. Con Google queda lista en un toque — el nombre de tu cuenta es el que
-            el bar canta cuando subes.
-          </Text>
+          <Text style={styles.sub}>Con este nombre te llaman al escenario.</Text>
         </View>
 
         <View style={styles.hostBand} />
@@ -190,7 +187,7 @@ export function AuthScreen({ navigation }: Props) {
         />
 
         <Button
-          title="Crear cuenta y entrar"
+          title="Entrar"
           onPress={quickJoin}
           loading={submitting}
           disabled={submitting || !name.trim()}
@@ -198,10 +195,10 @@ export function AuthScreen({ navigation }: Props) {
 
         {error && <Text style={styles.error}>{error}</Text>}
 
-        <Text style={styles.mcText}>
-          <Text style={styles.mcLink} onPress={() => void Linking.openURL(`${siteBase}/terms`)}>Términos</Text> ·{' '}
-          <Text style={styles.mcLink} onPress={() => void Linking.openURL(`${siteBase}/privacidad`)}>Privacidad</Text>
-        </Text>
+        <View style={styles.legalRow}>
+          <Button title="Términos" variant="text" onPress={() => void Linking.openURL(`${siteBase}/terms`)} />
+          <Button title="Privacidad" variant="text" onPress={() => void Linking.openURL(`${siteBase}/privacidad`)} />
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -240,7 +237,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface2,
     color: colors.ink,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.controlBorder,
     paddingVertical: 12,
     paddingHorizontal: 14,
     fontSize: 16,
@@ -248,6 +245,5 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   error: { color: colors.danger, fontSize: 13, marginTop: spacing.sm },
-  mcText: { color: colors.inkFaint, fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: spacing.md },
-  mcLink: { color: colors.ink, textDecorationLine: 'underline' },
+  legalRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md },
 });

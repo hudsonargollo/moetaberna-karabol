@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
 import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { singerInitials } from '@karaokebo/shared';
@@ -81,7 +82,6 @@ export function HomeScreen({ route, navigation }: Props) {
         <View style={styles.headerLeft}>
           <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.lime} size={48} />
           <View>
-            <Text style={styles.eyebrow}>KARAOKE NIGHT</Text>
             <Text style={styles.greeting}>Hola, {name}</Text>
           </View>
         </View>
@@ -120,18 +120,13 @@ export function HomeScreen({ route, navigation }: Props) {
         <Text style={styles.pickCtaIcon}>🎶</Text>
         <View style={{ flex: 1 }}>
           <Text style={styles.pickCtaTitle}>ELEGIR CANCIÓN</Text>
-          <Text style={styles.pickCtaSub}>Busca · elige versión · entra a la lista</Text>
         </View>
         <Text style={styles.pickCtaArrow}>→</Text>
       </Pressable>
 
       <View style={styles.dualRow}>
-        <Pressable accessibilityRole="button" style={[styles.dualBtn, { borderColor: colors.magenta }]} onPress={() => navigation.navigate('Battle', { venueId, tableId })}>
-          <Text style={[styles.dualBtnText, { color: colors.magenta }]}>⚔ RETAR A BATTLE</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" style={[styles.dualBtn, { borderColor: colors.purple }]} onPress={() => openPicker('duo')}>
-          <Text style={[styles.dualBtnText, { color: colors.purple }]}>👥 PEDIR DÚO</Text>
-        </Pressable>
+        <Button title="⚔ RETAR A BATTLE" variant="ghost" tone={colors.magenta} onPress={() => navigation.navigate('Battle', { venueId, tableId })} style={styles.dualBtn} />
+        <Button title="👥 PEDIR DÚO" variant="ghost" tone={colors.purple} onPress={() => openPicker('duo')} style={styles.dualBtn} />
       </View>
 
       {/* The slack the host used to fill now carries tonight's pair shot and
@@ -156,7 +151,6 @@ const styles = StyleSheet.create({
   spacer: { flexGrow: 1, minHeight: spacing.lg, alignItems: 'center', justifyContent: 'flex-end' },
   header: { paddingTop: spacing.xl, paddingHorizontal: spacing.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerLeft: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  eyebrow: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2, fontWeight: '600' },
   greeting: { color: colors.ink, fontSize: 22, ...type.heading },
   statsRow: { borderRadius: radius.sm, flexDirection: 'row', gap: 1, backgroundColor: colors.line, borderWidth: 1, borderColor: colors.line, marginHorizontal: spacing.xl, marginTop: spacing.md },
   statCell: { flex: 1, backgroundColor: colors.bg, padding: spacing.md, alignItems: 'center' },
@@ -188,11 +182,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     alignItems: 'center',
   },
-  pickCtaIcon: { width: 56, height: 56, fontSize: 30, lineHeight: 34, textAlign: 'center', alignSelf: 'center' },
+  pickCtaIcon: { width: 40, fontSize: 30, lineHeight: 36, textAlign: 'center' },
   pickCtaTitle: { color: colors.limeInk, fontSize: 18, fontWeight: '800', lineHeight: 20 },
-  pickCtaSub: { color: '#2a3300', fontSize: 12, marginTop: 2 },
   pickCtaArrow: { color: colors.limeInk, fontSize: 24, fontWeight: '800' },
   dualRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
-  dualBtn: { minHeight: 48, justifyContent: 'center', borderRadius: radius.md, flex: 1, borderWidth: 1, paddingVertical: spacing.sm, alignItems: 'center' },
-  dualBtnText: { fontSize: 12, fontWeight: '700' },
+  dualBtn: { flex: 1, paddingHorizontal: spacing.sm },
 });

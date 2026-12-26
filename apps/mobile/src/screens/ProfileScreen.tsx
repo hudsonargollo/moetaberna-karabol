@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
 import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
@@ -11,7 +12,6 @@ import { singerInitials } from '@karaokebo/shared';
 import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
 import { AvatarBlock } from '../components/AvatarBlock';
-import { TypedBubble } from '../components/TypedBubble';
 import { karabol } from '../assets/karabol';
 import { colors, spacing, type, radius } from '../theme';
 
@@ -73,7 +73,6 @@ export function ProfileScreen({ route, navigation }: Props) {
     <View style={styles.screen}>
       <View style={styles.banner}>
         <Image source={karabol.bar} style={styles.bannerImg} resizeMode="cover" />
-        <TypedBubble accent={colors.purple} text={bio} style={styles.bannerBubble} />
       </View>
 
       <View style={styles.header}>
@@ -95,7 +94,7 @@ export function ProfileScreen({ route, navigation }: Props) {
             <Text style={styles.bio}>{bio}</Text>
           )}
         </View>
-        <Pressable accessibilityRole="button" onPress={choose}>
+        <Pressable accessibilityRole="button" accessibilityLabel={`${singerInitials(name)}: cambiar mi foto`} onPress={choose}>
           <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.gold} size={56} />
         </Pressable>
       </View>
@@ -116,8 +115,9 @@ export function ProfileScreen({ route, navigation }: Props) {
       </View>
 
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button"
-          style={styles.editBtn}
+        <Button
+          title={editing ? 'GUARDAR' : 'EDITAR PERFIL'}
+          variant="ghost"
           onPress={() => {
             if (editing) {
               setBio(draft);
@@ -127,22 +127,17 @@ export function ProfileScreen({ route, navigation }: Props) {
               setEditing(true);
             }
           }}
-        >
-          <Text style={styles.editBtnText}>{editing ? 'GUARDAR' : 'EDITAR PERFIL'}</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" style={styles.linkBtn} onPress={() => navigation.navigate('Wallet')}>
-          <Text style={styles.linkBtnText}>Ver mis premios</Text>
-        </Pressable>
+        />
+        <Button title="Ver mis premios" variant="ghost" onPress={() => navigation.navigate('Wallet')} />
         {canPickPhoto && (
-          <Pressable accessibilityRole="button" style={styles.linkBtn} onPress={() => (photo ? changePhoto(null) : choose())}>
-            <Text style={[styles.linkBtnText, { color: photo ? colors.danger : colors.lime }]}>
-              {busy ? 'GUARDANDO…' : photo ? 'Quitar mi foto' : 'Subir mi foto'}
-            </Text>
-          </Pressable>
+          <Button
+            title={busy ? 'GUARDANDO…' : photo ? 'Quitar mi foto' : 'Subir mi foto'}
+            variant="text"
+            tone={photo ? undefined : colors.lime}
+            onPress={() => (photo ? changePhoto(null) : choose())}
+          />
         )}
-        <Pressable accessibilityRole="button" style={styles.linkBtn} onPress={logout}>
-          <Text style={[styles.linkBtnText, { color: colors.danger }]}>Cerrar sesión</Text>
-        </Pressable>
+        <Button title="Cerrar sesión" variant="text" tone={colors.danger} onPress={logout} />
       </View>
 
       <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
@@ -156,7 +151,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   banner: { margin: spacing.xl, marginBottom: 0, height: 180, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.bg },
   bannerImg: { width: '100%', height: '100%' },
-  bannerBubble: { position: 'absolute', bottom: 10, left: 12 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -172,11 +166,5 @@ const styles = StyleSheet.create({
   statCell: { flex: 1, backgroundColor: colors.bg, padding: spacing.md, alignItems: 'center' },
   statNum: { color: colors.lime, fontSize: 22, fontWeight: '800' },
   statLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1, marginTop: 2 },
-  sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2, paddingHorizontal: spacing.xl, marginTop: spacing.lg },
-  crewRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.xl, marginTop: spacing.sm },
   actions: { marginTop: 'auto', paddingHorizontal: spacing.xl, gap: spacing.sm, paddingBottom: spacing.lg },
-  editBtn: { borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineStrong, padding: spacing.md, alignItems: 'center' },
-  editBtnText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
-  linkBtn: { minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingVertical: spacing.xs },
-  linkBtnText: { color: colors.inkFaint, fontSize: 13, fontWeight: '600' },
 });

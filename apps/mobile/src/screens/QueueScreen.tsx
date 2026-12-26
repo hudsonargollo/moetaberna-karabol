@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
+import { FlatList, Image, StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
 import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SocketEvent, cleanSongTitle } from '@karaokebo/shared';
@@ -133,7 +134,7 @@ export function QueueScreen({ route, navigation }: Props) {
           song still votes, and the API only refuses the one who requested it. */}
       <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
 
-      <Text style={styles.sectionLabel}>SIGUIENTES EN LA LISTA</Text>
+      <Text style={styles.sectionLabel}>SIGUIENTES</Text>
       <FlatList
         data={upcoming}
         keyExtractor={(item) => item.id}
@@ -163,12 +164,8 @@ export function QueueScreen({ route, navigation }: Props) {
       />
 
       <View style={styles.actions}>
-        <Pressable accessibilityRole="button" style={styles.joinBtn} onPress={() => navigation.replace('Home', { venueId, tableId })}>
-          <Text style={styles.joinBtnText}>+ UNIRME A LA LISTA</Text>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Ver ranking" style={styles.rankBtn} onPress={() => navigation.navigate('Leaderboard', { venueId, tableId })}>
-          <Text style={styles.rankBtnText}>⇅</Text>
-        </Pressable>
+        <Button title="+ UNIRME A LA LISTA" onPress={() => navigation.replace('Home', { venueId, tableId })} style={styles.joinBtn} />
+        <Button title="Ranking" variant="ghost" tone={colors.purple} onPress={() => navigation.navigate('Leaderboard', { venueId, tableId })} />
       </View>
 
       <BottomNav active="Queue" navigation={navigation} venueId={venueId} tableId={tableId} />
@@ -218,8 +215,5 @@ const styles = StyleSheet.create({
   modeTagDuo: { color: colors.purple, borderColor: colors.purple },
   modeTagBattle: { color: colors.cyan, borderColor: colors.cyan },
   actions: { flexDirection: 'row', gap: spacing.sm, padding: spacing.xl, paddingTop: spacing.md },
-  joinBtn: { minHeight: 48, justifyContent: 'center', borderRadius: radius.md, flex: 1, backgroundColor: colors.lime, padding: spacing.md, alignItems: 'center' },
-  joinBtnText: { color: colors.limeInk, fontWeight: '800', fontSize: 14 },
-  rankBtn: { minHeight: 48, justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(216,185,255,0.5)', paddingHorizontal: spacing.lg, justifyContent: 'center' },
-  rankBtnText: { color: colors.purple, fontWeight: '700', fontSize: 16 },
+  joinBtn: { flex: 1 },
 });

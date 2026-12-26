@@ -68,15 +68,13 @@
   .navlist{ display:flex; align-items:center; gap:28px; }
 
   .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; cursor:pointer;
-    font-family:var(--font-display); font-weight:700; font-size:0.92rem; padding:13px 22px; border:1px solid transparent; white-space:nowrap; }
+    font-family:var(--font-display); font-weight:700; font-size:0.92rem; padding:13px 22px; min-height:48px; border:1px solid transparent; border-radius:var(--corner-md); white-space:nowrap; }
   .btn:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
   .btn-solid{ background:var(--gold); color:var(--gold-ink); animation:glowPulse 2.8s infinite; }
   .btn-solid:hover{ background:#e6c200; color:var(--gold-ink); }
-  .btn-ghost{ border-color:var(--line-strong); color:var(--ink); background:rgba(13,13,15,0.5); }
+  .btn-ghost{ border-color:var(--color-control-border); color:var(--ink); background:rgba(13,13,15,0.5); }
   .btn-ghost:hover{ border-color:var(--gold); color:var(--gold); }
-  .btn-outline{ border-color:var(--gold); color:var(--gold); }
-  .btn-outline:hover{ background:rgba(255,214,10,0.1); }
-  .btn-sm{ padding:10px 18px; font-size:0.85rem; }
+  .btn-sm{ min-height:var(--target-min); padding:10px 18px; font-size:0.85rem; }
 
   .eyebrow{ font-size:0.78rem; letter-spacing:0.14em; text-transform:uppercase; font-weight:600; padding:6px 14px; border:1px solid var(--line-strong); display:inline-block; }
 
@@ -90,13 +88,8 @@
   .hero h1 .accent{ color:var(--gold); text-shadow:0 0 30px rgba(255,214,10,0.45); }
   .hero .lede{ font-size:clamp(0.95rem,1.3vw,1.1rem); color:var(--ink-soft); max-width:54ch; line-height:1.55; text-shadow:0 2px 12px rgba(0,0,0,0.8); }
   .hero .ctas{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:6px; }
-  .hero-pills{ position:relative; z-index:2; margin-top:6px; padding:0 6vw 30px; display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
-  .hero-pill{ display:flex; gap:10px; align-items:center; background:rgba(13,13,15,0.85); backdrop-filter:blur(8px); border:1px solid var(--line-strong); padding:10px 16px; font-size:0.82rem; color:var(--ink-soft); }
-  .hero-pill .dot{ width:8px; height:8px; flex-shrink:0; }
-  .hero-pill b{ color:var(--ink); }
 
   section{ padding:80px 0; border-top:1px solid var(--line); }
-  .section-tight{ padding-top:64px; padding-bottom:64px; }
   .kicker{ font-size:0.78rem; letter-spacing:0.14em; text-transform:uppercase; color:var(--ink-faint); margin-bottom:12px; }
   .section-head h2{ font-size:clamp(1.7rem,3.4vw,2.6rem); max-width:24ch; line-height:1.08; }
   .section-head p{ margin-top:14px; color:var(--ink-soft); font-size:1rem; line-height:1.6; max-width:48ch; }
@@ -186,7 +179,7 @@
     background:radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--accent, var(--gold)) 14%, transparent), transparent 70%); }
   .pose-view img{ height:100%; width:auto; filter:drop-shadow(0 14px 22px rgba(0,0,0,0.55)); }
   .pose-thumbs{ display:grid; grid-template-columns:repeat(8, 1fr); gap:6px; }
-  .pose-thumbs button{ background:var(--bg); border:1px solid var(--line); cursor:pointer; padding:4px 2px 0; display:flex; align-items:flex-end; justify-content:center; }
+  .pose-thumbs button{ border-radius:var(--corner-sm); background:var(--bg); border:1px solid var(--line); cursor:pointer; padding:4px 2px 0; display:flex; align-items:flex-end; justify-content:center; }
   .pose-thumbs button:focus-visible{ outline:2px solid var(--accent, var(--gold)); outline-offset:2px; }
   .pose-thumbs button img{ height:58px; width:auto; max-width:100%; object-fit:contain; }
   .pose-thumbs button[aria-pressed="true"]{ border-color:var(--accent, var(--gold)); box-shadow:0 0 0 1px var(--accent, var(--gold)); }
@@ -271,16 +264,11 @@
     <img class="wordmark" src="/assets/wordmark.webp?v=4" alt="Moe Taberna Open Mic" />
     <img class="hero-sub" src="/assets/openmic-night.webp?v=2" alt="Open Mic Night" />
     <h1>Rock en vivo, <span class="accent">miér y jue.</span></h1>
-    <p class="lede">Moe Taberna se convierte en escenario todos los miércoles y jueves. Escaneas el QR de tu mesa, entras con solo tu nombre y subes al mic — el bar vota tu canción en vivo. Nada de reguetón.</p>
+    <p class="lede">Escanea el QR de tu mesa, entra con tu nombre y sube al mic. El bar vota tu canción en vivo. Nada de reguetón.</p>
     <div class="ctas">
-      <a class="btn btn-solid" href="/app">Abrir App Web 📱</a>
+      <a class="btn btn-solid" href="/app">Entrar al Open Mic 🎤</a>
       <a class="btn btn-ghost" href="/board">Ver el tablero →</a>
     </div>
-  </div>
-  <div class="hero-pills">
-    <div class="hero-pill"><span class="dot" style="background:var(--gold); box-shadow:0 0 10px var(--gold);"></span><b>Miér &amp; Jue</b>&nbsp;· open mic en vivo</div>
-    <div class="hero-pill"><span class="dot" style="background:var(--magenta); box-shadow:0 0 10px var(--magenta);"></span><b>El público vota</b>&nbsp;· cada canción, en vivo</div>
-    <div class="hero-pill"><span class="dot" style="background:var(--cyan); box-shadow:0 0 10px var(--cyan);"></span><b>Sin reguetón</b>&nbsp;· puro rock 🤘</div>
   </div>
 </section>
 
@@ -314,10 +302,7 @@
       <span class="eyebrow" style="color:var(--magenta); border-color:rgba(255,92,154,0.4);">PARA CANTANTES</span>
       <h2>Nunca más preguntar<br>"¿cuándo me toca?"</h2>
       <div class="featlist">
-        <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">Entras con tu nombre</div><div class="d">Sin contraseñas. Escaneas, escribes tu nombre y en 10 segundos estás en la lista de la noche.</div></div></div>
         <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">La lista en tu bolsillo</div><div class="d">Tu posición en vivo, tiempo estimado y aviso 2 turnos antes. Reordena o pasa tu turno sin hablar con nadie.</div></div></div>
-        <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">El bar es tu jurado</div><div class="d">Mientras cantas, la gente vota 1–5 desde su mesa. El promedio sale en vivo en la TV del bar.</div></div></div>
-        <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">Puro rock, sin reguetón</div><div class="d">El catálogo de pistas está filtrado para las noches de rock de Moe Taberna. Sube al mic con actitud.</div></div></div>
       </div>
     </div>
     <div class="phones">
@@ -393,7 +378,7 @@
         <div class="kicker">LOS DUEÑOS · MOE'S MOTTE</div>
         <h2 style="max-width:22ch;">Eliana y El Pirata animan la noche</h2>
       </div>
-      <p style="color:var(--ink-faint); font-size:0.9rem; max-width:40ch;">Los dueños de Moe Taberna, rockeros cruceños de verdad. Eliana y El Pirata te reciben en la barra, anuncian tu turno en la pantalla y celebran tu corona. Elige a tu rockero al entrar.</p>
+      <p style="color:var(--ink-faint); font-size:0.9rem; max-width:40ch;">Te reciben en la barra, anuncian tu turno y celebran tu corona. Elige a tu rockero al entrar.</p>
     </div>
     <div class="pose-stage">
       <div class="pose-panel" style="--accent:var(--magenta);">
@@ -446,7 +431,7 @@
     <div class="section-head" style="margin-bottom:26px;">
       <div class="kicker">RESERVA TU MESA · 3D</div>
       <h2>Recorre el bar y aparta tu mesa</h2>
-      <p>Arrastra para girar, acerca con la rueda o pellizca. Recorre el salón —el escenario, la barra, las mesas— y toca cualquier mesa para reservarla para la noche de open mic.</p>
+      <p>Toca cualquier mesa para reservarla para la noche de open mic.</p>
     </div>
     <div class="bar3d-wrap">
       <div id="bar3d" role="region" aria-label="Bar Moe Taberna en 3D interactivo"></div>
@@ -461,33 +446,13 @@
 </section>
 <script type="module" src="/bar3d.js?v=8"></script>
 
-<section class="section-tight" style="background:var(--surface);">
-  <div class="wrap strip" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:32px;">
-    <div class="card">
-      <div class="tag" style="color:var(--magenta);">🎤 OPEN MIC</div>
-      <h3>Miér &amp; Jue</h3>
-      <p>Todas las semanas Moe Taberna abre el mic. La lista arranca temprano y el que llega primero, canta mejor.</p>
-    </div>
-    <div class="card">
-      <div class="tag" style="color:var(--gold);">🤘 SIN REGUETÓN</div>
-      <h3>Rock, no más</h3>
-      <p>Rock, metal, pop rock y baladas de rock. El catálogo de pistas respeta la noche: aquí suena la guitarra.</p>
-    </div>
-    <div class="card">
-      <div class="tag" style="color:var(--cyan);">★ EL BAR VOTA</div>
-      <h3>Tu corona en vivo</h3>
-      <p>Puntos por canción y votos del público en la TV. La mejor voz de la noche se lleva la corona y el respeto.</p>
-    </div>
-  </div>
-</section>
-
 <section id="descargar" class="download">
   <div class="download-glow"></div>
   <h2>¿Te toca?</h2>
-  <p>Abre la app web, escanea el QR de tu mesa y sube al mic. Gratis para cantantes.</p>
+  <p>Gratis para cantantes.</p>
   <div class="ctas">
-    <a class="btn btn-solid" href="/app">Abrir App Web 📱</a>
-    <a class="btn btn-outline" href="/board">Ver el tablero →</a>
+    <a class="btn btn-solid" href="/app">Entrar al Open Mic 🎤</a>
+    <a class="btn btn-ghost" href="/board">Ver el tablero →</a>
   </div>
 </section>
 
