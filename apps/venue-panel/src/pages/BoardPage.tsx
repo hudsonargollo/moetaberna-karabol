@@ -75,7 +75,8 @@ interface ScreenSliderItem {
 // The singer's own face. A patron who never added a photo stays a pair of
 // initials in the same disc — the bar's hosts are not stand-ins for a person.
 function SingerFace({ name, avatar, size = 44 }: { name?: string; avatar?: string | null; size?: number }) {
-  const style = { width: size, height: size, fontSize: Math.round(size * 0.36) };
+  // Sizes are given in 16px units and written in rem, so faces grow with the TV.
+  const style = { width: `${size / 16}rem`, height: `${size / 16}rem`, fontSize: `${Math.max(16, size * 0.36) / 16}rem` };
   return avatar ? (
     <img src={avatar} alt="" className="board-face" style={style} />
   ) : (
@@ -688,7 +689,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                     padding: '12px 24px',
                     fontFamily: 'var(--font-display)',
                     fontWeight: 900,
-                    fontSize: '0.95rem',
+                    fontSize: '1rem',
                     cursor: 'pointer',
                     boxShadow: '0 6px 20px rgba(0, 0, 0, 0.7), 0 0 15px rgba(198, 255, 61, 0.5)',
                     display: 'flex',

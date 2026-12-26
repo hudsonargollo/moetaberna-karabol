@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { cleanSongTitle } from '@karaokebo/shared';
@@ -73,7 +73,7 @@ export function SongPickScreen({ route, navigation }: Props) {
   const [host] = useState<CrewMember>(pickHost);
   // The fixed greeter pose for the welcome: El Pirata's raised hand reads as a
   // wave at the door, so the search step's couple welcomes every patron.
-  const duoIdx = 0;
+  const duoIdx = 7; // duo-08: the one pair shot with no hand or elbow cut off
   const [authed, setAuthed] = useState(false);
 
   const [venueId, setVenueId] = useState<string | null>(direct?.venueId ?? null);
@@ -85,6 +85,7 @@ export function SongPickScreen({ route, navigation }: Props) {
 
   const [step, setStep] = useState<Step>('search');
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [live, setLive] = useState<YoutubeResult[] | null>(null);
   const [liveSearching, setLiveSearching] = useState(false);
   const searchSeq = useRef(0);
@@ -375,7 +376,7 @@ export function SongPickScreen({ route, navigation }: Props) {
       <View style={styles.topBar}>
         <View style={styles.topSideLeft}>
           {canBack ? (
-            <Pressable onPress={goBack} hitSlop={10} disabled={busy}>
+            <Pressable onPress={goBack} style={styles.topBackHit} disabled={busy} accessibilityRole="button" accessibilityLabel="Volver">
               <Text style={styles.topBack}>‹</Text>
             </Pressable>
           ) : null}
@@ -416,13 +417,16 @@ export function SongPickScreen({ route, navigation }: Props) {
           />
           <LinearGradient colors={['transparent', '#0d0d0f']} style={styles.duoFade} pointerEvents="none" />
           <View style={styles.searchWrap}>
-            <View style={styles.searchBar}>
+            <View style={[styles.searchBar, !searchFocused && styles.searchBarIdle]}>
               <ThreeInputGlow />
               <Text style={styles.searchIcon}>⌕</Text>
               <TextInput
                 style={styles.searchInput}
                 placeholder="Ej: Soda Stereo, Karol G, Queen…"
                 placeholderTextColor="#A3A3A3"
+                accessibilityLabel="Buscar canción o artista"
+                onFocus={() => setSearchFocused(true)}
+                onBlur={() => setSearchFocused(false)}
                 value={query}
                 onChangeText={setQuery}
                 onSubmitEditing={() => query.trim() && chooseTitle(query.trim())}
@@ -431,7 +435,7 @@ export function SongPickScreen({ route, navigation }: Props) {
                 autoCorrect={false}
               />
               {query.length > 0 && (
-                <Pressable onPress={() => setQuery('')} hitSlop={10}>
+                <Pressable onPress={() => setQuery('')} style={styles.searchClearHit} accessibilityRole="button" accessibilityLabel="Borrar búsqueda">
                   <Text style={styles.searchClear}>✕</Text>
                 </Pressable>
               )}
@@ -440,7 +444,13 @@ export function SongPickScreen({ route, navigation }: Props) {
               {GENRES.map((g) => {
                 const active = query.trim().toLowerCase() === g.toLowerCase();
                 return (
-                  <Pressable key={g} style={[styles.chip, active && styles.chipActive]} onPress={() => setQuery(g)}>
+                  <Pressable
+                    key={g}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setQuery(g)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
                     <Text style={[styles.chipText, active && styles.chipTextActive]}>{g}</Text>
                   </Pressable>
                 );
@@ -689,9 +699,10 @@ export function SongPickScreen({ route, navigation }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   topBar: { paddingTop: spacing.lg, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  topBack: { color: colors.ink, fontSize: 26, width: 28, fontWeight: '700' },
-  topSideLeft: { width: 64, alignItems: 'flex-start' },
-  topSideRight: { width: 64, alignItems: 'flex-end', justifyContent: 'center' },
+  topBackHit: { width: 44, height: 44, justifyContent: 'center' },
+  topBack: { color: colors.ink, fontSize: 26, fontWeight: '700' },
+  topSideLeft: { width: 80, alignItems: 'flex-start' },
+  topSideRight: { width: 80, alignItems: 'flex-end', justifyContent: 'center' },
   headerStep: { color: colors.inkFaint, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
   topCenter: { alignItems: 'center', gap: 3 },
   topLogo: { width: 120, height: 22 },
@@ -719,13 +730,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     overflow: 'hidden',
   },
+  searchBarIdle: { borderColor: colors.lineStrong },
+  searchClearHit: { width: 44, height: 44, marginVertical: -12, marginRight: -8, alignItems: 'center', justifyContent: 'center' },
   searchIcon: { color: colors.lime, fontSize: 18, fontWeight: '700' },
-  searchInput: { color: colors.ink, fontSize: 16, fontWeight: '600', flex: 1, padding: 0 },
+  // The bar around the field is the focus indicator; the browser's own ring drew a second box inside it.
+  searchInput: { color: colors.ink, fontSize: 16, fontWeight: '600', flex: 1, padding: 0, ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : null) },
   searchClear: { color: colors.inkFaint, fontSize: 15, fontWeight: '700' },
   chipRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  chip: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface2, paddingVertical: 6, paddingHorizontal: 10 },
+  chip: { borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface2, minHeight: 44, justifyContent: 'center', paddingHorizontal: 14 },
   chipActive: { backgroundColor: colors.lime, borderColor: colors.lime },
-  chipText: { color: colors.inkSoft, fontSize: 12, fontWeight: '700' },
+  chipText: { color: colors.inkSoft, fontSize: 14, fontWeight: '700' },
   chipTextActive: { color: colors.limeInk },
   searchCta: { backgroundColor: colors.lime, paddingVertical: spacing.md, alignItems: 'center' },
   searchCtaText: { color: colors.limeInk, fontWeight: '800', fontSize: 13, letterSpacing: 1 },

@@ -851,6 +851,11 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 }
 
 /* ---- 09 bar TV / tablet board ---- */
+/* The TV is read from across the room. Everything on the board is sized in rem,
+   so one root size scales it with the screen: 24px at 1920x1080, which puts the
+   smallest text (1rem) at the 24px caption size. */
+html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
+
 .board {
   position: relative;
   display: flex;
@@ -906,7 +911,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   z-index: 25;
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: 1rem;
   color: var(--lime-ink);
   background: var(--lime);
   border: none;
@@ -969,7 +974,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   color: var(--lime-ink);
   font-family: var(--font-mono);
   font-weight: 800;
-  font-size: clamp(0.9rem, 1.3vw, 1.2rem);
+  font-size: clamp(1rem, 1.3vw, 1.2rem);
   padding: 6px 18px;
   border-radius: 999px;
   letter-spacing: 0.08em;
@@ -1096,7 +1101,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-bottom-tag {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 1rem;
   font-weight: 800;
   color: var(--lime);
   background: color-mix(in srgb, var(--gold) 12%, transparent);
@@ -1108,7 +1113,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-bottom-title {
   font-family: var(--font-display);
-  font-size: clamp(0.85rem, 1.2vw, 1.05rem);
+  font-size: clamp(1rem, 1.2vw, 1.05rem);
   font-weight: 700;
   color: #fff;
   white-space: nowrap;
@@ -1130,7 +1135,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   gap: 6px;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 1rem;
   color: var(--lime);
 }
 
@@ -1156,7 +1161,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 /* Dynamic Sidebar: "La Lista" */
 .board-queue-sidebar {
-  width: clamp(280px, 22vw, 340px);
+  width: clamp(280px, 28vw, 26rem);
   flex-shrink: 0;
   height: 100vh;
   display: flex;
@@ -1204,7 +1209,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-queue-count-pill {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 1rem;
   font-weight: 800;
   background: color-mix(in srgb, var(--gold) 15%, transparent);
   color: var(--lime);
@@ -1220,12 +1225,12 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 6px;
   padding: 3px 8px;
-  font-size: 0.75rem;
+  font-size: 1rem;
 }
 
 .board-venue-badge {
   font-family: var(--font-mono);
-  font-size: 0.78rem;
+  font-size: 1rem;
   color: var(--cyan);
   font-weight: 700;
   background: color-mix(in srgb, var(--cyan) 8%, transparent);
@@ -1306,7 +1311,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .rank-next-label {
   font-family: var(--font-mono);
-  font-size: 0.52rem;
+  font-size: 1rem;
   font-weight: 900;
   background: var(--lime);
   color: #000;
@@ -1333,7 +1338,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .singer-label {
   font-family: var(--font-display);
-  font-size: 0.92rem;
+  font-size: 1rem;
   font-weight: 800;
   color: #fff;
   white-space: nowrap;
@@ -1343,7 +1348,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .table-chip {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 1rem;
   color: var(--ink-soft);
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -1354,7 +1359,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-queue-sidebar .board-row-mode {
   font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-size: 1rem;
   font-weight: 800;
   border: 1px solid;
   padding: 1px 4px;
@@ -1367,14 +1372,16 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-queue-sidebar .board-row-song {
   color: var(--ink-soft);
-  font-size: 0.78rem;
+  font-size: 1rem;
+  line-height: 1.3;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .board-queue-sidebar .board-row-eta {
-  font-size: 0.72rem;
+  font-size: 1rem;
   color: var(--lime);
   font-weight: 800;
   font-family: var(--font-mono);
@@ -1418,7 +1425,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 }
 
 .board-empty-lista p {
-  font-size: 0.8rem;
+  font-size: 1rem;
   color: var(--ink-soft);
   max-width: 200px;
   margin: 0;
@@ -1431,7 +1438,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   background: rgba(46, 230, 255, 0.04);
   padding: 8px 10px;
   border-radius: 6px;
-  font-size: 0.75rem;
+  font-size: 1rem;
   text-align: center;
   color: var(--ink-soft);
 }
@@ -1510,7 +1517,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 .board-idle-venue-pill {
   font-family: var(--font-mono);
   font-weight: 800;
-  font-size: 0.85rem;
+  font-size: 1rem;
   color: var(--lime);
   background: color-mix(in srgb, var(--gold) 12%, transparent);
   border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
@@ -1629,7 +1636,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 .board-mascot-badge {
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: 0.85rem;
+  font-size: 1rem;
   padding: 4px 14px;
   border-radius: 999px;
   margin-top: -14px;
@@ -1683,7 +1690,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   color: var(--lime);
   font-family: var(--font-mono);
   font-weight: 800;
-  font-size: 0.85rem;
+  font-size: 1rem;
   letter-spacing: 0.05em;
   padding: 4px 12px;
   border-radius: 999px;
@@ -1692,8 +1699,8 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 }
 
 .board-idle-qr-img {
-  width: clamp(180px, 20vw, 240px);
-  height: clamp(180px, 20vw, 240px);
+  width: clamp(180px, 20vw, 360px);
+  height: clamp(180px, 20vw, 360px);
   object-fit: contain;
   display: block;
   image-rendering: pixelated;
@@ -1706,7 +1713,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   align-items: center;
   justify-content: center;
   color: #888;
-  font-size: 0.85rem;
+  font-size: 1rem;
   background: #f0f0f0;
   border-radius: 8px;
 }
@@ -1722,13 +1729,13 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 .board-idle-qr-url {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: 1rem;
   color: #0b0c10;
 }
 
 .board-idle-qr-pin {
   font-family: var(--font-mono);
-  font-size: 0.82rem;
+  font-size: 1rem;
   color: #4a5568;
 }
 
@@ -1761,7 +1768,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   color: var(--lime-ink);
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: 0.95rem;
+  font-size: 1rem;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1776,13 +1783,13 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-idle-step-text strong {
   font-family: var(--font-display);
-  font-size: 0.9rem;
+  font-size: 1rem;
   color: #fff;
   white-space: nowrap;
 }
 
 .board-idle-step-text span {
-  font-size: 0.72rem;
+  font-size: 1rem;
   color: var(--ink-soft);
   white-space: nowrap;
 }
@@ -1857,9 +1864,29 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   }
 
   .board-mascot-badge {
-    font-size: 0.78rem;
+    font-size: 1rem;
     padding: 3px 11px;
   }
+}
+
+/* The empty-list screen on a TV: budget the column by screen height so the
+   larger type and code fit with no scrolling. */
+@media (min-width: 900px) {
+  .board-idle-splash { padding: 2.5vh 2vw; }
+  .board-idle-header { margin-bottom: 1vh; }
+  .board-idle-logo { max-height: 12vh; margin-bottom: 1vh; }
+  .board-idle-splash h2 { font-size: min(2.6rem, 6vh); }
+  .board-idle-splash p { font-size: 1rem; max-width: 34rem; }
+  .board-idle-stage-row { min-height: 0; margin-top: 1vh; }
+  .board-idle-qr-container { gap: 2vh; margin-top: 0; }
+  .board-idle-qr-card { padding: 1.4vh 1.2vw; }
+  .board-idle-qr-badge { margin-bottom: 1vh; }
+  .board-idle-qr-img { width: 24vh; height: 24vh; }
+  .board-idle-qr-footer { margin-top: 1vh; }
+  .board-idle-steps { flex-direction: column; gap: 1vh; max-width: none; }
+  .board-idle-step { padding: 0.6vh 1vw; }
+  .board-idle-step-text span { display: none; }
+  .board-mascot-img { height: 46vh; }
 }
 
 /* On-screen Live QR Badge during video playback */
@@ -1887,8 +1914,9 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 }
 
 .board-live-qr-img {
-  width: 58px;
-  height: 58px;
+  /* About 12 cm wide on a 55-inch TV: scannable from a table. */
+  width: clamp(120px, 10vw, 256px);
+  height: clamp(120px, 10vw, 256px);
   background: #ffffff;
   padding: 3px;
   border-radius: 8px;
@@ -1905,7 +1933,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-live-qr-tag {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 1rem;
   font-weight: 900;
   color: var(--lime);
   letter-spacing: 0.04em;
@@ -1913,7 +1941,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 }
 
 .board-live-qr-sub {
-  font-size: 0.8rem;
+  font-size: 1rem;
   font-weight: 700;
   color: #fff;
   white-space: nowrap;
@@ -1921,7 +1949,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-live-qr-pin {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-size: 1rem;
   color: var(--cyan);
   font-weight: 700;
 }
@@ -1935,7 +1963,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   top: 18px;
   left: 18px;
   z-index: 26;
-  width: clamp(228px, 17vw, 320px);
+  width: clamp(228px, 17vw, 20rem);
   display: flex;
   flex-direction: column;
   background: linear-gradient(180deg, #1b1c28 0%, #0a0b12 100%);
@@ -1969,7 +1997,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-next-tv-tag {
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 1rem;
   font-weight: 900;
   letter-spacing: 0.14em;
   color: var(--lime);
@@ -1978,7 +2006,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 .board-next-tv-singer {
   font-family: var(--font-display);
   font-weight: 900;
-  font-size: clamp(0.95rem, 1.5vw, 1.35rem);
+  font-size: clamp(1rem, 1.5vw, 1.35rem);
   line-height: 1.15;
   color: #fff;
 }
@@ -1988,7 +2016,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 .board-next-tv-title {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(0.78rem, 1.1vw, 1rem);
+  font-size: clamp(1rem, 1.1vw, 1rem);
   line-height: 1.25;
   color: var(--ink-soft);
   display: -webkit-box;
@@ -2006,7 +2034,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-next-tv-mode {
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 1rem;
   font-weight: 900;
   letter-spacing: 0.08em;
   padding: 1px 6px;
@@ -2026,7 +2054,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-next-tv-chin {
   font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-size: 1rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
   color: var(--ink-faint);
@@ -2041,7 +2069,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   background: color-mix(in srgb, var(--gold) 6%, transparent);
   padding: 10px 12px;
   border-radius: 10px;
-  font-size: 0.78rem;
+  font-size: 1rem;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -2049,8 +2077,8 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 }
 
 .board-cta-qr-thumb {
-  width: 44px;
-  height: 44px;
+  width: 4rem;
+  height: 4rem;
   background: #fff;
   padding: 2px;
   border-radius: 6px;
@@ -2115,7 +2143,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   left: 24px;
   z-index: 30;
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 1rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ink-soft);
@@ -2185,7 +2213,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-ballot-title {
   max-width: 80vw;
-  font-size: clamp(0.95rem, 1.6vw, 1.3rem);
+  font-size: clamp(1rem, 1.6vw, 1.3rem);
   color: var(--ink-soft);
 }
 
@@ -2209,7 +2237,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-ballot-value {
   font-family: var(--font-mono);
-  font-size: clamp(0.8rem, 1.2vw, 1rem);
+  font-size: clamp(1rem, 1.2vw, 1rem);
   color: var(--ink-faint);
 }
 
@@ -2221,7 +2249,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 .board-ballot-label {
   font-family: var(--font-display);
   font-weight: 800;
-  font-size: clamp(0.72rem, 1.1vw, 1rem);
+  font-size: clamp(1rem, 1.1vw, 1rem);
   letter-spacing: 0.08em;
   color: var(--ink);
   min-width: 7ch;
@@ -2246,7 +2274,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 .board-ballot-count {
   font-family: var(--font-mono);
   font-weight: 700;
-  font-size: clamp(0.85rem, 1.3vw, 1.15rem);
+  font-size: clamp(1rem, 1.3vw, 1.15rem);
   color: var(--gold);
   text-align: right;
 }
@@ -2277,15 +2305,15 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-ballot-score span {
   font-family: var(--font-mono);
-  font-size: clamp(0.68rem, 1vw, 0.85rem);
+  font-size: clamp(1rem, 1vw, 1rem);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-faint);
 }
 
 .board-ballot-qr {
-  width: clamp(74px, 11vh, 120px);
-  height: clamp(74px, 11vh, 120px);
+  width: clamp(74px, 14vh, 192px);
+  height: clamp(74px, 14vh, 192px);
   background: #fff;
   border-radius: var(--radius-sm);
   padding: 4px;
@@ -2302,12 +2330,12 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .board-ballot-join strong {
   font-family: var(--font-display);
-  font-size: clamp(0.95rem, 1.5vw, 1.3rem);
+  font-size: clamp(1rem, 1.5vw, 1.3rem);
 }
 
 .board-ballot-join span {
   font-family: var(--font-mono);
-  font-size: clamp(0.7rem, 1vw, 0.9rem);
+  font-size: clamp(1rem, 1vw, 1rem);
   color: var(--lime);
 }
 
@@ -2372,13 +2400,13 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   margin-bottom: 18px;
 }
 .queue-head h1 { margin-bottom: 4px; }
-.queue-sub { color: var(--ink-soft); font-size: 0.9rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.queue-hint { color: var(--ink-faint); font-size: 0.8rem; margin-bottom: 12px; }
+.queue-sub { color: var(--ink-soft); font-size: 1rem; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.queue-hint { color: var(--ink-faint); font-size: 1rem; margin-bottom: 12px; }
 .queue-hint code { font-family: var(--font-mono); color: var(--cyan); }
 
 .live-dot {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 1rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--ink-faint);
@@ -2401,7 +2429,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 .queue-playing { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .queue-playing-main { flex: 1; min-width: 220px; }
 .queue-playing-title { font-family: var(--font-display); font-weight: 800; font-size: 1.15rem; }
-.queue-playing-meta { color: var(--ink-soft); font-size: 0.85rem; margin-top: 2px; }
+.queue-playing-meta { color: var(--ink-soft); font-size: 1rem; margin-top: 2px; }
 
 .queue-list { display: flex; flex-direction: column; gap: 8px; touch-action: pan-y; }
 .queue-list:has(.queue-row.dragging) { touch-action: none; }
@@ -2455,7 +2483,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 }
 .queue-rank small {
   font-family: var(--font-mono);
-  font-size: 0.5rem;
+  font-size: 1rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   background: var(--lime);
@@ -2469,7 +2497,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 .queue-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .queue-title {
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 1rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2478,7 +2506,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .q-chip {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 1rem;
   color: var(--ink-soft);
   background: var(--surface-3);
   border: 1px solid var(--line);
@@ -2492,7 +2520,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .queue-eta {
   font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-size: 1rem;
   font-weight: 700;
   color: var(--lime);
   background: color-mix(in srgb, var(--lime) 10%, transparent);
@@ -2504,7 +2532,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 
 .queue-actions { display: flex; gap: 4px; }
 .q-btn {
-  font-size: 0.78rem;
+  font-size: 1rem;
   line-height: 1;
   color: var(--ink-soft);
   background: var(--surface-3);
@@ -2538,8 +2566,8 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   background: color-mix(in srgb, var(--surface-3) 60%, transparent);
   border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 }
-.q-field { display: flex; flex-direction: column; gap: 5px; font-size: 0.78rem; color: var(--ink-soft); }
-.q-check { display: inline-flex; align-items: center; gap: 7px; font-size: 0.82rem; color: var(--ink-soft); }
+.q-field { display: flex; flex-direction: column; gap: 5px; font-size: 1rem; color: var(--ink-soft); }
+.q-check { display: inline-flex; align-items: center; gap: 7px; font-size: 1rem; color: var(--ink-soft); }
 .q-check input { width: auto; }
 
 .q-picked {
@@ -2601,8 +2629,8 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   color: var(--ink-faint);
 }
 .song-result-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.song-result-text strong { font-size: 0.86rem; font-weight: 700; }
-.song-result-text span { font-size: 0.74rem; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-result-text strong { font-size: 1rem; font-weight: 700; }
+.song-result-text span { font-size: 1rem; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 @media (max-width: 720px) {
   .queue-row-main { flex-wrap: wrap; }
@@ -2687,7 +2715,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   align-items: center;
   gap: 10px;
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 1rem;
   color: var(--ink-soft);
 }
 .screen-item-meta {
@@ -2698,7 +2726,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
   min-width: 130px;
 }
 .screen-item-detail {
-  font-size: 0.72rem;
+  font-size: 1rem;
   color: var(--ink-faint);
 }
 .screen-item-actions {
