@@ -96,7 +96,7 @@ export function QueueScreen({ route, navigation }: Props) {
       </View>
       <View style={styles.layerContent}>
       <View style={styles.header}>
-        <Text style={styles.title}>
+        <Text style={styles.title} {...surface('title')}>
           La Lista <Text style={{ color: colors.lime }}>· {upcoming.length}</Text>
         </Text>
         <Text style={styles.sub}>{myTableLabel ?? 'Tu mesa'}</Text>

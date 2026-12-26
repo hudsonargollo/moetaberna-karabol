@@ -72,7 +72,7 @@ export function ProfileScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.screen} {...surface('wall')}>
-      <View style={styles.banner} {...surface('poster')}>
+      <View style={styles.banner}>
         <Image source={karabol.bar} style={styles.bannerImg} resizeMode="cover" />
       </View>
 

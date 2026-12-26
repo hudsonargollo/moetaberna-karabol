@@ -1,41 +1,38 @@
-// Moe design system, "rust and gig posters": the single source for colour, type, space, radius,
-// elevation and motion. The guest app imports it; the staff panel, TV board and
+// Moe design system, "sophisticated grunge": the single source for colour, type, space,
+// radius, elevation and motion. The guest app imports it; the staff panel, TV board and
 // landing read the CSS copy written by `scripts/build-design-tokens.mjs`.
 export const color = {
-  bg: '#100c0a',
-  surface1: '#1b1512',
-  surface2: '#261d17',
-  surface3: '#34271f',
-  ink: '#f3e8d2',
-  inkSoft: '#d6c6a8',
-  inkFaint: '#ad9a7e',
-  gold: '#f2ac3a',
-  magenta: '#f27a52',
+  bg: '#141110',
+  surface1: '#181412',
+  surface2: '#211c19',
+  surface3: '#2d2622',
+  ink: '#f4ead3',
+  inkSoft: '#d9ccb2',
+  inkFaint: '#b0a28c',
+  gold: '#ffb81c',
+  magenta: '#ff8a4c',
   blue: '#86bdb0',
   success: '#9cc474',
   danger: '#ff7d6e',
   /** Edge of anything you can type in or tap: 3:1 on the page background. */
-  controlBorder: '#8c735f',
+  controlBorder: '#8f8271',
   /** Text on gold, magenta, blue, success or danger fills. */
-  onAccent: '#170e08',
-  /** Main action: rust paint with cream lettering. */
-  rust: '#a3422a',
-  onRust: '#fff0cc',
-  /** Second action and torn posters: cream paper with dark ink. */
-  paper: '#e9dcbc',
-  paperInk: '#2b1d12',
+  onAccent: '#141110',
+  /** Second stop of the amber fill used on the main action and the active item. */
+  fire: '#f7861c',
+  /** Joining, battle and closing. Bone lettering on it. */
+  blood: '#a92a17',
 } as const;
 
 export const font = {
-  /** Titles and numbers. */
-  display: "'Anton', 'Oswald', ui-sans-serif, sans-serif",
+  /** Titles, names, numbers and buttons. */
+  display: "'Oswald', ui-sans-serif, sans-serif",
   /** Everything else. */
   body: "'Manrope', ui-sans-serif, system-ui, sans-serif",
   googleFontsUrl:
-    'https://fonts.googleapis.com/css2?family=Anton&family=Permanent+Marker&family=Manrope:wght@400;500;600;700;800&display=swap',
+    'https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap',
 } as const;
 
-/** [phone, desktop, TV] in px. */
 export const typeScale = {
   display: [36, 48, 96],
   title: [24, 32, 56],
@@ -47,12 +44,11 @@ export const typeScale = {
 
 export const space = [4, 8, 12, 16, 24, 32, 48, 64] as const;
 
-export const corner = { sm: 2, md: 3, lg: 4, full: 999 } as const;
+export const corner = { sm: 2, md: 3, lg: 3, full: 999 } as const;
 
 export const elevation = {
-  // Hard offset edge first, soft drop second: things sit on the wall like cut board.
-  1: '0 3px 0 #000000a6, 0 6px 12px rgba(0, 0, 0, 0.4)',
-  2: '0 5px 0 #000000a6, 0 18px 40px rgba(0, 0, 0, 0.55)',
+  1: '0 8px 20px rgba(0, 0, 0, 0.35)',
+  2: '0 18px 40px rgba(0, 0, 0, 0.5)',
 } as const;
 
 export const motion = {

@@ -96,7 +96,7 @@ export function VoteScreen({ route, navigation }: Props) {
   return (
     <View style={styles.screen} {...surface('wall')}>
       <View style={styles.header}>
-        <Text style={styles.title}>{entry && closed ? 'Votación cerrada' : 'Vota'}</Text>
+        <Text style={styles.title} {...surface('title')}>{entry && closed ? 'Votación cerrada' : 'Vota'}</Text>
       </View>
 
       {!entry ? (

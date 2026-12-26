@@ -86,7 +86,7 @@ export function HomeScreen({ route, navigation }: Props) {
         <View style={styles.headerLeft}>
           <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.lime} size={48} />
           <View>
-            <Text style={styles.greeting}>Hola, {name}</Text>
+            <Text style={styles.greeting} {...surface('title')}>Hola, {name}</Text>
           </View>
         </View>
       </View>
@@ -122,7 +122,7 @@ export function HomeScreen({ route, navigation }: Props) {
         </Pressable>
       )}
 
-      <Pressable accessibilityRole="button" style={styles.pickCta} onPress={() => openPicker('solo')}>
+      <Pressable accessibilityRole="button" style={styles.pickCta} {...surface('cut')} onPress={() => openPicker('solo')}>
         <Text style={styles.pickCtaIcon}>🎶</Text>
         <View style={{ flex: 1 }}>
           <Text style={styles.pickCtaTitle}>ELEGIR CANCIÓN</Text>
@@ -182,17 +182,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     marginHorizontal: spacing.xl,
     marginTop: spacing.md,
-    backgroundColor: color.rust,
-    borderBottomWidth: 4,
-    borderBottomColor: '#5e2413',
+    backgroundColor: color.gold,
     padding: spacing.md,
     flexDirection: 'row',
     gap: spacing.md,
     alignItems: 'center',
   },
   pickCtaIcon: { width: 40, fontSize: 30, lineHeight: 36, textAlign: 'center' },
-  pickCtaTitle: { color: color.onRust, fontSize: 18, fontWeight: '800', lineHeight: 20 },
-  pickCtaArrow: { color: color.onRust, fontSize: 24, fontWeight: '800' },
+  pickCtaTitle: { color: color.onAccent, fontSize: 18, fontWeight: '800', lineHeight: 20 },
+  pickCtaArrow: { color: color.onAccent, fontSize: 24, fontWeight: '800' },
   dualRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
   dualBtn: { flex: 1, paddingHorizontal: spacing.sm },
 });

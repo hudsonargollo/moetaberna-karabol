@@ -26,7 +26,7 @@ type Props = {
 // replaces the current one (they all take the same {venueId, tableId}).
 export function BottomNav({ active, navigation, venueId, tableId }: Props) {
   return (
-    <View style={styles.bar} {...surface('steel')}>
+    <View style={styles.bar} {...surface('bar')}>
       {TABS.map((tab) => {
         const isActive = tab.key === active;
         return (

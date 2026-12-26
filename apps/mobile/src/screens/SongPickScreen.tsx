@@ -576,7 +576,7 @@ export function SongPickScreen({ route, navigation }: Props) {
 
       {step === 'confirm' && picked && (
         <ScrollView contentContainerStyle={styles.confirmScroll} keyboardShouldPersistTaps="handled">
-          <View style={styles.confirmPreview} {...surface('poster')}>
+          <View style={styles.confirmPreview}>
             {picked.thumbnailUrl ? (
               <Image source={{ uri: picked.thumbnailUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
             ) : null}

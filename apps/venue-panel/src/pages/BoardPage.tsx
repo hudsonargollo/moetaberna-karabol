@@ -754,8 +754,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         <PromoSpot
           qr={activeQr}
           karaoke={!billboard}
-          soundOn={soundOn}
-          onEnableSound={enableSound}
           onDone={() => setPromoDue(false)}
         />
       )}
@@ -1021,7 +1019,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           <>
             <div className="board-queue-header">
               <div className="board-queue-title-wrap">
-                <h1>⚡ LA LISTA</h1>
+                <h1>La lista</h1>
                 {upcoming.length > 0 && (
                   <span className="board-queue-count-pill">{upcoming.length} {upcoming.length === 1 ? 'turno' : 'turnos'}</span>
                 )}

@@ -11,7 +11,7 @@ export function RoomBackdrop({ scrim = 0.62 }: { scrim?: number }) {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Image source={karabol.heroRoomBlur} style={StyleSheet.absoluteFill} resizeMode="cover" />
-      <View style={[styles.scrim, { backgroundColor: `rgba(22,13,8,${scrim})` }]} />
+      <View style={[styles.scrim, { backgroundColor: `rgba(12,10,9,${scrim})` }]} />
     </View>
   );
 }

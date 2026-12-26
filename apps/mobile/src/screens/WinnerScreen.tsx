@@ -31,7 +31,7 @@ export function WinnerScreen({ route, navigation }: Props) {
     <View style={styles.screen} {...surface('wall')}>
       <Confetti />
       <Image source={art.badge} style={styles.badge} resizeMode="contain" />
-      <Text style={styles.title}>{art.title}</Text>
+      <Text style={styles.title} {...surface('title')}>{art.title}</Text>
       <View style={styles.heroWrap}>
         <MascotBlock label={winnerLabel} accent={colors.lime} variant="figure" size={290} aspect={art.aspect} source={art.hero} />
         <TypedBubble accent={colors.lime} text={art.cheer} style={styles.winBubble} />

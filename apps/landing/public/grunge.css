@@ -1,0 +1,132 @@
+/* Sophisticated grunge: the few details laid over the tokens. The bar's photo is
+   the background; on top of it only flat dark panels, thin bone lines, one cut
+   corner, a short brush stroke under titles and a very light film grain.
+   The landing gets a copy from scripts/build-design-tokens.mjs. */
+:root {
+  --tex-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
+  --brush: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='104' height='8' viewBox='0 0 104 8' preserveAspectRatio='none'%3E%3Cpath fill='%23f7861c' d='M0 3l6-1 3-1 17 1 12-2 20 1 14 1 19-1 13 2-9 1 6 1-15 1-11-1-18 2-21-1-9 1-13-1-9-1 4-1z'/%3E%3C/svg%3E");
+  --cut: polygon(0 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%);
+  --panel: rgba(14, 12, 11, 0.82);
+  --edge: rgba(244, 234, 211, 0.16);
+  --amber-fill: linear-gradient(90deg, var(--color-gold), var(--color-fire));
+}
+
+body { font-synthesis-weight: none; }
+h1, h2, h3 { font-weight: 600; letter-spacing: 0.02em; }
+
+/* One sheet of grain over the screen, except while a video plays: nothing
+   may sit on top of the YouTube player. */
+body:not(:has(.board-video))::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background-image: var(--tex-grain);
+  opacity: 0.09;
+  mix-blend-mode: overlay;
+}
+
+/* The brush stroke. */
+.board-queue-header h1::after, .app-shell .page h1::after, .brk-title::after {
+  content: '';
+  display: block;
+  width: 104px;
+  height: 8px;
+  margin-top: 4px;
+  background: var(--brush) 0 0 / 100% 100% no-repeat;
+}
+.brk-title::after { margin-inline: auto; }
+
+/* ---- the TV ---- */
+.board { background: var(--bg); }
+.board-queue-sidebar {
+  background: linear-gradient(rgba(12, 10, 9, 0.86), rgba(12, 10, 9, 0.93)), url('/assets/hero-room-blur.webp') right center/cover;
+  border-left: 1px solid var(--edge);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+/* The video has a thin bone frame. It is padding around the player, never an
+   overlay on it: YouTube requires the player to stay clear. */
+.board-video-wrap { background: var(--bg); }
+.board-video-wrap > .board-video { box-shadow: 0 0 0 1px var(--edge); }
+.board-stage-img { filter: brightness(0.6); }
+
+.board-banner { border: 1px solid var(--edge); background: var(--panel); box-shadow: var(--elevation-1); }
+.brk-poster, .brk-concert-art, .screen-item-thumb { box-sizing: border-box; border: 1px solid var(--edge); }
+.brk-poster, .brk-concert-art { width: auto; height: auto; max-width: 100%; max-height: 100%; justify-self: center; align-self: center; box-shadow: var(--elevation-2); }
+.board-banner .brk-message,
+.brk-slide--message .brk-message {
+  padding: 0.6em 0.8em;
+  background: var(--panel);
+  border-left: 4px solid var(--color-fire);
+  color: var(--ink);
+  text-shadow: none;
+}
+.board-banner-slide { padding: 0 1rem; }
+.brk-cover { box-sizing: border-box; border: 1px solid var(--edge); }
+
+.board-queue-sidebar .board-row,
+.brk-stage, .brk-player, .brk-vote {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+}
+.board-queue-sidebar .board-row { clip-path: var(--cut); }
+.board-queue-sidebar .board-row.rank-1 { background: var(--amber-fill); border-color: transparent; box-shadow: none; }
+.board-queue-sidebar .board-row.rank-1 :is(.board-row-name, .board-row-name *, .board-row-song, .board-row-eta, .rank-num, .rank-next-label) {
+  color: var(--color-on-accent);
+  text-shadow: none;
+}
+.board-queue-sidebar .board-row.rank-1 .table-chip { background: transparent; border-color: currentColor; }
+.brk, .board-splash, .board-idle-splash {
+  background: linear-gradient(rgba(12, 10, 9, 0.74), rgba(12, 10, 9, 0.86)), url('/assets/hero-room-blur.webp') center/cover;
+}
+.brk-title, .board-splash-title, .board-idle-splash h2, .board-queue-header h1, .board-splash-tag, .brk-kicker { text-transform: uppercase; }
+.board-next-tv, .board-brand-corner, .board-idle-qr-card { background-color: var(--panel); border: 1px solid var(--edge); box-shadow: var(--elevation-2); }
+
+/* ---- staff panel ---- */
+.app-shell {
+  background: linear-gradient(rgba(12, 10, 9, 0.84), rgba(12, 10, 9, 0.93)), url('/assets/hero-room-blur.webp') center/cover fixed;
+}
+.app-shell .topbar { background: rgba(12, 10, 9, 0.94); border-bottom: 1px solid var(--edge); }
+.app-shell .card { background-color: var(--panel); border: 1px solid var(--edge); box-shadow: var(--elevation-1); }
+.app-shell .card.is-live { border-color: var(--gold-line); }
+.app-shell .btn, .app-shell .tab-btn, .board-fallback-actions button, .board-sound-btn {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  border-radius: var(--corner-md);
+}
+.app-shell .btn:active:not(:disabled), .app-shell .tab-btn:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) { .app-shell .btn:active, .app-shell .tab-btn:active { transform: none; } }
+
+/* ---- landing ---- */
+.btn-solid, .btn-ghost { border-radius: var(--corner-md); text-transform: uppercase; }
+section[id] { border-top: 1px solid var(--edge); }
+
+/* ---- buttons: amber for the main action, dark with a bone edge for the rest ---- */
+.app-shell button.btn:not(.btn-ghost, .btn-danger, .armed, :disabled),
+.btn-solid {
+  background: var(--amber-fill);
+  color: var(--color-on-accent);
+  border-color: transparent;
+  clip-path: var(--cut);
+  animation: none;
+}
+.btn-solid:hover { background: var(--color-gold); color: var(--color-on-accent); }
+.app-shell button.btn.btn-ghost:not(.btn-danger, .armed, :disabled),
+.btn-ghost:not(button) { background: var(--panel); color: var(--ink); border: 1px solid var(--color-control-border); }
+.app-shell button.btn.btn-ghost:hover:not(.btn-danger, .armed, :disabled),
+.btn-ghost:not(button):hover { color: var(--ink); border-color: var(--ink); }
+.app-shell button.btn:focus-visible,
+.btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+/* A cut corner would clip an outside ring, so it moves inside. */
+.app-shell button.btn:not(.btn-ghost, .btn-danger, .armed, :disabled):focus-visible,
+.btn-solid:focus-visible { outline: 3px solid var(--color-on-accent); outline-offset: -5px; }
+/* The selected option of a switch is filled amber. */
+.app-shell button.btn.btn-ghost[aria-pressed='true']:not(.btn-danger, .armed, :disabled) {
+  background: var(--color-gold);
+  border-color: var(--color-gold);
+  color: var(--color-on-accent);
+}
