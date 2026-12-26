@@ -10,7 +10,7 @@ import { pickHost, type CrewMember } from '../lib/crew';
 import { karabol } from '../assets/karabol';
 import { MascotBlock } from '../components/MascotBlock';
 import { RoomBackdrop } from '../components/RoomBackdrop';
-import { ThreeBackdrop } from '../components/ThreeBackdrop';
+import { ThreeInputGlow } from '../components/ThreeInputGlow';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SongPick'>;
@@ -67,9 +67,9 @@ export function SongPickScreen({ route, navigation }: Props) {
   const slugRef = useRef(direct ? null : arrival?.slug || VENUE_SLUG);
 
   const [host] = useState<CrewMember>(pickHost);
-  // One of the couple's photos, picked per visit: the search step shows the
-  // owners big behind the form instead of an empty wall.
-  const [duoIdx] = useState(() => Math.floor(Math.random() * karabol.crew.duo.length));
+  // The fixed greeter pose for the welcome: El Pirata's raised hand reads as a
+  // wave at the door, so the search step's couple welcomes every patron.
+  const duoIdx = 0;
   const [authed, setAuthed] = useState(false);
 
   const [venueId, setVenueId] = useState<string | null>(direct?.venueId ?? null);
@@ -331,7 +331,7 @@ export function SongPickScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.screen}>
-      {step === 'search' && <ThreeBackdrop />}
+      {step === 'search' && <RoomBackdrop scrim={0.66} />}
       {step === 'pitch' && <RoomBackdrop scrim={0.55} />}
 
       <View style={styles.topBar}>
@@ -344,10 +344,11 @@ export function SongPickScreen({ route, navigation }: Props) {
         )}
         <View style={styles.topCenter}>
           <Image source={karabol.wordmark} style={styles.topLogo} resizeMode="contain" />
-          <Text style={styles.topTitle}>{topTitle}</Text>
         </View>
         <View style={styles.topSide} />
       </View>
+
+      <Text style={styles.screenTitle}>{topTitle}</Text>
 
       {isSongStep && (
         <>
@@ -367,6 +368,10 @@ export function SongPickScreen({ route, navigation }: Props) {
 
       {step === 'search' && (
         <>
+          <View style={styles.welcomeBubble} pointerEvents="none">
+            <Text style={styles.welcomeBubbleText}>¡Hola! ¡Bienvenidos a Moe Taberna!</Text>
+            <View style={styles.welcomeTail} />
+          </View>
           <MascotBlock
             label="Moe's Motte"
             accent={colors.magenta}
@@ -376,8 +381,20 @@ export function SongPickScreen({ route, navigation }: Props) {
             size={300}
             style={styles.searchDuo}
           />
+          <Text style={styles.namePrompt}>Escribe tu nombre para entrar a la lista</Text>
+          <TextInput
+            style={styles.singerInput}
+            placeholder="Nombre o apodo"
+            placeholderTextColor={colors.inkFaint}
+            value={name}
+            onChangeText={setName}
+            autoCapitalize="words"
+            maxLength={40}
+            editable={!busy}
+          />
           <View style={styles.searchWrap}>
             <View style={styles.searchBar}>
+              <ThreeInputGlow />
               <Text style={styles.searchIcon}>⌕</Text>
               <TextInput
                 style={styles.searchInput}
@@ -510,7 +527,7 @@ export function SongPickScreen({ route, navigation }: Props) {
             <Text style={styles.confirmPreviewTitle} numberOfLines={2}>{cleanSongTitle(picked.title)}</Text>
           </View>
 
-          <Text style={styles.namePrompt}>Escribe tu nombre para entrar a la lista</Text>
+          <Text style={styles.modeLabel}>TU NOMBRE EN PANTALLA</Text>
           <TextInput
             style={styles.singerInput}
             placeholder="Nombre o apodo"
@@ -630,7 +647,7 @@ const styles = StyleSheet.create({
   topSide: { width: 28 },
   topCenter: { alignItems: 'center', gap: 3 },
   topLogo: { width: 120, height: 22 },
-  topTitle: { color: colors.ink, fontSize: 19, fontWeight: '900', letterSpacing: 2 },
+  screenTitle: { color: colors.ink, fontSize: 27, fontWeight: '900', letterSpacing: 3, textAlign: 'center', marginTop: spacing.md, paddingHorizontal: spacing.xl },
   progressRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.md },
   progressBar: { flex: 1, height: 3 },
   stepLabelRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xl, marginTop: spacing.sm },
@@ -638,7 +655,10 @@ const styles = StyleSheet.create({
   stepCount: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1 },
 
   searchWrap: { marginHorizontal: spacing.xl, marginTop: spacing.md, gap: spacing.sm },
-  searchDuo: { position: 'absolute', right: -14, bottom: -6 },
+  searchDuo: { position: 'absolute', right: 0, bottom: 0, zIndex: 1 },
+  welcomeBubble: { position: 'absolute', right: 20, bottom: 270, zIndex: 2, backgroundColor: colors.lime, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, maxWidth: 210 },
+  welcomeBubbleText: { color: colors.limeInk, fontSize: 13, fontWeight: '800', lineHeight: 17 },
+  welcomeTail: { position: 'absolute', right: 26, bottom: -5, width: 10, height: 10, backgroundColor: colors.lime, transform: [{ rotate: '45deg' }] },
   searchBar: {
     backgroundColor: colors.surface2,
     borderWidth: 2,
@@ -648,6 +668,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'center',
+    overflow: 'hidden',
   },
   searchIcon: { color: colors.lime, fontSize: 18, fontWeight: '700' },
   searchInput: { color: colors.ink, fontSize: 16, fontWeight: '600', flex: 1, padding: 0 },

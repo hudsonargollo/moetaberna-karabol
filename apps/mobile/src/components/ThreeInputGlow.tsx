@@ -3,12 +3,12 @@ import { Platform, StyleSheet, View } from 'react-native';
 import * as THREE from 'three';
 
 /**
- * The picker's living backdrop: two Moe-palette wireframes — the gold knot in
- * front, a magenta shell drifting behind it — turning slowly and dim enough to
- * stay behind the form. Web-only; native renders nothing, and the deployed
- * product is the web export anyway. Pauses while the tab is hidden.
+ * The search bar's own little scene: a gold wireframe ring spinning behind the
+ * ⌕ icon and a pink wireframe shard by the clear button, so the input reads as
+ * live instead of a static box. Web-only — on native this renders an empty
+ * layer and the bar keeps its flat look.
  */
-export function ThreeBackdrop() {
+export function ThreeInputGlow() {
   const hostRef = useRef<any>(null);
 
   useEffect(() => {
@@ -24,41 +24,41 @@ export function ThreeBackdrop() {
 
     const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
-    camera.position.set(0, 0, 10);
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+    camera.position.z = 2.2;
 
-    const group = new THREE.Group();
-    scene.add(group);
+    const gold = new THREE.MeshBasicMaterial({ color: 0xffd60a, wireframe: true, transparent: true, opacity: 0.42 });
+    const pink = new THREE.MeshBasicMaterial({ color: 0xff2e7e, wireframe: true, transparent: true, opacity: 0.26 });
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(13, 3.2, 10, 28), gold);
+    const shard = new THREE.Mesh(new THREE.IcosahedronGeometry(9, 0), pink);
+    scene.add(ring, shard);
 
-    const goldMat = new THREE.MeshBasicMaterial({ color: 0xffd60a, wireframe: true, transparent: true, opacity: 0.13 });
-    const pinkMat = new THREE.MeshBasicMaterial({ color: 0xff2e7e, wireframe: true, transparent: true, opacity: 0.09 });
-    const knot = new THREE.Mesh(new THREE.TorusKnotGeometry(2.3, 0.6, 140, 18), goldMat);
-    const shell = new THREE.Mesh(new THREE.IcosahedronGeometry(5.4, 1), pinkMat);
-    shell.position.set(3.6, -1.8, -2);
-    group.add(knot, shell);
-
-    const resize = () => {
+    // Sizes are plain pixels: the camera sits so one world unit is one pixel.
+    const layout = () => {
       const w = host.clientWidth || window.innerWidth;
       const h = host.clientHeight || window.innerHeight;
       if (!w || !h) return;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
+      camera.position.z = h / 2 / Math.tan(THREE.MathUtils.degToRad(25));
       camera.updateProjectionMatrix();
+      ring.position.set(-w / 2 + 30, 0, 0);
+      shard.position.set(w / 2 - 30, 0, 0);
     };
-    resize();
-    window.addEventListener('resize', resize);
+    layout();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(layout) : null;
+    if (ro) ro.observe(host);
+    else window.addEventListener('resize', layout);
 
     const clock = new THREE.Clock();
     let raf = 0;
     const tick = () => {
       const t = clock.getElapsedTime();
-      knot.rotation.x = t * 0.13;
-      knot.rotation.y = t * 0.19;
-      shell.rotation.y = -t * 0.08;
-      shell.rotation.z = t * 0.05;
-      group.position.y = Math.sin(t * 0.35) * 0.4;
+      ring.rotation.y = t * 1.2;
+      ring.rotation.x = 0.18 * Math.sin(t * 0.7);
+      shard.rotation.x = t * 0.4;
+      shard.rotation.y = t * 0.6;
       renderer.render(scene, camera);
       raf = requestAnimationFrame(tick);
     };
@@ -72,13 +72,14 @@ export function ThreeBackdrop() {
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener('visibilitychange', onVisible);
-      window.removeEventListener('resize', resize);
+      if (ro) ro.disconnect();
+      else window.removeEventListener('resize', layout);
       if (canvas.parentNode === host) host.removeChild(canvas);
       renderer.dispose();
-      knot.geometry.dispose();
-      shell.geometry.dispose();
-      goldMat.dispose();
-      pinkMat.dispose();
+      ring.geometry.dispose();
+      shard.geometry.dispose();
+      gold.dispose();
+      pink.dispose();
     };
   }, []);
 
