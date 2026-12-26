@@ -1,5 +1,4 @@
 import type { AvatarEngine } from './contract';
 
-// Null until the builder lands: sign-up then shows the photo step as before.
-// With the builder: `export const loadAvatarEngine = () => import('./builder').then((m) => m.engine);`
-export const loadAvatarEngine: (() => Promise<AvatarEngine>) | null = null;
+// The builder is its own chunk. Set this to null to go back to the photo step alone.
+export const loadAvatarEngine: (() => Promise<AvatarEngine>) | null = () => import('./builder').then((m) => m.engine);
