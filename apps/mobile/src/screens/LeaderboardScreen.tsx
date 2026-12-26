@@ -7,7 +7,7 @@ import { api, type LeaderboardRow } from '../lib/api';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { pickDuo } from '../lib/crew';
-import { colors, spacing, type } from '../theme';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Leaderboard'>;
 
@@ -44,10 +44,10 @@ export function LeaderboardScreen({ route }: Props) {
         <View style={styles.header}>
           <Text style={styles.title}>Ranking</Text>
           <View style={styles.tabs}>
-            <Pressable onPress={() => setScope('tonight')} style={[styles.tab, scope === 'tonight' && styles.tabOn]}>
+            <Pressable accessibilityRole="button" onPress={() => setScope('tonight')} style={[styles.tab, scope === 'tonight' && styles.tabOn]}>
               <Text style={[styles.tabText, scope === 'tonight' && styles.tabTextOn]}>LA NOCHE</Text>
             </Pressable>
-            <Pressable onPress={() => setScope('all')} style={[styles.tab, scope === 'all' && styles.tabOn]}>
+            <Pressable accessibilityRole="button" onPress={() => setScope('all')} style={[styles.tab, scope === 'all' && styles.tabOn]}>
               <Text style={[styles.tabText, scope === 'all' && styles.tabTextOn]}>TODO</Text>
             </Pressable>
           </View>
@@ -168,6 +168,7 @@ const styles = StyleSheet.create({
   rowMeta: { color: colors.inkFaint, fontSize: 12 },
   rowPts: { fontSize: 14, fontWeight: '700', color: colors.ink },
   mcRow: {
+    borderRadius: radius.sm,
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'center',

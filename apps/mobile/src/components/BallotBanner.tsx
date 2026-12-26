@@ -32,7 +32,7 @@ export function BallotBanner({ navigation, venueId, tableId }: Props) {
   const accent = open?.isMine ? colors.cyan : open?.myVote != null ? colors.purple : colors.lime;
 
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       style={[styles.banner, { borderColor: accent, backgroundColor: `${accent}1f` }]}
       onPress={() => navigation.navigate('Vote', { venueId, tableId })}
     >

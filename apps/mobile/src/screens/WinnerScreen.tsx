@@ -6,7 +6,7 @@ import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { Confetti } from '../components/Confetti';
 import { karabol } from '../assets/karabol';
-import { colors, spacing, type } from '../theme';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Winner'>;
 
@@ -52,13 +52,13 @@ export function WinnerScreen({ route, navigation }: Props) {
       </View>
 
       <View style={styles.buttons}>
-        <Pressable
+        <Pressable accessibilityRole="button"
           style={styles.shareBtn}
           onPress={() => Share.share({ message: `${winnerLabel} ganó la batalla en Moe Taberna con ${votes} votos 🏆` })}
         >
           <Text style={styles.shareBtnText}>COMPARTIR</Text>
         </Pressable>
-        <Pressable style={styles.rematchBtn} onPress={() => navigation.replace('Battle', { venueId, tableId })}>
+        <Pressable accessibilityRole="button" style={styles.rematchBtn} onPress={() => navigation.replace('Battle', { venueId, tableId })}>
           <Text style={styles.rematchBtnText}>REVANCHA</Text>
         </Pressable>
       </View>
@@ -85,8 +85,8 @@ const styles = StyleSheet.create({
   statNum: { fontSize: 28, fontWeight: '800' },
   statLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1 },
   buttons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xl },
-  shareBtn: { backgroundColor: colors.lime, paddingVertical: spacing.md, paddingHorizontal: spacing.xl },
+  shareBtn: { borderRadius: radius.md, backgroundColor: colors.lime, paddingVertical: spacing.md, paddingHorizontal: spacing.xl },
   shareBtnText: { color: colors.limeInk, fontWeight: '700', fontSize: 14 },
-  rematchBtn: { borderWidth: 1, borderColor: colors.magenta, paddingVertical: spacing.md, paddingHorizontal: spacing.xl },
+  rematchBtn: { borderRadius: radius.md, borderWidth: 1, borderColor: colors.magenta, paddingVertical: spacing.md, paddingHorizontal: spacing.xl },
   rematchBtnText: { color: colors.magenta, fontWeight: '700', fontSize: 14 },
 });

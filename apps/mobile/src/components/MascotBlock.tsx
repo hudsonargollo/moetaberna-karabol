@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Image, Pressable, StyleSheet, type ImageSourcePropType } from 'react-native';
 import { Text } from './Text';
+import { useReducedMotion } from '../lib/motion';
 import { colors } from '../theme';
 
 type Props = {
@@ -27,7 +28,13 @@ export function MascotBlock({ label, accent, size = 96, source, onTap, style, va
   const bob = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(1)).current;
 
+  const reduced = useReducedMotion();
+
   useEffect(() => {
+    if (reduced) {
+      bob.setValue(0);
+      return;
+    }
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(bob, { toValue: -10, duration: 1300, useNativeDriver: true }),
@@ -36,7 +43,7 @@ export function MascotBlock({ label, accent, size = 96, source, onTap, style, va
     );
     loop.start();
     return () => loop.stop();
-  }, [bob]);
+  }, [bob, reduced]);
 
   function handlePress() {
     Animated.sequence([
@@ -90,7 +97,7 @@ export function MascotBlock({ label, accent, size = 96, source, onTap, style, va
   );
 
   if (!onTap) return content;
-  return <Pressable onPress={handlePress}>{content}</Pressable>;
+  return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={handlePress}>{content}</Pressable>;
 }
 
 const styles = StyleSheet.create({

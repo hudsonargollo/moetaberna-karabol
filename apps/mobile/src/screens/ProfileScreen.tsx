@@ -13,7 +13,7 @@ import { BottomNav } from '../components/BottomNav';
 import { AvatarBlock } from '../components/AvatarBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { karabol } from '../assets/karabol';
-import { colors, spacing, type } from '../theme';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Profile'>;
 
@@ -95,7 +95,7 @@ export function ProfileScreen({ route, navigation }: Props) {
             <Text style={styles.bio}>{bio}</Text>
           )}
         </View>
-        <Pressable onPress={choose}>
+        <Pressable accessibilityRole="button" onPress={choose}>
           <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.gold} size={56} />
         </Pressable>
       </View>
@@ -116,7 +116,7 @@ export function ProfileScreen({ route, navigation }: Props) {
       </View>
 
       <View style={styles.actions}>
-        <Pressable
+        <Pressable accessibilityRole="button"
           style={styles.editBtn}
           onPress={() => {
             if (editing) {
@@ -130,17 +130,17 @@ export function ProfileScreen({ route, navigation }: Props) {
         >
           <Text style={styles.editBtnText}>{editing ? 'GUARDAR' : 'EDITAR PERFIL'}</Text>
         </Pressable>
-        <Pressable style={styles.linkBtn} onPress={() => navigation.navigate('Wallet')}>
+        <Pressable accessibilityRole="button" style={styles.linkBtn} onPress={() => navigation.navigate('Wallet')}>
           <Text style={styles.linkBtnText}>Ver mis premios</Text>
         </Pressable>
         {canPickPhoto && (
-          <Pressable style={styles.linkBtn} onPress={() => (photo ? changePhoto(null) : choose())}>
+          <Pressable accessibilityRole="button" style={styles.linkBtn} onPress={() => (photo ? changePhoto(null) : choose())}>
             <Text style={[styles.linkBtnText, { color: photo ? colors.danger : colors.lime }]}>
               {busy ? 'GUARDANDO…' : photo ? 'Quitar mi foto' : 'Subir mi foto'}
             </Text>
           </Pressable>
         )}
-        <Pressable style={styles.linkBtn} onPress={logout}>
+        <Pressable accessibilityRole="button" style={styles.linkBtn} onPress={logout}>
           <Text style={[styles.linkBtnText, { color: colors.danger }]}>Cerrar sesión</Text>
         </Pressable>
       </View>
@@ -175,8 +175,8 @@ const styles = StyleSheet.create({
   sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2, paddingHorizontal: spacing.xl, marginTop: spacing.lg },
   crewRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingHorizontal: spacing.xl, marginTop: spacing.sm },
   actions: { marginTop: 'auto', paddingHorizontal: spacing.xl, gap: spacing.sm, paddingBottom: spacing.lg },
-  editBtn: { borderWidth: 1, borderColor: colors.lineStrong, padding: spacing.md, alignItems: 'center' },
+  editBtn: { borderRadius: radius.md, borderWidth: 1, borderColor: colors.lineStrong, padding: spacing.md, alignItems: 'center' },
   editBtnText: { color: colors.ink, fontSize: 13, fontWeight: '700' },
-  linkBtn: { alignItems: 'center', paddingVertical: spacing.xs },
+  linkBtn: { minHeight: 48, justifyContent: 'center', alignItems: 'center', paddingVertical: spacing.xs },
   linkBtnText: { color: colors.inkFaint, fontSize: 13, fontWeight: '600' },
 });

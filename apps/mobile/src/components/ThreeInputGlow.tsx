@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
 import * as THREE from 'three';
+import { useReducedMotion } from '../lib/motion';
 
 /**
  * The search bar's three.js touch: square sparks racing the field's border —
@@ -12,15 +13,17 @@ import * as THREE from 'three';
 const SPARKS = [
   { color: 0xffd60a, opacity: 0.95, size: 3.5, phase: 0, lapsPerSec: 0.16 },
   { color: 0xffd60a, opacity: 0.55, size: 3, phase: 0.35, lapsPerSec: 0.12 },
-  { color: 0xff2e7e, opacity: 0.5, size: 2.5, phase: 0.7, lapsPerSec: 0.09 },
+  { color: 0xff5c9a, opacity: 0.5, size: 2.5, phase: 0.7, lapsPerSec: 0.09 },
 ];
 const INSET = 3;
 
 export function ThreeInputGlow() {
   const hostRef = useRef<any>(null);
 
+  const reduced = useReducedMotion();
+
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (Platform.OS !== 'web' || reduced) return;
     const host = hostRef.current;
     if (!host || typeof document === 'undefined') return;
 
@@ -136,7 +139,7 @@ export function ThreeInputGlow() {
       }
       renderer.dispose();
     };
-  }, []);
+  }, [reduced]);
 
   return <View ref={hostRef} style={StyleSheet.absoluteFill} pointerEvents="none" />;
 }

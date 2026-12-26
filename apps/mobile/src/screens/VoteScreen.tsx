@@ -12,7 +12,7 @@ import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { MessageSlider } from '../components/MessageSlider';
 import { pickDuo } from '../lib/crew';
-import { colors, spacing, type } from '../theme';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Vote'>;
 
@@ -119,7 +119,7 @@ export function VoteScreen({ route, navigation }: Props) {
               {VOTE_OPTIONS.map((option) => {
                 const picked = chosen === option.value;
                 return (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={option.value}
                     disabled={closed || sending !== null}
                     onPress={() => vote(option.value)}
@@ -190,6 +190,7 @@ const styles = StyleSheet.create({
   myVote: { color: colors.inkFaint, fontSize: 12, textAlign: 'center' },
   error: { color: colors.danger, fontSize: 13, textAlign: 'center' },
   tallyCard: {
+    borderRadius: radius.lg,
     marginTop: spacing.lg,
     backgroundColor: colors.surface2,
     borderWidth: 1,

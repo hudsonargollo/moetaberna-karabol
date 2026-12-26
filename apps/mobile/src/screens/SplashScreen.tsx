@@ -6,7 +6,7 @@ import type { RootStackParamList } from '../../App';
 import { authStore } from '../lib/authStore';
 import { pickDuo } from '../lib/crew';
 import { karabol } from '../assets/karabol';
-import { colors, spacing } from '../theme';
+import { colors, spacing, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 
@@ -89,7 +89,7 @@ export function SplashScreen({ navigation }: Props) {
         <Image source={karabol.openmic} style={styles.openmic} resizeMode="contain" />
         <Text style={styles.tagline}>Open mic de rock en Santa Cruz. Miér y jue, el bar vota tu canción.</Text>
 
-        <Pressable onPress={() => navigation.replace('Auth')}>
+        <Pressable accessibilityRole="button" onPress={() => navigation.replace('Auth')}>
           <Animated.View
             style={[
               styles.primaryBtn,
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   content: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xl },
   openmic: { width: 230, height: 84, alignSelf: 'center' },
   tagline: { color: colors.ink, fontSize: 15, textAlign: 'center' },
-  primaryBtn: { backgroundColor: colors.lime, padding: spacing.lg },
+  primaryBtn: { borderRadius: radius.md, backgroundColor: colors.lime, padding: spacing.lg },
   primaryBtnText: { color: colors.limeInk, fontSize: 15, fontWeight: '700', textAlign: 'center' },
   gateNote: { color: colors.inkFaint, fontSize: 12, textAlign: 'center' },
 });

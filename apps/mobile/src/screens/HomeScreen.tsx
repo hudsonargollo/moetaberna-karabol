@@ -13,7 +13,7 @@ import { BottomNav } from '../components/BottomNav';
 import { AvatarBlock } from '../components/AvatarBlock';
 import { RoomBackdrop } from '../components/RoomBackdrop';
 import { pickDuo } from '../lib/crew';
-import { colors, spacing, type } from '../theme';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
@@ -103,7 +103,7 @@ export function HomeScreen({ route, navigation }: Props) {
       </View>
 
       {myEntry && (
-        <Pressable style={styles.turnCard} onPress={() => navigation.navigate('Queue', { venueId, tableId })}>
+        <Pressable accessibilityRole="button" style={styles.turnCard} onPress={() => navigation.navigate('Queue', { venueId, tableId })}>
           <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.gold} size={52} />
           <View style={{ flex: 1 }}>
             <Text style={styles.turnLabel}>TU TURNO</Text>
@@ -116,7 +116,7 @@ export function HomeScreen({ route, navigation }: Props) {
         </Pressable>
       )}
 
-      <Pressable style={styles.pickCta} onPress={() => openPicker('solo')}>
+      <Pressable accessibilityRole="button" style={styles.pickCta} onPress={() => openPicker('solo')}>
         <Text style={styles.pickCtaIcon}>🎶</Text>
         <View style={{ flex: 1 }}>
           <Text style={styles.pickCtaTitle}>ELEGIR CANCIÓN</Text>
@@ -126,10 +126,10 @@ export function HomeScreen({ route, navigation }: Props) {
       </Pressable>
 
       <View style={styles.dualRow}>
-        <Pressable style={[styles.dualBtn, { borderColor: colors.magenta }]} onPress={() => navigation.navigate('Battle', { venueId, tableId })}>
+        <Pressable accessibilityRole="button" style={[styles.dualBtn, { borderColor: colors.magenta }]} onPress={() => navigation.navigate('Battle', { venueId, tableId })}>
           <Text style={[styles.dualBtnText, { color: colors.magenta }]}>⚔ RETAR A BATTLE</Text>
         </Pressable>
-        <Pressable style={[styles.dualBtn, { borderColor: colors.purple }]} onPress={() => openPicker('duo')}>
+        <Pressable accessibilityRole="button" style={[styles.dualBtn, { borderColor: colors.purple }]} onPress={() => openPicker('duo')}>
           <Text style={[styles.dualBtnText, { color: colors.purple }]}>👥 PEDIR DÚO</Text>
         </Pressable>
       </View>
@@ -158,11 +158,12 @@ const styles = StyleSheet.create({
   headerLeft: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
   eyebrow: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2, fontWeight: '600' },
   greeting: { color: colors.ink, fontSize: 22, ...type.heading },
-  statsRow: { flexDirection: 'row', gap: 1, backgroundColor: colors.line, borderWidth: 1, borderColor: colors.line, marginHorizontal: spacing.xl, marginTop: spacing.md },
+  statsRow: { borderRadius: radius.sm, flexDirection: 'row', gap: 1, backgroundColor: colors.line, borderWidth: 1, borderColor: colors.line, marginHorizontal: spacing.xl, marginTop: spacing.md },
   statCell: { flex: 1, backgroundColor: colors.bg, padding: spacing.md, alignItems: 'center' },
   statNum: { fontSize: 22, fontWeight: '800' },
   statLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1, marginTop: 2 },
   turnCard: {
+    borderRadius: radius.lg,
     marginHorizontal: spacing.xl,
     marginTop: spacing.md,
     backgroundColor: colors.surface2,
@@ -178,6 +179,7 @@ const styles = StyleSheet.create({
   turnSong: { color: colors.inkFaint, fontSize: 12 },
   turnChevron: { color: colors.inkFaint, fontSize: 22 },
   pickCta: {
+    borderRadius: radius.md,
     marginHorizontal: spacing.xl,
     marginTop: spacing.md,
     backgroundColor: colors.lime,
@@ -191,6 +193,6 @@ const styles = StyleSheet.create({
   pickCtaSub: { color: '#2a3300', fontSize: 12, marginTop: 2 },
   pickCtaArrow: { color: colors.limeInk, fontSize: 24, fontWeight: '800' },
   dualRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
-  dualBtn: { flex: 1, borderWidth: 1, paddingVertical: spacing.sm, alignItems: 'center' },
+  dualBtn: { minHeight: 48, justifyContent: 'center', borderRadius: radius.md, flex: 1, borderWidth: 1, paddingVertical: spacing.sm, alignItems: 'center' },
   dualBtnText: { fontSize: 12, fontWeight: '700' },
 });

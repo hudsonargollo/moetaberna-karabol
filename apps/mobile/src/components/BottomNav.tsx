@@ -31,6 +31,9 @@ export function BottomNav({ active, navigation, venueId, tableId }: Props) {
         return (
           <Pressable
             key={tab.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            aria-selected={isActive}
             onPress={() => !isActive && navigation.replace(tab.key, { venueId, tableId })}
             style={[styles.tab, isActive && styles.tabActive]}
           >
@@ -54,7 +57,9 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
+    minHeight: 56,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
     borderTopWidth: 2,

@@ -13,8 +13,9 @@ import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { EqBars } from '../components/EqBars';
+import { QueueRowMotion } from '../components/QueueRowMotion';
 import { pickDuo } from '../lib/crew';
-import { colors, spacing, type } from '../theme';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Queue'>;
 
@@ -139,6 +140,7 @@ export function QueueScreen({ route, navigation }: Props) {
         contentContainerStyle={styles.list}
         ListEmptyComponent={<Text style={styles.empty}>Nadie en la lista todavía.</Text>}
         renderItem={({ item, index }) => (
+          <QueueRowMotion index={index}>
           <View style={styles.row}>
             <Text style={[styles.pos, index === 0 && { color: colors.lime }]}>{index + 1}</Text>
             <View style={{ flex: 1 }}>
@@ -156,14 +158,15 @@ export function QueueScreen({ route, navigation }: Props) {
               </Text>
             )}
           </View>
+          </QueueRowMotion>
         )}
       />
 
       <View style={styles.actions}>
-        <Pressable style={styles.joinBtn} onPress={() => navigation.replace('Home', { venueId, tableId })}>
+        <Pressable accessibilityRole="button" style={styles.joinBtn} onPress={() => navigation.replace('Home', { venueId, tableId })}>
           <Text style={styles.joinBtnText}>+ UNIRME A LA LISTA</Text>
         </Pressable>
-        <Pressable style={styles.rankBtn} onPress={() => navigation.navigate('Leaderboard', { venueId, tableId })}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Ver ranking" style={styles.rankBtn} onPress={() => navigation.navigate('Leaderboard', { venueId, tableId })}>
           <Text style={styles.rankBtnText}>⇅</Text>
         </Pressable>
       </View>
@@ -184,6 +187,7 @@ const styles = StyleSheet.create({
   sub: { color: colors.inkFaint, fontSize: 13, marginTop: 2 },
   error: { color: colors.danger, fontSize: 13, paddingHorizontal: spacing.xl },
   nowCard: {
+    borderRadius: radius.lg,
     marginHorizontal: spacing.xl,
     marginTop: spacing.sm,
     backgroundColor: colors.surface2,
@@ -210,12 +214,12 @@ const styles = StyleSheet.create({
   pos: { color: colors.inkFaint, fontSize: 14, fontWeight: '700', width: 20 },
   rowTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   rowSong: { color: colors.inkFaint, fontSize: 12 },
-  modeTag: { fontSize: 12, fontWeight: '700', borderWidth: 1, paddingVertical: 3, paddingHorizontal: 7 },
+  modeTag: { borderRadius: radius.sm, fontSize: 12, fontWeight: '700', borderWidth: 1, paddingVertical: 3, paddingHorizontal: 7 },
   modeTagDuo: { color: colors.purple, borderColor: colors.purple },
   modeTagBattle: { color: colors.cyan, borderColor: colors.cyan },
   actions: { flexDirection: 'row', gap: spacing.sm, padding: spacing.xl, paddingTop: spacing.md },
-  joinBtn: { flex: 1, backgroundColor: colors.lime, padding: spacing.md, alignItems: 'center' },
+  joinBtn: { minHeight: 48, justifyContent: 'center', borderRadius: radius.md, flex: 1, backgroundColor: colors.lime, padding: spacing.md, alignItems: 'center' },
   joinBtnText: { color: colors.limeInk, fontWeight: '800', fontSize: 14 },
-  rankBtn: { borderWidth: 1, borderColor: 'rgba(216,185,255,0.5)', paddingHorizontal: spacing.lg, justifyContent: 'center' },
+  rankBtn: { minHeight: 48, justifyContent: 'center', borderRadius: radius.md, borderWidth: 1, borderColor: 'rgba(216,185,255,0.5)', paddingHorizontal: spacing.lg, justifyContent: 'center' },
   rankBtnText: { color: colors.purple, fontWeight: '700', fontSize: 16 },
 });

@@ -8,7 +8,7 @@ import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
 import { TypedBubble } from '../components/TypedBubble';
 import { karabol } from '../assets/karabol';
-import { colors, spacing } from '../theme';
+import { colors, spacing, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Battle'>;
 
@@ -86,16 +86,16 @@ export function BattleScreen({ route, navigation }: Props) {
             <Text style={styles.powBadgeText}>¡POW!</Text>
           </View>
         )}
-        <Pressable style={[styles.voteBtn, { borderColor: colors.magenta }]} onPress={() => vote(setVotePink)}>
+        <Pressable accessibilityRole="button" style={[styles.voteBtn, { borderColor: colors.magenta }]} onPress={() => vote(setVotePink)}>
           <Text style={[styles.voteBtnText, { color: colors.magenta }]}>🔥 {ROUND.left}</Text>
         </Pressable>
-        <Pressable style={[styles.voteBtn, { borderColor: colors.lime }]} onPress={() => vote(setVoteLime)}>
+        <Pressable accessibilityRole="button" style={[styles.voteBtn, { borderColor: colors.lime }]} onPress={() => vote(setVoteLime)}>
           <Text style={[styles.voteBtnText, { color: colors.lime }]}>🔥 {ROUND.right}</Text>
         </Pressable>
       </View>
 
       <View style={styles.mcRow}>
-        <Pressable style={{ flex: 1 }} onPress={() => setLineIdx((n) => (n + 1) % MC_LINES.length)}>
+        <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => setLineIdx((n) => (n + 1) % MC_LINES.length)}>
           <TypedBubble
             accent={colors.magenta}
             text={MC_LINES[lineIdx]}
@@ -104,7 +104,7 @@ export function BattleScreen({ route, navigation }: Props) {
         </Pressable>
       </View>
 
-      <Pressable style={styles.closeBtn} onPress={closeVoting}>
+      <Pressable accessibilityRole="button" style={styles.closeBtn} onPress={closeVoting}>
         <Text style={styles.closeBtnText}>CERRAR VOTACIÓN</Text>
       </Pressable>
 
@@ -177,9 +177,10 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   powBadgeText: { color: colors.limeInk, fontSize: 13, fontWeight: '800', fontStyle: 'italic' },
-  voteBtn: { flex: 1, borderWidth: 1, paddingVertical: spacing.md, alignItems: 'center' },
+  voteBtn: { borderRadius: radius.md, flex: 1, borderWidth: 1, paddingVertical: spacing.md, alignItems: 'center' },
   voteBtnText: { fontSize: 14, fontWeight: '700' },
   mcRow: {
+    borderRadius: radius.sm,
     flexDirection: 'row',
     gap: spacing.md,
     alignItems: 'center',
@@ -190,6 +191,6 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     padding: spacing.md,
   },
-  closeBtn: { marginHorizontal: spacing.xl, marginTop: 'auto', marginBottom: spacing.lg, borderWidth: 1, borderColor: colors.lineStrong, padding: spacing.md, alignItems: 'center' },
+  closeBtn: { borderRadius: radius.md, marginHorizontal: spacing.xl, marginTop: 'auto', marginBottom: spacing.lg, borderWidth: 1, borderColor: colors.lineStrong, padding: spacing.md, alignItems: 'center' },
   closeBtnText: { color: colors.ink, fontSize: 13, fontWeight: '700', letterSpacing: 0.5 },
 });

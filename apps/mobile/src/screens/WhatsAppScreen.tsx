@@ -6,7 +6,7 @@ import type { RootStackParamList } from '../../App';
 import { api } from '../lib/api';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
-import { colors, spacing, type } from '../theme';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WhatsApp'>;
 
@@ -66,7 +66,7 @@ export function WhatsAppScreen({ navigation }: Props) {
 
       <View style={{ marginTop: 'auto', gap: spacing.md }}>
         <Button title="GUARDAR Y SEGUIR 🎤" onPress={save} loading={busy} disabled={busy} />
-        <Pressable onPress={() => navigation.replace('AvatarPick')}>
+        <Pressable accessibilityRole="button" onPress={() => navigation.replace('AvatarPick')}>
           <Text style={styles.skip}>Ahora no</Text>
         </Pressable>
       </View>
@@ -78,6 +78,7 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontSize: 24, lineHeight: 28, ...type.heading },
   sub: { color: colors.inkFaint, fontSize: 13, marginTop: spacing.xs },
   input: {
+    borderRadius: radius.sm,
     backgroundColor: colors.surface2,
     color: colors.ink,
     borderWidth: 1,

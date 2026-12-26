@@ -13,7 +13,7 @@ import { Screen } from '../components/Screen';
 import { RoomBackdrop } from '../components/RoomBackdrop';
 import { pickHost } from '../lib/crew';
 import { karabol } from '../assets/karabol';
-import { colors, spacing } from '../theme';
+import { colors, spacing, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
@@ -158,7 +158,7 @@ export function AuthScreen({ navigation }: Props) {
 
         <View style={styles.hostBand} />
 
-        <Pressable
+        <Pressable accessibilityRole="button"
           onPress={() => promptAsync()}
           disabled={!request || submitting}
           style={({ pressed }) => [styles.googleBtn, { opacity: pressed || !request || submitting ? 0.65 : 1 }]}
@@ -221,6 +221,7 @@ const styles = StyleSheet.create({
   // Keeps the button where it was while the host moved out of the reading column.
   hostBand: { height: 172 },
   googleBtn: {
+    borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -235,6 +236,7 @@ const styles = StyleSheet.create({
   orLine: { flex: 1, height: 1, backgroundColor: colors.line },
   orText: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.4 },
   input: {
+    borderRadius: radius.sm,
     backgroundColor: colors.surface2,
     color: colors.ink,
     borderWidth: 1,

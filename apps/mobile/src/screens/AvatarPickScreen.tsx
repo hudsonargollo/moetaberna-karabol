@@ -83,7 +83,7 @@ export function AvatarPickScreen({ navigation }: Props) {
           />
         )}
         {photo && (
-          <Pressable onPress={() => setPhoto(null)}>
+          <Pressable accessibilityRole="button" onPress={() => setPhoto(null)}>
             <Text style={styles.remove}>Quitar foto</Text>
           </Pressable>
         )}
@@ -96,7 +96,7 @@ export function AvatarPickScreen({ navigation }: Props) {
 
       <View style={{ marginTop: 'auto', gap: spacing.md }}>
         <Button title="CONTINUAR 🎤" onPress={confirm} disabled={busy} />
-        <Pressable onPress={skip}>
+        <Pressable accessibilityRole="button" onPress={skip}>
           <Text style={styles.skip}>Seguir sin foto</Text>
         </Pressable>
       </View>
