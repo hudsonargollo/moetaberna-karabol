@@ -25,7 +25,8 @@
 // Controls: drag to orbit, wheel / pinch to zoom. No external control module;
 // a compact spherical-orbit implementation lives below.
 
-import * as THREE from './vendor/three.module.min.js';
+// Loaded on demand: 170 KB that phones only need once they reach the 3D bar.
+let THREE;
 
 const VENUE_SLUG = 'moetaberna';
 const API_BASE = '/api';
@@ -76,6 +77,7 @@ const TABLE_SPOTS = [
 ];
 
 export async function initBarScene(container) {
+  THREE ??= await import('./vendor/three.module.min.js');
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(container.clientWidth, container.clientHeight);
@@ -810,7 +812,13 @@ function escapeHtml(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&a
 // Auto-init when the container exists.
 const boot = () => {
   const c = document.getElementById('bar3d');
-  if (c) initBarScene(c).catch((err) => { c.innerHTML = '<div class="bar3d-fallback">Tu navegador no pudo cargar el 3D del bar.</div>'; console.error(err); });
+  if (!c) return;
+  const io = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    io.disconnect();
+    initBarScene(c).catch((err) => { c.innerHTML = '<div class="bar3d-fallback">Tu navegador no pudo cargar el 3D del bar.</div>'; console.error(err); });
+  }, { rootMargin: '400px' });
+  io.observe(c);
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
