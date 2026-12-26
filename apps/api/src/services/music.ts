@@ -1,4 +1,5 @@
 import type { Playlist, PlaylistTrack } from '@prisma/client';
+import { isBannedMusic } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { barNight } from '../utils/venueClock.js';
 
@@ -12,8 +13,15 @@ export type Lineup = Playlist & { tracks: PlaylistTrack[] };
 
 const withTracks = { tracks: { orderBy: [{ position: 'asc' as const }, { createdAt: 'asc' as const }] } };
 
-export function findList(id: string): Promise<Lineup | null> {
-  return prisma.playlist.findUnique({ where: { id }, include: withTracks });
+/** Banned genres stay stored but are never listed, copied or played. */
+const houseRules = (list: Lineup): Lineup => ({
+  ...list,
+  tracks: list.tracks.filter((t) => !isBannedMusic(t.title, t.artist)),
+});
+
+export async function findList(id: string): Promise<Lineup | null> {
+  const list = await prisma.playlist.findUnique({ where: { id }, include: withTracks });
+  return list && houseRules(list);
 }
 
 export async function lineupForTonight(venueId: string): Promise<Lineup> {
@@ -25,7 +33,7 @@ export async function lineupForTonight(venueId: string): Promise<Lineup> {
   });
 
   const night = barNight();
-  if (lineup.loadedNight === night.key) return lineup;
+  if (lineup.loadedNight === night.key) return houseRules(lineup);
 
   const scheduled = await prisma.playlistDay.findUnique({
     where: { venueId_day: { venueId, day: night.day } },

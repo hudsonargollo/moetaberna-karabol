@@ -15,7 +15,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Battle'>;
 
 // 05 Battle Mode — there's no battle backend yet, so this round and its two
 // contestants are a fixed local demo; only the vote tally is live state.
-const ROUND = { label: 'ROUND 2 · DUELO DE CUMBIA', left: 'MARISOL', right: 'DIEGO' };
+const ROUND = { label: 'ROUND 2 · DUELO DE ROCK', left: 'MARISOL', right: 'DIEGO' };
 
 const MC_LINES = [
   'Dos voces, un trono. ¡Vota ya!',

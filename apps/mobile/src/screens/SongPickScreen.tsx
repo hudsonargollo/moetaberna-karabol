@@ -4,7 +4,7 @@ import { Button } from '../components/Button';
 import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
-import { cleanSongTitle } from '@karaokebo/shared';
+import { BANNED_MUSIC_MESSAGE, cleanSongTitle, isBannedMusic } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type PerformanceMode, type PopularSong, type TableSummary, type YoutubeResult } from '../lib/api';
 import { authStore } from '../lib/authStore';
@@ -24,7 +24,7 @@ type Step = 'search' | 'versions' | 'confirm' | 'table' | 'pitch';
 type Credentials = { qrToken: string } | { pin: string };
 
 /** Quick-tap moods: they only fill the search query, no canned song lists. */
-const GENRES = ['Clásicos', 'Rock', 'Pop', 'Baladas', 'Reggaetón', 'Cumbia'];
+const GENRES = ['Clásicos', 'Rock', 'Rock latino', 'Metal', 'Punk', 'Baladas rock'];
 
 /** The address the QR wrote. A table QR carries the seat; the TV board's names the bar only. */
 function readArrival(): { slug: string | null; credentials: Credentials | null } {
@@ -485,7 +485,7 @@ export function SongPickScreen({ route, navigation }: Props) {
                     <Text style={styles.searchingText}>Buscando versiones…</Text>
                   </View>
                 ) : (
-                  <Text style={styles.empty}>Sin resultados — prueba con el artista y el título.</Text>
+                  <Text style={styles.empty}>{isBannedMusic(query) ? BANNED_MUSIC_MESSAGE : 'Sin resultados — prueba con el artista y el título.'}</Text>
                 )
               ) : null
             }

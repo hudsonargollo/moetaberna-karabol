@@ -1,6 +1,6 @@
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
-import { cleanSongTitle } from '@karaokebo/shared';
+import { BANNED_MUSIC_MESSAGE, cleanSongTitle, isBannedMusic } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middleware/tenant.js';
@@ -168,6 +168,10 @@ musicRouter.post('/:tenantId/playlists/:listId/tracks', ...staffScope, async (re
     }
     throw err;
   }
+
+  const offered = found.length;
+  found = found.filter((v) => !isBannedMusic(v.title, v.artist));
+  if (offered > 0 && found.length === 0) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
 
   const room = MAX_TRACKS - list.tracks.length;
   if (room <= 0) return res.status(400).json({ error: `Esta lista ya tiene ${MAX_TRACKS} canciones` });
