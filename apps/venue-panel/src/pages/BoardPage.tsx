@@ -95,6 +95,8 @@ const YT_FATAL_ERRORS: Record<number, string> = {
   150: 'El dueño no permite reproducirlo fuera de YouTube',
 };
 
+const VIDEO_STALL_MS = 12_000;
+
 function ytCommand(win: Window | null | undefined, func: string, args: unknown[] = []) {
   win?.postMessage(JSON.stringify({ event: 'command', func, args }), YT_ORIGIN);
 }
@@ -129,6 +131,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [soundOn, setSoundOn] = useState(false);
   const [playbackError, setPlaybackError] = useState<string | null>(null);
+  // The player announces itself once it is alive. If it never does (no network,
+  // YouTube blocked), the stage says so instead of staying blank.
+  const [videoAlive, setVideoAlive] = useState(false);
+  const [videoStalled, setVideoStalled] = useState(false);
+  const [videoAttempt, setVideoAttempt] = useState(0);
   // Tonight's pair shot of the crew, stepped once per page load.
   const [duoPose] = useState(pickDuo);
 
@@ -493,6 +500,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         if (ended) setIdleIndex((i) => i + 1);
         return;
       }
+      if (ev.source === playerRef.current?.contentWindow) setVideoAlive(true);
       try {
         const msg = JSON.parse(ev.data) as { event?: string; info?: any };
 
@@ -531,6 +539,17 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
   }, [selectedVenue, boardToken]);
+
+  useEffect(() => {
+    setVideoAlive(false);
+    setVideoStalled(false);
+  }, [nowPlaying?.id, nowPlaying?.youtubeVideoId, videoAttempt]);
+
+  useEffect(() => {
+    if (!nowPlaying || videoAlive) return;
+    const timer = setTimeout(() => setVideoStalled(true), VIDEO_STALL_MS);
+    return () => clearTimeout(timer);
+  }, [nowPlaying?.id, nowPlaying?.youtubeVideoId, videoAlive, videoAttempt]);
 
   function enableSound() {
     setSoundOn(true);
@@ -660,7 +679,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <>
               <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
               <iframe
-                key={nowPlaying.id + '_' + nowPlaying.youtubeVideoId}
+                key={nowPlaying.id + '_' + nowPlaying.youtubeVideoId + '_' + videoAttempt}
                 ref={playerRef}
                 className="board-video"
                 src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
@@ -887,6 +906,24 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <button className="board-sound-btn" onClick={enableSound}>
               🔊 Toca para activar el sonido
             </button>
+          )}
+
+          {nowPlaying && videoStalled && !videoAlive && !playbackError && (
+            <div className="board-playback-error" role="alert">
+              <strong>El video no carga</strong>
+              <span>
+                {nowPlaying.title} · {seatOf(nowPlaying)}
+              </span>
+              <span>Revisa la conexión de la TV.</span>
+              <div className="board-fallback-actions">
+                <button type="button" onClick={() => setVideoAttempt((n) => n + 1)}>
+                  Reintentar
+                </button>
+                <button type="button" onClick={() => triggerAutoAdvance()}>
+                  Saltar canción
+                </button>
+              </div>
+            </div>
           )}
 
           {nowPlaying && playbackError && (
