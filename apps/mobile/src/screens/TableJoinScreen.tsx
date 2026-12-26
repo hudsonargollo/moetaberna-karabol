@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import jsQR from 'jsqr';
@@ -809,8 +810,8 @@ const styles = StyleSheet.create({
   railBars: { flexDirection: 'row', gap: 4, flex: 1, justifyContent: 'center' },
   railBar: { width: 34, height: 3, backgroundColor: colors.line },
   railBarOn: { backgroundColor: colors.gold },
-  railText: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, fontWeight: '700' },
-  kicker: { color: colors.magenta, fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
+  railText: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1, fontWeight: '700' },
+  kicker: { color: colors.magenta, fontSize: 12, fontWeight: '800', letterSpacing: 1.5 },
   title: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5, lineHeight: 30, marginTop: 4 },
   sub: { color: colors.inkFaint, fontSize: 13, marginTop: -spacing.sm },
   hostWrap: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
@@ -832,7 +833,7 @@ const styles = StyleSheet.create({
   choiceFlag: { width: 26, height: 4, marginBottom: 4 },
   choiceTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
   choiceSub: { color: colors.inkSoft, fontSize: 12 },
-  hint: { color: colors.inkFaint, fontSize: 11, flex: 1 },
+  hint: { color: colors.inkFaint, fontSize: 12, flex: 1 },
   nameInput: {
     backgroundColor: colors.surface2,
     color: colors.ink,
@@ -875,8 +876,8 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8 },
   chipLabel: { color: colors.ink, fontSize: 14, fontWeight: '800' },
   chipLabelOn: { color: colors.gold },
-  chipStatus: { fontSize: 11, fontWeight: '600' },
-  legend: { color: colors.inkFaint, fontSize: 11 },
+  chipStatus: { fontSize: 12, fontWeight: '600' },
+  legend: { color: colors.inkFaint, fontSize: 12 },
   empty: { color: colors.inkFaint, fontSize: 12 },
   frame: {
     alignSelf: 'center',
@@ -891,7 +892,7 @@ const styles = StyleSheet.create({
   permBtnText: { color: colors.gold, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   camNotice: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.md, gap: 6 },
   camNoticeText: { color: colors.gold, fontSize: 12, textAlign: 'center' },
-  camNoticeSub: { color: colors.inkSoft, fontSize: 11, textAlign: 'center' },
+  camNoticeSub: { color: colors.inkSoft, fontSize: 12, textAlign: 'center' },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: colors.gold },
   cornerTL: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },
   cornerTR: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
@@ -907,7 +908,7 @@ const styles = StyleSheet.create({
   moveTitle: { color: colors.ink, fontSize: 20, fontWeight: '800' },
   moveText: { color: colors.inkSoft, fontSize: 14, lineHeight: 20 },
   moveSeat: { color: colors.gold, fontWeight: '800' },
-  moveHint: { color: colors.inkFaint, fontSize: 11 },
+  moveHint: { color: colors.inkFaint, fontSize: 12 },
   moveActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   moveBtn: { flex: 1, backgroundColor: colors.lime, paddingVertical: spacing.md, alignItems: 'center' },
   moveBtnText: { color: colors.limeInk, fontSize: 14, fontWeight: '800', textAlign: 'center' },

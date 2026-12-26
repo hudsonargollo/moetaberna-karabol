@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { singerInitials } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
@@ -155,12 +156,12 @@ const styles = StyleSheet.create({
   spacer: { flexGrow: 1, minHeight: spacing.lg, alignItems: 'center', justifyContent: 'flex-end' },
   header: { paddingTop: spacing.xl, paddingHorizontal: spacing.xl, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerLeft: { flexDirection: 'row', gap: spacing.md, alignItems: 'center' },
-  eyebrow: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1.2, fontWeight: '600' },
+  eyebrow: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2, fontWeight: '600' },
   greeting: { color: colors.ink, fontSize: 22, ...type.heading },
   statsRow: { flexDirection: 'row', gap: 1, backgroundColor: colors.line, borderWidth: 1, borderColor: colors.line, marginHorizontal: spacing.xl, marginTop: spacing.md },
   statCell: { flex: 1, backgroundColor: colors.bg, padding: spacing.md, alignItems: 'center' },
   statNum: { fontSize: 22, fontWeight: '800' },
-  statLabel: { color: colors.inkFaint, fontSize: 10, letterSpacing: 1, marginTop: 2 },
+  statLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1, marginTop: 2 },
   turnCard: {
     marginHorizontal: spacing.xl,
     marginTop: spacing.md,
@@ -172,9 +173,9 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     alignItems: 'center',
   },
-  turnLabel: { color: colors.cyan, fontSize: 10, letterSpacing: 1 },
+  turnLabel: { color: colors.cyan, fontSize: 12, letterSpacing: 1 },
   turnTitle: { color: colors.ink, fontSize: 15, fontWeight: '700' },
-  turnSong: { color: colors.inkFaint, fontSize: 11 },
+  turnSong: { color: colors.inkFaint, fontSize: 12 },
   turnChevron: { color: colors.inkFaint, fontSize: 22 },
   pickCta: {
     marginHorizontal: spacing.xl,

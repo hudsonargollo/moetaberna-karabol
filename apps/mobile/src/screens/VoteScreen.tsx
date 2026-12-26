@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SocketEvent, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
@@ -169,7 +170,7 @@ const styles = StyleSheet.create({
   empty: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   emptyHint: { color: colors.inkFaint, fontSize: 13 },
   body: { flex: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.md },
-  nowLabel: { color: colors.cyan, fontSize: 11, letterSpacing: 1 },
+  nowLabel: { color: colors.cyan, fontSize: 12, letterSpacing: 1 },
   nowTitle: { color: colors.ink, fontSize: 20, fontWeight: '700' },
   notice: { color: colors.inkFaint, fontSize: 14, marginTop: spacing.md },
   ballot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.lg, gap: 6 },
@@ -184,7 +185,7 @@ const styles = StyleSheet.create({
   },
   optionPicked: { borderColor: colors.lime, backgroundColor: 'rgba(199,243,0,0.12)' },
   optionEmoji: { fontSize: 30 },
-  optionLabel: { color: colors.inkFaint, fontSize: 9, letterSpacing: 0.4, fontWeight: '700', textAlign: 'center' },
+  optionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.4, fontWeight: '700', textAlign: 'center' },
   optionLabelPicked: { color: colors.lime },
   myVote: { color: colors.inkFaint, fontSize: 12, textAlign: 'center' },
   error: { color: colors.danger, fontSize: 13, textAlign: 'center' },

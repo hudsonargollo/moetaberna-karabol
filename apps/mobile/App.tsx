@@ -19,7 +19,7 @@ import { ProfileScreen } from './src/screens/ProfileScreen';
 import { PerformanceScreen } from './src/screens/PerformanceScreen';
 import { VoteScreen } from './src/screens/VoteScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
-import { colors } from './src/theme';
+import { colors, fonts } from './src/theme';
 
 // 4.0 Splash -> song first (SongPick) -> table -> account pitch -> the Home/
 // Queue/Battle/Profile tab set -> crowd voting. A QR no longer walks a wizard
@@ -84,7 +84,7 @@ export default function App() {
             screenOptions={{
               headerStyle: { backgroundColor: colors.bg },
               headerTintColor: colors.ink,
-              headerTitleStyle: { fontWeight: '700' },
+              headerTitleStyle: { fontWeight: '700', fontFamily: fonts.display },
               headerShadowVisible: false,
               contentStyle: { backgroundColor: colors.bg },
             }}

@@ -1,34 +1,33 @@
+@import './tokens.css';
+
 :root {
-  /* MOE TABERNA OPEN MIC palette — the bar's real branding (golden graffiti
-     script + hot-magenta rock lasers on near-black), kept in sync with
-     apps/mobile/src/theme.ts. */
-  --bg: #0d0d0f;
-  --surface: #141416;
-  --surface-2: #1d1d21;
-  --surface-3: #0d0d0f;
-  --ink: #f2f2f2;
-  --ink-soft: #b9b9bd;
-  --ink-faint: #87878c;
-  --gold: #ffd60a;
-  --gold-ink: #0d0d0f;
+  /* Colours and fonts come from tokens.css; these are the names the rules
+     below already use. */
+  --bg: var(--color-bg);
+  --surface: var(--color-surface-1);
+  --surface-2: var(--color-surface-2);
+  --surface-3: var(--color-surface-3);
+  --ink: var(--color-ink);
+  --ink-soft: var(--color-ink-soft);
+  --ink-faint: var(--color-ink-faint);
+  --gold: var(--color-gold);
+  --gold-ink: var(--color-on-accent);
   /* Legacy alias: many rules reference --lime as the primary accent. */
-  --lime: #ffd60a;
-  --lime-ink: #0d0d0f;
-  --magenta: #ff2e7e;
-  --cyan: #3e8bff;
+  --lime: var(--color-gold);
+  --lime-ink: var(--color-on-accent);
+  --magenta: var(--color-magenta);
+  --cyan: var(--color-blue);
   --navy: #123a6b;
   --purple: #b07cff;
   --bronze: #c17a3f;
   --silver: #c7ccd3;
-  --danger: #ef4a5c;
-  --success: #23c98a;
+  --danger: var(--color-danger);
+  --success: var(--color-success);
   --line: rgba(255, 255, 255, 0.12);
   --line-strong: rgba(255, 255, 255, 0.25);
   --shadow: 0 20px 45px -24px rgba(0, 0, 0, 0.65);
-  --radius: 12px;
-  --radius-sm: 8px;
-  --font-display: 'Baloo 2', ui-sans-serif, sans-serif;
-  --font-body: 'Manrope', ui-sans-serif, system-ui, sans-serif;
+  --radius: var(--corner-md);
+  --radius-sm: var(--corner-sm);
   --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   /* Derived brand layer. Everything below paints its gold/magenta washes from
@@ -42,12 +41,6 @@
   --gold-glow: 0 0 18px color-mix(in srgb, var(--gold) 32%, transparent);
   --magenta-wash: color-mix(in srgb, var(--magenta) 12%, transparent);
   --ember: linear-gradient(103deg, var(--gold) 0%, #ff9d1b 58%, var(--magenta) 100%);
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 24px;
-  --space-6: 32px;
 }
 
 * { box-sizing: border-box; }
@@ -1648,12 +1641,12 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 
 .board-mascot-badge.male {
   background: var(--cyan);
-  color: #000;
+  color: var(--color-on-accent);
 }
 
 .board-mascot-badge.female {
   background: var(--magenta);
-  color: #fff;
+  color: var(--color-on-accent);
 }
 
 .board-idle-qr-container {
@@ -2199,7 +2192,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 }
 
 .board-ballot-clock.urgent {
-  color: #fff;
+  color: var(--color-on-accent);
   background: var(--magenta);
   border-color: var(--magenta);
   animation: splashBounce 0.6s infinite alternate;
@@ -2739,4 +2732,15 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   .screen-item-row { flex-wrap: wrap; }
   .screen-item-meta { flex-direction: row; flex-wrap: wrap; min-width: 0; }
   .screen-item-actions { width: 100%; justify-content: flex-end; }
+}
+
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

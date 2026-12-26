@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Image, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Image, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { LinearGradient } from 'expo-linear-gradient';
 import { cleanSongTitle } from '@karaokebo/shared';
@@ -415,7 +416,7 @@ export function SongPickScreen({ route, navigation }: Props) {
             size={duoSize}
             style={styles.searchDuo}
           />
-          <LinearGradient colors={['transparent', '#0d0d0f']} style={styles.duoFade} pointerEvents="none" />
+          <LinearGradient colors={['transparent', '#0b0b0e']} style={styles.duoFade} pointerEvents="none" />
           <View style={styles.searchWrap}>
             <View style={[styles.searchBar, !searchFocused && styles.searchBarIdle]}>
               <ThreeInputGlow />
@@ -703,7 +704,7 @@ const styles = StyleSheet.create({
   topBack: { color: colors.ink, fontSize: 26, fontWeight: '700' },
   topSideLeft: { width: 80, alignItems: 'flex-start' },
   topSideRight: { width: 80, alignItems: 'flex-end', justifyContent: 'center' },
-  headerStep: { color: colors.inkFaint, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
+  headerStep: { color: colors.inkFaint, fontSize: 12, fontWeight: '700', letterSpacing: 1 },
   topCenter: { alignItems: 'center', gap: 3 },
   topLogo: { width: 120, height: 22 },
   screenTitle: { color: colors.ink, fontSize: 27, fontWeight: '900', letterSpacing: 3, textAlign: 'center', marginTop: spacing.md, paddingHorizontal: spacing.xl },
@@ -761,7 +762,7 @@ const styles = StyleSheet.create({
   },
   popularRank: { color: colors.lime, fontSize: 18, fontWeight: '900', width: 20 },
   popularTitle: { color: colors.ink, fontSize: 15, fontWeight: '700', flex: 1 },
-  popularCount: { color: colors.lime, fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  popularCount: { color: colors.lime, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
   songRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -776,11 +777,11 @@ const styles = StyleSheet.create({
   songThumb: { width: 104, height: 72 },
   songThumbFallback: { backgroundColor: colors.surface3 },
   songPlayBadge: { position: 'absolute', left: 0, bottom: 0, backgroundColor: colors.lime, paddingHorizontal: 6, paddingVertical: 2 },
-  songPlayIcon: { color: colors.limeInk, fontSize: 10, fontWeight: '800' },
+  songPlayIcon: { color: colors.limeInk, fontSize: 12, fontWeight: '800' },
   songMetaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   songTitle: { color: colors.ink, fontSize: 15, fontWeight: '700' },
   songMeta: { color: colors.inkFaint, fontSize: 12, flex: 1 },
-  songTag: { fontSize: 10, fontWeight: '700', letterSpacing: 0.5, color: colors.lime, borderWidth: 1, borderColor: colors.lime, paddingVertical: 2, paddingHorizontal: 6 },
+  songTag: { fontSize: 12, fontWeight: '700', letterSpacing: 0.5, color: colors.lime, borderWidth: 1, borderColor: colors.lime, paddingVertical: 2, paddingHorizontal: 6 },
   rowText: { flex: 1, gap: 3 },
   songArrow: { color: colors.lime, fontSize: 22, fontWeight: '700' },
 
@@ -795,7 +796,7 @@ const styles = StyleSheet.create({
   confirmPreviewTitle: { color: colors.ink, fontSize: 13, backgroundColor: 'rgba(12,14,16,0.7)', alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2 },
   singerInput: { marginHorizontal: spacing.xl, marginTop: spacing.xs, backgroundColor: colors.bg, borderBottomWidth: 2, borderBottomColor: colors.lime, color: colors.ink, fontSize: 15, fontWeight: '700', paddingVertical: 8, paddingHorizontal: 12 },
   confirmNameLabel: { color: colors.ink, fontSize: 17, fontWeight: '800', marginHorizontal: spacing.xl, marginTop: spacing.md },
-  modeLabel: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, marginHorizontal: spacing.xl, marginTop: spacing.md },
+  modeLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1, marginHorizontal: spacing.xl, marginTop: spacing.md },
   modeRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
   modeBtn: { flex: 1, borderWidth: 1, paddingVertical: spacing.sm, alignItems: 'center' },
   modeBtnText: { fontSize: 12, fontWeight: '700' },
@@ -814,11 +815,11 @@ const styles = StyleSheet.create({
   pitchWrap: { flex: 1 },
   pitchHost: { position: 'absolute', right: -8, bottom: 0, zIndex: 1 },
   pitchBody: { flex: 1, justifyContent: 'center', paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.sm },
-  pitchEyebrow: { color: colors.lime, fontSize: 11, letterSpacing: 1.5, fontWeight: '700' },
+  pitchEyebrow: { color: colors.lime, fontSize: 12, letterSpacing: 1.5, fontWeight: '700' },
   pitchTitle: { color: colors.ink, fontSize: 24, lineHeight: 28, ...type.heading },
   pitchSub: { color: colors.inkFaint, fontSize: 13, lineHeight: 19, paddingRight: 64 },
   pitchCta: { backgroundColor: colors.lime, padding: spacing.md, alignItems: 'center', marginTop: spacing.md },
   pitchCtaText: { color: colors.limeInk, fontWeight: '800', fontSize: 15 },
   pitchSkip: { color: colors.ink, fontSize: 13, fontWeight: '700', textAlign: 'center', marginTop: spacing.md, textDecorationLine: 'underline' },
-  pitchNote: { color: colors.inkFaint, fontSize: 11, textAlign: 'center', marginTop: spacing.sm },
+  pitchNote: { color: colors.inkFaint, fontSize: 12, textAlign: 'center', marginTop: spacing.sm },
 });

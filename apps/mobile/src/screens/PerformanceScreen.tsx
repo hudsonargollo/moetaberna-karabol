@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { EMPTY_TALLY, SocketEvent, VOTING_GRACE_SECONDS, type VoteTally } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
@@ -103,6 +104,6 @@ const styles = StyleSheet.create({
   bars: { flexDirection: 'row', gap: spacing.sm, alignItems: 'flex-end', marginVertical: spacing.lg, height: 64 },
   barCol: { alignItems: 'center', gap: 4, width: 32 },
   bar: { width: 18, backgroundColor: colors.lime, borderRadius: 2 },
-  barLabel: { color: colors.inkFaint, fontSize: 10 },
+  barLabel: { color: colors.inkFaint, fontSize: 12 },
   hint: { color: colors.inkFaint, fontSize: 12, marginBottom: spacing.md, textAlign: 'center' },
 });

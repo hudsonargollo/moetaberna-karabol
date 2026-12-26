@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { authStore } from '../lib/authStore';
@@ -123,5 +124,5 @@ const styles = StyleSheet.create({
   tagline: { color: colors.ink, fontSize: 15, textAlign: 'center' },
   primaryBtn: { backgroundColor: colors.lime, padding: spacing.lg },
   primaryBtnText: { color: colors.limeInk, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  gateNote: { color: colors.inkFaint, fontSize: 11, textAlign: 'center' },
+  gateNote: { color: colors.inkFaint, fontSize: 12, textAlign: 'center' },
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
@@ -232,7 +233,7 @@ const styles = StyleSheet.create({
   googleNotice: { color: colors.gold, fontSize: 12, lineHeight: 17 },
   orRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
   orLine: { flex: 1, height: 1, backgroundColor: colors.line },
-  orText: { color: colors.inkFaint, fontSize: 11, letterSpacing: 0.4 },
+  orText: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.4 },
   input: {
     backgroundColor: colors.surface2,
     color: colors.ink,
@@ -245,6 +246,6 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   error: { color: colors.danger, fontSize: 13, marginTop: spacing.sm },
-  mcText: { color: colors.inkFaint, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: spacing.md },
+  mcText: { color: colors.inkFaint, fontSize: 12, lineHeight: 16, textAlign: 'center', marginTop: spacing.md },
   mcLink: { color: colors.ink, textDecorationLine: 'underline' },
 });

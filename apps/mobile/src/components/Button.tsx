@@ -1,4 +1,5 @@
-import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
+import { Text } from './Text';
 import { colors, radius, spacing } from '../theme';
 
 type Props = {
@@ -16,6 +17,8 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading 
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [
         styles.base,
         isGhost ? styles.ghost : styles.primary,
@@ -36,7 +39,8 @@ export function Button({ title, onPress, variant = 'primary', disabled, loading 
 
 const styles = StyleSheet.create({
   base: {
-    borderRadius: radius.sm,
+    borderRadius: radius.md,
+    minHeight: 48,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.lg,
     alignItems: 'center',
@@ -46,7 +50,7 @@ const styles = StyleSheet.create({
   ghost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.lineStrong },
   disabled: { backgroundColor: colors.surface3, borderColor: colors.lineStrong },
   pressed: { opacity: 0.85 },
-  text: { fontSize: 15, fontWeight: '800', fontFamily: 'System' },
+  text: { fontSize: 15, fontWeight: '800' },
   textPrimary: { color: colors.limeInk },
   textGhost: { color: colors.ink },
   textDisabled: { color: colors.inkFaint },

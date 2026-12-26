@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { api, type LeaderboardRow } from '../lib/api';
@@ -123,7 +124,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', gap: 6 },
   tab: { borderWidth: 1, borderColor: colors.line, paddingVertical: 4, paddingHorizontal: 10 },
   tabOn: { borderColor: colors.lime, backgroundColor: 'rgba(199,243,0,0.12)' },
-  tabText: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, fontWeight: '700' },
+  tabText: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1, fontWeight: '700' },
   tabTextOn: { color: colors.lime },
   empty: { color: colors.inkFaint, fontSize: 14, textAlign: 'center', marginTop: spacing.xl },
   podium: {
@@ -152,7 +153,7 @@ const styles = StyleSheet.create({
   podiumMedal: { fontSize: 22 },
   podiumName: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   podiumPts: { color: colors.lime, fontSize: 19, fontWeight: '800' },
-  podiumMeta: { color: colors.inkFaint, fontSize: 10 },
+  podiumMeta: { color: colors.inkFaint, fontSize: 12 },
   list: { paddingHorizontal: spacing.xl, paddingTop: spacing.md },
   row: {
     flexDirection: 'row',
@@ -164,7 +165,7 @@ const styles = StyleSheet.create({
   },
   rowPos: { color: colors.inkFaint, fontSize: 14, fontWeight: '700', width: 20 },
   rowName: { fontSize: 14, fontWeight: '600', color: colors.ink },
-  rowMeta: { color: colors.inkFaint, fontSize: 11 },
+  rowMeta: { color: colors.inkFaint, fontSize: 12 },
   rowPts: { fontSize: 14, fontWeight: '700', color: colors.ink },
   mcRow: {
     flexDirection: 'row',

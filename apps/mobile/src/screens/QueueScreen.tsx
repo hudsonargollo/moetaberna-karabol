@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SocketEvent, cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
@@ -193,7 +194,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     alignItems: 'center',
   },
-  nowLabel: { color: colors.cyan, fontSize: 11, letterSpacing: 1 },
+  nowLabel: { color: colors.cyan, fontSize: 12, letterSpacing: 1 },
   nowTitle: { color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 2 },
   sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2, paddingHorizontal: spacing.xl, marginTop: spacing.lg },
   list: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
@@ -209,7 +210,7 @@ const styles = StyleSheet.create({
   pos: { color: colors.inkFaint, fontSize: 14, fontWeight: '700', width: 20 },
   rowTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   rowSong: { color: colors.inkFaint, fontSize: 12 },
-  modeTag: { fontSize: 10, fontWeight: '700', borderWidth: 1, paddingVertical: 3, paddingHorizontal: 7 },
+  modeTag: { fontSize: 12, fontWeight: '700', borderWidth: 1, paddingVertical: 3, paddingHorizontal: 7 },
   modeTagDuo: { color: colors.purple, borderColor: colors.purple },
   modeTagBattle: { color: colors.cyan, borderColor: colors.cyan },
   actions: { flexDirection: 'row', gap: spacing.sm, padding: spacing.xl, paddingTop: spacing.md },

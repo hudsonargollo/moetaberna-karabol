@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Pressable, StyleSheet, Text, type ImageSourcePropType } from 'react-native';
+import { Animated, Image, Pressable, StyleSheet, type ImageSourcePropType } from 'react-native';
+import { Text } from './Text';
 import { colors } from '../theme';
 
 type Props = {
@@ -101,5 +102,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   image: { width: '100%', height: '100%' },
-  label: { fontSize: 11, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
+  label: { fontSize: 12, fontWeight: '800', letterSpacing: 0.5, textTransform: 'uppercase' },
 });

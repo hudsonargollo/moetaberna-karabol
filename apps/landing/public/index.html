@@ -8,31 +8,32 @@
 <meta property="og:title" content="Moe Taberna Open Mic — rock en vivo, Miér &amp; Jue" />
 <meta property="og:description" content="Escaneas el QR de tu mesa, entras con tu nombre y cantas rock. La lista en vivo y el público vota desde su celular." />
 <meta property="og:image" content="/assets/hero-bar.webp?v=6" />
-<meta name="theme-color" content="#0d0d0f" />
+<meta name="theme-color" content="#0b0b0e" />
 <!-- Without an explicit icon every browser falls back to GET /favicon.ico and
      nginx logs a 404 on each visit. One file, two lines, quiet logs. -->
 <link rel="icon" type="image/png" href="/favicon.png" />
 <link rel="apple-touch-icon" href="/favicon.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/tokens.css">
 <style>
   :root{
     /* Moe Taberna palette — the bar's real branding: golden graffiti script +
        hot-magenta rock lasers on near-black. */
-    --bg:#0d0d0f;
-    --surface:#141416;
-    --surface-2:#1d1d21;
-    --ink:#f2f2f2;
-    --ink-soft:#b9b9bd;
-    --ink-faint:#87878c;
-    --gold:#ffd60a;
-    --gold-ink:#0d0d0f;
+    --bg:var(--color-bg);
+    --surface:var(--color-surface-1);
+    --surface-2:var(--color-surface-2);
+    --ink:var(--color-ink);
+    --ink-soft:var(--color-ink-soft);
+    --ink-faint:var(--color-ink-faint);
+    --gold:var(--color-gold);
+    --gold-ink:var(--color-on-accent);
     /* legacy alias kept so the shared rules below resolve to brand gold */
-    --lime:#ffd60a;
-    --lime-ink:#0d0d0f;
-    --magenta:#ff2e7e;
-    --cyan:#3e8bff;
+    --lime:var(--color-gold);
+    --lime-ink:var(--color-on-accent);
+    --magenta:var(--color-magenta);
+    --cyan:var(--color-blue);
     --purple:#b07cff;
     --line:rgba(255,255,255,0.1);
     --line-strong:rgba(255,255,255,0.25);
@@ -40,12 +41,12 @@
   }
   *{ box-sizing:border-box; }
   html{ scroll-behavior:smooth; }
-  body{ margin:0; background:var(--bg); color:var(--ink); font-family:'Geist',ui-sans-serif,system-ui,sans-serif; -webkit-font-smoothing:antialiased; overflow-x:hidden; }
+  body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); -webkit-font-smoothing:antialiased; overflow-x:hidden; }
   ::selection{ background:var(--gold); color:var(--gold-ink); }
   img{ max-width:100%; display:block; }
   a{ color:var(--gold); }
   .wrap{ max-width:1180px; margin:0 auto; padding:0 6vw; }
-  h1,h2,h3{ margin:0; font-family:'Sora',sans-serif; font-weight:800; letter-spacing:-0.02em; text-wrap:balance; }
+  h1,h2,h3{ margin:0; font-family:var(--font-display); font-weight:800; letter-spacing:-0.02em; text-wrap:balance; }
   p{ margin:0; }
 
   @keyframes idleBob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-10px); } }
@@ -66,7 +67,7 @@
   .navlist{ display:flex; align-items:center; gap:28px; }
 
   .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; cursor:pointer;
-    font-family:'Sora',sans-serif; font-weight:700; font-size:0.92rem; padding:13px 22px; border:1px solid transparent; white-space:nowrap; }
+    font-family:var(--font-display); font-weight:700; font-size:0.92rem; padding:13px 22px; border:1px solid transparent; white-space:nowrap; }
   .btn:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
   .btn-solid{ background:var(--gold); color:var(--gold-ink); animation:glowPulse 2.8s infinite; }
   .btn-solid:hover{ background:#e6c200; color:var(--gold-ink); }
@@ -102,7 +103,7 @@
   /* ---- how it works ---- */
   .steps{ display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); }
   .step{ background:var(--surface); padding:28px; display:flex; flex-direction:column; gap:12px; }
-  .step .idx{ font-family:'Sora',sans-serif; font-size:2.2rem; font-weight:800; }
+  .step .idx{ font-family:var(--font-display); font-size:2.2rem; font-weight:800; }
   .step h3{ font-size:1.15rem; }
   .step p{ color:var(--ink-faint); font-size:0.9rem; line-height:1.55; }
 
@@ -111,7 +112,7 @@
   .split-copy{ display:flex; flex-direction:column; gap:20px; align-items:flex-start; }
   .featlist{ display:flex; flex-direction:column; gap:16px; margin-top:4px; }
   .featlist .row{ display:flex; gap:14px; }
-  .featlist .arrow{ font-family:'Sora',sans-serif; font-weight:800; flex-shrink:0; }
+  .featlist .arrow{ font-family:var(--font-display); font-weight:800; flex-shrink:0; }
   .featlist .t{ font-weight:600; font-size:0.95rem; }
   .featlist .d{ color:var(--ink-faint); font-size:0.88rem; margin-top:2px; line-height:1.5; }
 
@@ -124,19 +125,19 @@
   .phone-queue .now img{ width:40px; height:40px; object-fit:cover; }
   .phone-queue .now .label{ font-size:8px; letter-spacing:0.1em; color:var(--cyan); }
   .phone-queue .now .name{ font-size:11px; font-weight:700; }
-  .phone-queue .vote-chip{ font-family:'Sora',sans-serif; font-weight:800; font-size:9px; color:var(--gold-ink); background:var(--gold); padding:5px 8px; white-space:nowrap; }
+  .phone-queue .vote-chip{ font-family:var(--font-display); font-weight:800; font-size:9px; color:var(--gold-ink); background:var(--gold); padding:5px 8px; white-space:nowrap; }
   .phone-queue .rows{ padding:8px 14px; display:flex; flex-direction:column; font-size:10px; }
   .phone-queue .rows .r{ display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--line); }
   .phone-queue .rows .r:last-child{ border-bottom:none; }
   .phone-queue .rows .pos{ font-weight:700; margin-right:4px; }
   .phone-queue .rows .eta{ color:var(--ink-faint); }
-  .phone-queue .cta{ margin:auto 14px 14px; background:var(--gold); color:var(--gold-ink); font-family:'Sora',sans-serif; font-weight:700; font-size:10px; text-align:center; padding:10px; }
+  .phone-queue .cta{ margin:auto 14px 14px; background:var(--gold); color:var(--gold-ink); font-family:var(--font-display); font-weight:700; font-size:10px; text-align:center; padding:10px; }
   .phone-turn{ align-items:center; background:#000; }
-  .phone-turn .cue{ margin-top:14px; font-family:'Sora',sans-serif; font-style:italic; font-size:22px; font-weight:800; color:var(--magenta); text-shadow:0 0 22px rgba(255,46,126,0.65); }
+  .phone-turn .cue{ margin-top:14px; font-family:var(--font-display); font-style:italic; font-size:22px; font-weight:800; color:var(--magenta); text-shadow:0 0 22px rgba(255,92,154,0.65); }
   .phone-turn img{ width:150px; height:150px; object-fit:cover; margin-top:6px; }
   .phone-turn .song{ font-size:12px; font-weight:700; margin-top:8px; }
   .phone-turn .artist{ font-size:9px; color:var(--ink-faint); }
-  .phone-turn .cta{ margin:auto 14px 14px; align-self:stretch; background:var(--gold); color:var(--gold-ink); font-family:'Sora',sans-serif; font-weight:800; font-size:11px; text-align:center; padding:11px; }
+  .phone-turn .cta{ margin:auto 14px 14px; align-self:stretch; background:var(--gold); color:var(--gold-ink); font-family:var(--font-display); font-weight:800; font-size:11px; text-align:center; padding:11px; }
 
   /* ---- TV mockup ---- */
   .tv-wrap{ position:relative; }
@@ -147,21 +148,21 @@
   .tv-stage .wordmark{ position:absolute; top:6%; left:5%; width:26%; height:auto; z-index:1; }
   .tv-stage .now{ position:absolute; bottom:8%; left:5%; z-index:1; }
   .tv-stage .now .label{ font-size:clamp(7px,0.7vw,11px); letter-spacing:0.12em; color:var(--cyan); }
-  .tv-stage .now .name{ font-size:clamp(12px,1.4vw,22px); font-weight:800; font-family:'Sora',sans-serif; }
+  .tv-stage .now .name{ font-size:clamp(12px,1.4vw,22px); font-weight:800; font-family:var(--font-display); }
   .tv-eq{ display:flex; gap:3px; align-items:flex-end; height:14px; margin-top:4px; }
   .tv-eq span{ width:4px; height:100%; background:var(--gold); animation:eqBar 0.75s infinite; transform-origin:bottom; }
   .tv-eq span:nth-child(2){ background:var(--magenta); animation-duration:0.85s; }
   .tv-eq span:nth-child(3){ background:var(--cyan); animation-duration:0.6s; }
   .tv-votes{ display:flex; align-items:baseline; gap:8px; margin-top:6px; }
-  .tv-votes .avg{ font-family:'Sora',sans-serif; font-weight:800; font-size:clamp(12px,1.5vw,24px); color:var(--gold); }
+  .tv-votes .avg{ font-family:var(--font-display); font-weight:800; font-size:clamp(12px,1.5vw,24px); color:var(--gold); }
   .tv-votes .cnt{ font-size:clamp(7px,0.7vw,11px); color:var(--ink-faint); }
   .tv-list{ flex:1; border-left:1px solid var(--line-strong); padding:4%; display:flex; flex-direction:column; gap:6%; font-size:clamp(7px,0.75vw,12px); }
-  .tv-list .title{ font-weight:700; font-size:clamp(9px,1vw,15px); font-family:'Sora',sans-serif; }
+  .tv-list .title{ font-weight:700; font-size:clamp(9px,1vw,15px); font-family:var(--font-display); }
   .tv-list .r{ display:flex; justify-content:space-between; padding:4% 0; border-bottom:1px solid var(--line); }
   .tv-list .r.next{ background:rgba(255,214,10,0.08); }
   .tv-list .r .pos{ font-weight:700; }
   .tv-list .foot{ margin-top:auto; color:var(--ink-faint); }
-  .tv-tag{ position:absolute; bottom:-16px; right:4%; background:var(--gold); color:var(--gold-ink); font-family:'Sora',sans-serif; font-weight:800; font-size:0.75rem; padding:8px 14px; }
+  .tv-tag{ position:absolute; bottom:-16px; right:4%; background:var(--gold); color:var(--gold-ink); font-family:var(--font-display); font-weight:800; font-size:0.75rem; padding:8px 14px; }
 
   /* ---- crew ---- */
   .crew-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:24px; flex-wrap:wrap; margin-bottom:28px; }
@@ -171,14 +172,14 @@
   .crew-card .ph{ width:100%; aspect-ratio:1; overflow:hidden; background:var(--bg); }
   .crew-card .ph img{ width:100%; height:100%; object-fit:cover; }
   .crew-card .meta{ padding:10px 12px; }
-  .crew-card .name{ font-family:'Sora',sans-serif; font-weight:700; font-size:0.85rem; color:var(--accent, var(--gold)); }
+  .crew-card .name{ font-family:var(--font-display); font-weight:700; font-size:0.85rem; color:var(--accent, var(--gold)); }
   .crew-card .role{ font-size:0.72rem; color:var(--ink-faint); margin-top:2px; }
   /* ---- pose stage (isolated owner stances) ---- */
   .pose-stage{ display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px; }
   .pose-panel{ background:var(--surface); border:1px solid var(--line); padding:18px; display:flex; flex-direction:column; gap:14px; transition:border-color 0.15s ease; }
   .pose-panel:hover{ border-color:var(--accent, var(--gold)); }
   .pose-head{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-  .pose-head .name{ font-family:'Sora',sans-serif; font-weight:700; color:var(--accent, var(--gold)); font-size:0.95rem; }
+  .pose-head .name{ font-family:var(--font-display); font-weight:700; color:var(--accent, var(--gold)); font-size:0.95rem; }
   .pose-head .role{ font-size:0.72rem; color:var(--ink-faint); }
   .pose-view{ position:relative; height:360px; display:flex; align-items:flex-end; justify-content:center; overflow:hidden;
     background:radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--accent, var(--gold)) 14%, transparent), transparent 70%); }
@@ -213,13 +214,13 @@
   .rsv-form input, .rsv-form select{ background:var(--surface-2); border:1px solid var(--line-strong); color:var(--ink); padding:11px 12px; font-size:0.92rem; font-family:inherit; }
   .rsv-form input:focus, .rsv-form select:focus{ outline:2px solid var(--gold); outline-offset:1px; }
   .rsv-row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .rsv-submit{ margin-top:4px; background:var(--gold); color:var(--gold-ink); border:none; font-family:'Sora',sans-serif; font-weight:700; font-size:0.95rem; padding:13px; cursor:pointer; }
+  .rsv-submit{ margin-top:4px; background:var(--gold); color:var(--gold-ink); border:none; font-family:var(--font-display); font-weight:700; font-size:0.95rem; padding:13px; cursor:pointer; }
   .rsv-submit:hover{ background:#e6c200; }
   .rsv-submit:disabled{ opacity:0.6; cursor:default; }
   .rsv-msg{ font-size:0.85rem; min-height:1.2em; }
   .rsv-msg.ok{ color:var(--green, #2bd66b); }
   .rsv-msg.err{ color:var(--magenta); }
-  .rsv-taken{ display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--gold); color:var(--gold); font-family:'Sora',sans-serif; font-weight:700; font-size:0.8rem; letter-spacing:0.08em; padding:13px 14px; }
+  .rsv-taken{ display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--gold); color:var(--gold); font-family:var(--font-display); font-weight:700; font-size:0.8rem; letter-spacing:0.08em; padding:13px 14px; }
   .rsv-dot{ width:9px; height:9px; border-radius:50%; background:var(--gold); box-shadow:0 0 10px var(--gold); }
 
   /* ---- download ---- */
@@ -309,7 +310,7 @@
 <section id="cantantes">
   <div class="wrap split">
     <div class="split-copy">
-      <span class="eyebrow" style="color:var(--magenta); border-color:rgba(255,46,126,0.4);">PARA CANTANTES</span>
+      <span class="eyebrow" style="color:var(--magenta); border-color:rgba(255,92,154,0.4);">PARA CANTANTES</span>
       <h2>Nunca más preguntar<br>"¿cuándo me toca?"</h2>
       <div class="featlist">
         <div class="row"><span class="arrow" style="color:var(--gold);">→</span><div><div class="t">Entras con tu nombre</div><div class="d">Sin contraseñas. Escaneas, escribes tu nombre y en 10 segundos estás en la lista de la noche.</div></div></div>

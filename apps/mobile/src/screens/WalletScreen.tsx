@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Image, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import { api, type WalletItem } from '../lib/api';
 import { colors, radius, spacing } from '../theme';
 

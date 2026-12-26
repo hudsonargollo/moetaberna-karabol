@@ -1,4 +1,5 @@
-import { Image, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { MascotBlock } from '../components/MascotBlock';
@@ -82,7 +83,7 @@ const styles = StyleSheet.create({
   stats: { flexDirection: 'row', gap: spacing.xl, marginTop: spacing.lg },
   stat: { alignItems: 'center' },
   statNum: { fontSize: 28, fontWeight: '800' },
-  statLabel: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1 },
+  statLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1 },
   buttons: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xl },
   shareBtn: { backgroundColor: colors.lime, paddingVertical: spacing.md, paddingHorizontal: spacing.xl },
   shareBtnText: { color: colors.limeInk, fontWeight: '700', fontSize: 14 },

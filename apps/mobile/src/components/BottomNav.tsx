@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { colors, spacing } from '../theme';
@@ -61,6 +62,6 @@ const styles = StyleSheet.create({
     marginTop: -1,
   },
   tabActive: { borderTopColor: colors.lime },
-  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, color: colors.inkFaint },
+  label: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: colors.inkFaint },
   labelActive: { color: colors.lime },
 });

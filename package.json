@@ -12,6 +12,7 @@
     "infra:up": "docker compose -f infra/docker-compose.yml up -d",
     "infra:down": "docker compose -f infra/docker-compose.yml down",
     "test": "npm run test:loyverse && npm run test:integrity && npm run test:fairness && npm run test:gamification",
+    "tokens": "npm run build --workspace=packages/shared && node scripts/build-design-tokens.mjs",
     "test:voting": "node scripts/verify-voting-loop.js",
     "test:voting:http": "node scripts/verify-voting-http.js",
     "test:tablepick": "node scripts/verify-table-pick.js",
