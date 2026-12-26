@@ -2067,18 +2067,18 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 /* With the player docked, a smaller code leaves the list more room. */
 .board-queue-sidebar:has(.board-dock) .board-qr { margin-top: 8px; padding: 0.5rem; }
 .board-queue-sidebar:has(.board-dock) .board-qr img { width: min(clamp(120px, 10vw, 224px), 14vh); }
-/* Off air: the banner fills the top of the column, the hosts stand at its foot. */
-.board-banner { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.75rem; padding: 0.75rem; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--corner-lg); }
-.board-banner-logo { flex: none; height: min(5rem, 9vh); width: auto; }
+/* Off air: the hosts take most of the column, the banner keeps the strip above them. */
+.board-banner { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.5rem; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--corner-lg); }
+.board-banner-logo { flex: none; height: 5vh; width: auto; }
 .board-banner-slide { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; animation: boardMessagePop var(--duration-slow) var(--ease-enter); }
-.board-banner .brk-message { font-size: min(2.5rem, 5.5vh); }
-.board-banner .brk-concert { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0.75rem; }
-.board-banner .brk-concert-info { align-items: center; gap: 0.25rem; text-align: center; }
-.board-banner .brk-concert-info strong { font-size: min(2rem, 4.5vh); }
-.board-banner .brk-concert-date { font-size: min(1.35rem, 3vh); }
-/* 2.5 times the 13vh the pair stood at beside the list. */
-.board-crew { flex: none; display: flex; align-items: flex-end; justify-content: center; gap: 0.75rem; height: 32.5vh; margin-top: 12px; }
-.board-crew-duo { flex: none; height: 100%; width: auto; filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.7)); }
+.board-banner .brk-message { font-size: min(2rem, 3.6vh); line-height: 1.15; }
+.board-banner .brk-concert { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); gap: 0.75rem; }
+.board-banner .brk-concert-info { align-items: center; gap: 0.15rem; text-align: center; }
+.board-banner .brk-concert-info strong { font-size: min(1.5rem, 2.8vh); }
+.board-banner .brk-concert-date { font-size: min(1.1rem, 2.2vh); }
+/* 2.5 times the 32.5vh the hosts first stood at off air. */
+.board-crew { flex: none; display: flex; align-items: flex-end; justify-content: center; height: 81vh; margin-top: 8px; }
+.board-crew-duo { flex: none; height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.7)); }
 
 /* In the break the sound button sits in the header beside the logo, clear of the cards. */
 .board-sound-btn.board-sound-btn--break { top: 1.1rem; bottom: auto; left: 1.25rem; right: auto; z-index: 46; }
