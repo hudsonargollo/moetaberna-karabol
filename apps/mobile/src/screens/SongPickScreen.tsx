@@ -420,7 +420,7 @@ export function SongPickScreen({ route, navigation }: Props) {
               <Text style={styles.searchIcon}>⌕</Text>
               <TextInput
                 style={styles.searchInput}
-                placeholder="Ej: Soda Stereo, Karol G, Queen…"
+                placeholder="Ej: Soda Stereo, Metallica, Queen…"
                 placeholderTextColor="#A3A3A3"
                 accessibilityLabel="Buscar canción o artista"
                 onFocus={() => setSearchFocused(true)}
