@@ -35,7 +35,7 @@ const FALLBACK_TABLES = [
 
 // Which table in the drawing carries each reservation number: [x, z].
 const TABLE_SPOTS = {
-  1: [-0.75, 6.0], 2: [-0.75, 4.15], 3: [-0.75, 2.3],        // big tables facing the bar
+  1: [-1.4, 6.0], 2: [-1.4, 4.15], 3: [-1.4, 2.3],        // big tables facing the bar
   4: [-0.55, -0.55], 5: [-0.55, -2.15], 6: [-0.55, -3.75], 7: [-0.55, -5.3], // middle row
   8: [2.7, -0.62],                                           // double sofa nearest the bar
 };
@@ -45,15 +45,15 @@ const TABLE_SPOTS = {
 const SECOND_ROW = [-0.55, -2.15, -3.75, -5.3].map((z) => [0.95, z]);
 const BOOTH_BACKS = [-5.42, -3.5, -1.58, 0.34];
 const BOOTH_TABLES = [[2.7, -2.54], [2.7, -4.46]];   // plus Mesa 8
-const SMALL_TABLES = [[-2.15, -2.8], [-2.15, -1.35]];             // along the quilted wall
-const CORNER_TABLE = [-2.25, 0.34];       // up against the tinsel wall
-const CORNER_TURN = Math.atan2(1.95, -0.45); // square to that wall
+const SMALL_TABLES = [[-2.45, -2.8], [-2.45, -1.35]];             // along the quilted wall
+const CORNER_TABLE = [-2.81, 0.27];       // up against the slanted tinsel wall
+const CORNER_TURN = Math.atan2(0.95, 0.55); // square to that wall
 const STOOL_Z = [2.55, 3.25, 3.95, 4.65, 5.35, 6.05, 6.75];
 const BARRA_STOOLS = { 1: 1, 2: 4 };     // "Barra N" → index into STOOL_Z
 
 // The sofa nook: its back wall, its opening onto the room, and the two side
 // walls, flush against the couch.
-const NOOK = { back: -4.2, front: -2.4, z0: 1.45, z1: 4.75 };
+const NOOK = { back: -4.85, front: -3.4, z0: 1.45, z1: 4.75 };
 
 const H = 3.0;
 const EYE = 1.62;
@@ -67,6 +67,7 @@ const OUTLINE = [
   [-5.0, -5.6],                          // face mural
   [-2.85, -3.9],                         // Moe sofa
   [-2.85, -0.5],                         // quilted wall
+  [NOOK.front, 0.45],                    // the wall slants out, then the nook
   [NOOK.front, NOOK.z0], [NOOK.back, NOOK.z0], [NOOK.back, NOOK.z1], [NOOK.front, NOOK.z1],  // sofa nook, then the door
 ];
 
@@ -84,8 +85,8 @@ const onSofa = (u, v) => [SOFA.mid[0] + SOFA.along[0] * u + SOFA.out[0] * v, SOF
 // Named spots the buttons glide to: position and the point looked at.
 const view = (label, x, z, tx, tz, pitch) => ({ label, x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
 const VIEWS = {
-  entrada: view('Entrada', -1.15, 7.15, 0.1, -1.0, -0.13),
-  barra: view('Barra', -1.6, 5.1, 1.8, 3.2, -0.1),
+  entrada: view('Entrada', -2.3, 6.9, 0.1, -1.0, -0.13),
+  barra: view('Barra', -2.3, 5.0, 1.8, 3.2, -0.1),
   mesas: view('Mesas', -1.7, 1.2, 1.2, -3.6, -0.2),
   sofas: view('Sofás', -1.45, -5.8, -3.9, -4.4, -0.18),
   escenario: view('Escenario', 0.2, 1.0, 0.2, -7.0, -0.12),
@@ -111,9 +112,9 @@ const BLOCKS = [
   [2.0, 3.5, -5.49, 0.41],               // double sofas
   [2.1, 3.5, 1.35, 2.0],                 // pillar at the end of the bar
   [-1.8, 2.36, -7.5, -6.05],             // stage
-  [-4.2, -3.55, 1.45, 4.75],             // sofa in the nook
-  [-3.55, -2.75, 1.45, 2.0], [-3.55, -2.75, 4.2, 4.75],
-  [-3.5, -2.82, 2.3, 3.9],               // long table
+  [-4.85, -4.2, 1.45, 4.75],             // sofa in the nook
+  [-4.2, -3.4, 1.45, 2.0], [-4.2, -3.4, 4.2, 4.75],
+  [-4.13, -3.47, 2.3, 3.9],              // long table
 ];
 // Tables with their stools: [x, z, radius].
 const ROUNDS = [
@@ -347,7 +348,7 @@ export async function initBarScene(container) {
   point(0xffd08a, 12, 9, -0.8, 2.6, 5.2);
   point(0xffc47a, 9, 9, 0.2, 2.6, 0.4);
   point(0x2f55ff, 10, 7, 0.2, 2.4, -4.6);
-  point(0xffa050, 7, 6, -2.8, 2.3, 3.0);
+  point(0xffa050, 7, 6, -3.6, 2.3, 3.0);
   point(0x22e070, 5, 4, 0.7, 0.6, 4.4);
   point(0xff3a28, 3, 3.5, -3.3, 2.0, -4.3);
   const stageLight = point(0x2a7bff, 9, 5.5, 0.2, 1.7, -6.3);
@@ -392,7 +393,7 @@ export async function initBarScene(container) {
     plane(len, H, plaster, 0, H / 2, 0, 0, g);
     return g;
   });
-  const [doorEnd, pipeWall, stageWall, faceWall, sofaWall, quiltWall, bendWall, nookLeft, nookBack, nookRight, doorWall] = walls;
+  const [doorEnd, pipeWall, stageWall, faceWall, sofaWall, quiltWall, bendWall, nookJamb, nookLeft, nookBack, nookRight, doorWall] = walls;
 
   const panel = (wall, w, h, mat, u, y, off = 0.012) => plane(w, h, mat, u, y, off, 0, wall);
   const brickBand = (wall, w, u, y = 2.55, h = 0.9) => panel(wall, w, h, std(0xffffff, 0.9, { map: bricks([w, h], greyBrick), emissive: 0x0d0a0a }), u, y, 0.008);
@@ -466,6 +467,8 @@ export async function initBarScene(container) {
   hang(nookBack, 'cheers', nookBack.len, 0.81, 0, 2.55, 0xd8d8d8, 0.014);
   glow(nookBack, 0xff7a2a, 1.4, 0.8, 0.2, 2.55, 0.28);
   // facing the couch: wood on the right, a lit glass panel on the left
+  brickBand(nookJamb, nookJamb.len, 0);
+  panel(nookJamb, nookJamb.len, 2.1, std(0xffffff, 0.6, { map: wood([1, 2], '#4a2614', 3) }), 0, 1.05, 0.008);
   brickBand(nookLeft, nookLeft.len, 0);
   panel(nookLeft, nookLeft.len, 2.1, std(0xffffff, 0.6, { map: wood([2, 2], '#4a2614', 4) }), 0, 1.05, 0.008);
 
@@ -498,7 +501,7 @@ export async function initBarScene(container) {
       g.fillStyle = '#222'; g.fillRect(12, 70, 40, 5); g.fillRect(18, 80, 28, 5);
     });
     // on the pane nearer the room, above the couch's back
-    panel(nookRight, 0.17, 0.25, lit(sign), nookRight.u(-3.2, NOOK.z1), 1.55, 0.032);
+    panel(nookRight, 0.17, 0.25, lit(sign), nookRight.u(NOOK.front - 0.8, NOOK.z1), 1.55, 0.032);
   }
   brickBand(doorWall, doorWall.len, 0);
   panel(doorWall, doorWall.len, 2.1, std(0xffffff, 0.6, { map: wood([2, 1], '#3b2112', 4) }), 0, 1.05, 0.008);
@@ -523,7 +526,7 @@ export async function initBarScene(container) {
   copies(new THREE.SphereGeometry(0.011, 6, 4), lit(null, { color: 0xfff1c0 }), fairy);
 
   brickBand(doorEnd, doorEnd.len, 0);
-  quilted(doorEnd, 2.4, doorEnd.u(-1.2, 7.6));
+  quilted(doorEnd, 2.4, doorEnd.u(-1.4, 7.6));
   hang(doorEnd, 'shirts', 1.55, 0.78, doorEnd.u(1.2, 7.6), 2.45);
   hang(doorEnd, 'stones', 0.62, 0.62, doorEnd.u(-0.2, 7.6), 1.6);
 
@@ -728,8 +731,8 @@ export async function initBarScene(container) {
     }
     santas.push([(ax + bx) / 2, H - 0.14, (az + bz) / 2]);
   };
-  string(-2.4, 6.8, 3.4, 5.0);
-  string(-2.4, 3.6, 3.4, 2.2);
+  string(-3.3, 6.8, 3.4, 5.0);
+  string(-3.3, 3.6, 3.4, 2.2);
   string(-2.7, 0.2, 3.4, -1.4);
   string(-2.7, -2.0, 3.4, -3.9);
   string(-2.7, -3.9, 3.4, -5.7);
