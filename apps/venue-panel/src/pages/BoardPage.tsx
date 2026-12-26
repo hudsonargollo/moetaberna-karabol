@@ -985,7 +985,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             />
             <div className="board-crew">
               <img src={duoPose} alt="" className="board-crew-duo" />
-              <img src={data?.logoUrl || wordmarkHero} alt="" className="board-crew-logo" />
             </div>
           </>
         ) : (
