@@ -216,3 +216,8 @@
 }
 
 .app-shell .music-list .song-search { margin-bottom: var(--space-3); }
+
+.app-shell .tv-concert { display: flex; align-items: center; justify-content: center; gap: var(--space-4); width: 100%; height: 100%; }
+.app-shell .tv-preview .tv-concert img { width: auto; max-width: 50%; }
+.app-shell .tv-concert div { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.app-shell .tv-concert span { color: var(--gold); font: 700 var(--text-body) var(--font-body); }

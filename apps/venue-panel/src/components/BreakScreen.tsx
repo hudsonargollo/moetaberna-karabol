@@ -1,5 +1,7 @@
 import { useEffect, useState, type MutableRefObject, type ReactNode } from 'react';
 import { VOTE_OPTIONS, cleanSongTitle } from '@karaokebo/shared';
+import { API_URL } from '../lib/config';
+import { showDateText } from '../lib/poster';
 
 // The break between singers: the vote, the bar's messages and posters take
 // turns on the left; the music video, score and QR stay put on the right.
@@ -11,9 +13,10 @@ const VOTE_LOCK_SECONDS = 10;
 
 export interface ScreenSliderItem {
   id: string;
-  kind: 'TEXT' | 'IMAGE';
+  kind: 'TEXT' | 'IMAGE' | 'CONCERT';
   text: string | null;
   imageUrl: string | null;
+  eventDate?: string | null;
   durationSec: number;
   scope: 'PERSISTENT' | 'NIGHT' | 'ONCE';
 }
@@ -93,7 +96,21 @@ export function BreakScreen(props: Props) {
       <section className="brk-stage">
         {message ? (
           <div key={message.id} className="brk-slide brk-slide--message">
-            {message.kind === 'TEXT' ? (
+            {message.kind === 'CONCERT' ? (
+              <div className="brk-concert">
+                {/* Uploaded posters come as a path on the API. */}
+                <img
+                  src={message.imageUrl?.startsWith('/') ? `${API_URL}${message.imageUrl}` : (message.imageUrl ?? '')}
+                  alt=""
+                  className="brk-concert-art"
+                />
+                <div className="brk-concert-info">
+                  <span className="brk-kicker">En vivo en Moe</span>
+                  <strong>{message.text}</strong>
+                  {message.eventDate && <span className="brk-concert-date">{showDateText(message.eventDate)}</span>}
+                </div>
+              </div>
+            ) : message.kind === 'TEXT' ? (
               <p className="brk-message">{message.text}</p>
             ) : (
               <img src={message.imageUrl ?? ''} alt="" className="brk-poster" />

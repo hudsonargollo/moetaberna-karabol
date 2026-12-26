@@ -2150,6 +2150,13 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   overflow-wrap: anywhere;
 }
 .brk-poster { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+/* Concert billboard: the poster at full height, artist and date beside it. */
+.brk-concert { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); gap: 1.5rem; width: 100%; height: 100%; }
+.brk-concert-art { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.brk-concert-info { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1rem; min-width: 0; text-align: left; overflow-wrap: break-word; }
+.brk-concert-info strong { font: 800 clamp(2rem, 3.2vw, 4rem)/1.05 var(--font-display); }
+.brk-concert-date { font: 800 clamp(1.25rem, 2vw, 2.25rem)/1.2 var(--font-display); color: var(--gold); }
+.brk-concert-date::first-letter { text-transform: uppercase; }
 
 .brk-side { display: flex; flex-direction: column; justify-content: center; gap: 1rem; min-height: 0; }
 .brk-player { padding: 0.9rem; }

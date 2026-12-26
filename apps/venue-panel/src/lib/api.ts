@@ -189,7 +189,7 @@ export interface CustomerRecord {
   };
 }
 
-export type ScreenItemKind = 'TEXT' | 'IMAGE' | 'VIDEO';
+export type ScreenItemKind = 'TEXT' | 'IMAGE' | 'VIDEO' | 'CONCERT';
 export type ScreenItemScope = 'PERSISTENT' | 'NIGHT' | 'ONCE';
 
 /** One item for the bar's screens: text/image messages that cycle while the
@@ -201,6 +201,7 @@ export interface ScreenItem {
   text: string | null;
   imageUrl: string | null;
   videoId: string | null;
+  eventDate: string | null;
   durationSec: number;
   scope: ScreenItemScope;
   slot: string | null;
@@ -215,6 +216,7 @@ export interface ScreenItemInput {
   text?: string;
   imageUrl?: string;
   videoId?: string;
+  eventDate?: string;
   durationSec?: number;
   scope?: ScreenItemScope;
   active?: boolean;

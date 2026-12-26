@@ -364,7 +364,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         .then((res) => (res.ok ? res.json() : null))
         .then((json) => {
           if (cancelled || !json || !Array.isArray(json.items)) return;
-          setScreenItems(json.items.filter((i: ScreenSliderItem) => i.kind === 'TEXT' || i.kind === 'IMAGE'));
+          setScreenItems(json.items.filter((i: ScreenSliderItem) => i.kind === 'TEXT' || i.kind === 'IMAGE' || i.kind === 'CONCERT'));
         })
         .catch(() => {});
     const loadIdle = () =>

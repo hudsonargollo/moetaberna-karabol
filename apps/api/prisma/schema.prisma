@@ -50,6 +50,7 @@ enum ScreenItemKind {
   TEXT
   IMAGE
   VIDEO
+  CONCERT
 }
 
 // How long an item keeps appearing on the screens.
@@ -267,6 +268,7 @@ model ScreenItem {
   text        String? // TEXT kind — rendered bold and big
   imageUrl    String? // IMAGE kind — data URL (uploaded) or https URL
   videoId     String? // VIDEO kind — 11-char YouTube id, plays when the list is empty
+  eventDate   String? // CONCERT kind — show date (YYYY-MM-DD); the poster leaves the TV after that night
   durationSec Int             @default(8)
   scope       ScreenItemScope @default(PERSISTENT)
   // For NIGHT / ONCE: the show slot they belong to ('miercoles' | 'jueves').

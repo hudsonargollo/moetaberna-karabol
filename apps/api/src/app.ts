@@ -15,6 +15,8 @@ import { musicRouter } from './routes/music.js';
 export const app = express();
 
 app.use(cors({ origin: env.corsOrigin }));
+// Concert posters arrive inside the request body, so this route alone takes more.
+app.use('/screen-items', express.json({ limit: '3mb' }));
 app.use(express.json());
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
