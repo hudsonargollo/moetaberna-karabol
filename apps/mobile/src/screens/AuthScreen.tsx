@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Image, Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
@@ -12,7 +13,7 @@ import { Screen } from '../components/Screen';
 import { RoomBackdrop } from '../components/RoomBackdrop';
 import { pickHost } from '../lib/crew';
 import { karabol } from '../assets/karabol';
-import { colors, spacing } from '../theme';
+import { colors, spacing, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
@@ -149,15 +150,12 @@ export function AuthScreen({ navigation }: Props) {
         <Image source={karabol.wordmark} style={styles.brand} resizeMode="contain" />
         <View style={styles.headBlock}>
           <Text style={styles.title}>Crea tu cuenta</Text>
-          <Text style={styles.sub}>
-            Para entrar al open mic necesitas una. Con Google queda lista en un toque — el nombre de tu cuenta es el que
-            el bar canta cuando subes.
-          </Text>
+          <Text style={styles.sub}>Con este nombre te llaman al escenario.</Text>
         </View>
 
         <View style={styles.hostBand} />
 
-        <Pressable
+        <Pressable accessibilityRole="button"
           onPress={() => promptAsync()}
           disabled={!request || submitting}
           style={({ pressed }) => [styles.googleBtn, { opacity: pressed || !request || submitting ? 0.65 : 1 }]}
@@ -189,7 +187,7 @@ export function AuthScreen({ navigation }: Props) {
         />
 
         <Button
-          title="Crear cuenta y entrar"
+          title="Entrar"
           onPress={quickJoin}
           loading={submitting}
           disabled={submitting || !name.trim()}
@@ -197,10 +195,10 @@ export function AuthScreen({ navigation }: Props) {
 
         {error && <Text style={styles.error}>{error}</Text>}
 
-        <Text style={styles.mcText}>
-          <Text style={styles.mcLink} onPress={() => void Linking.openURL(`${siteBase}/terms`)}>Términos</Text> ·{' '}
-          <Text style={styles.mcLink} onPress={() => void Linking.openURL(`${siteBase}/privacidad`)}>Privacidad</Text>
-        </Text>
+        <View style={styles.legalRow}>
+          <Button title="Términos" variant="text" onPress={() => void Linking.openURL(`${siteBase}/terms`)} />
+          <Button title="Privacidad" variant="text" onPress={() => void Linking.openURL(`${siteBase}/privacidad`)} />
+        </View>
       </ScrollView>
     </Screen>
   );
@@ -220,6 +218,7 @@ const styles = StyleSheet.create({
   // Keeps the button where it was while the host moved out of the reading column.
   hostBand: { height: 172 },
   googleBtn: {
+    borderRadius: radius.md,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -232,12 +231,13 @@ const styles = StyleSheet.create({
   googleNotice: { color: colors.gold, fontSize: 12, lineHeight: 17 },
   orRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.lg },
   orLine: { flex: 1, height: 1, backgroundColor: colors.line },
-  orText: { color: colors.inkFaint, fontSize: 11, letterSpacing: 0.4 },
+  orText: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.4 },
   input: {
+    borderRadius: radius.sm,
     backgroundColor: colors.surface2,
     color: colors.ink,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.controlBorder,
     paddingVertical: 12,
     paddingHorizontal: 14,
     fontSize: 16,
@@ -245,6 +245,5 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   error: { color: colors.danger, fontSize: 13, marginTop: spacing.sm },
-  mcText: { color: colors.inkFaint, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: spacing.md },
-  mcLink: { color: colors.ink, textDecorationLine: 'underline' },
+  legalRow: { flexDirection: 'row', justifyContent: 'center', gap: spacing.md },
 });

@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, type CustomerRecord, type CustomerRow } from '../lib/api';
+import { RefreshCw } from 'lucide-react';
+import { Drawer } from '../components/Drawer';
 
 const PODIUM = ['🥇', '🥈', '🥉'];
 const NIGHT_DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -167,10 +169,9 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
     <div className="page page-wide">
       <div className="page-head">
         <div>
-          <p className="page-eyebrow">Administración</p>
           <h1>Clientes</h1>
           <p className="page-sub">
-            Quién se sentó, qué cantó y qué le dio el público. Toca un nombre para abrir su ficha.
+            Toca un nombre para abrir su ficha.
             {stamp
               ? ` Actualizado ${String(stamp.getHours()).padStart(2, '0')}:${String(stamp.getMinutes()).padStart(2, '0')}.`
               : ''}
@@ -186,9 +187,9 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
               ))}
             </select>
           )}
-          <input placeholder="Buscar cliente" value={query} onChange={(e) => setQuery(e.target.value)} />
-          <button className="btn" onClick={() => setReload((n) => n + 1)}>
-            Actualizar
+          <input type="search" aria-label="Buscar cliente" placeholder="Buscar cliente" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <button className="btn btn-ghost" onClick={() => setReload((n) => n + 1)}>
+            <RefreshCw aria-hidden="true" /> Actualizar
           </button>
         </div>
       </div>
@@ -223,14 +224,14 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
           <div>
             <h2>Ranking del público</h2>
             <p className="page-sub">
-              Ordenado por los ★ que el bar dio a cada uno en sus turnos, no por los puntos.
+              Ordenado por los ★ del público, no por puntos.
             </p>
           </div>
           <div className="scope-switch">
-            <button className={scope === 'tonight' ? 'scope-on' : 'btn'} onClick={() => setScope('tonight')}>
+            <button aria-pressed={scope === 'tonight'} className="btn btn-ghost" onClick={() => setScope('tonight')}>
               Esta noche
             </button>
-            <button className={scope === 'all' ? 'scope-on' : 'btn'} onClick={() => setScope('all')}>
+            <button aria-pressed={scope === 'all'} className="btn btn-ghost" onClick={() => setScope('all')}>
               Siempre
             </button>
           </div>
@@ -270,7 +271,7 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
             <input type="checkbox" checked={onlyTonight} onChange={(e) => setOnlyTonight(e.target.checked)} />
             solo los de esta noche
           </label>
-          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+          <select aria-label="Ordenar por" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
             <option value="points">Puntos</option>
             <option value="stars">★ del público</option>
             <option value="visits">Visitas</option>
@@ -291,11 +292,11 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
                 <tr>
                   <th>Cliente</th>
                   <th>Noche</th>
-                  <th>Visitas</th>
-                  <th>Canciones</th>
+                  <th>Visitas<small>hoy / total</small></th>
+                  <th>Canciones<small>hoy / total</small></th>
                   <th>★</th>
-                  <th>Votos recibidos</th>
-                  <th>Puntos</th>
+                  <th>Votos recibidos<small>hoy / total</small></th>
+                  <th>Puntos<small>hoy / total</small></th>
                   <th>Última visita</th>
                 </tr>
               </thead>
@@ -307,7 +308,8 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
                     onClick={() => setSelectedId(c.userId)}
                   >
                     <td style={{ fontWeight: 700 }}>
-                      {c.displayName ?? 'Sin nombre'}
+                      {/* Makes the row reachable by keyboard; the click bubbles to the row. */}
+                      <button type="button" className="name-btn">{c.displayName ?? 'Sin nombre'}</button>
                       {c.whatsapp && <span className="client-whatsapp">wa {c.whatsapp}</span>}
                       {c.phone && <span className="client-phone">{c.phone}</span>}
                     </td>
@@ -353,7 +355,7 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
       </div>
 
       {selectedId && (
-        <div className="card record-card">
+        <Drawer title="Ficha del cliente" onClose={() => setSelectedId(null)}>
           {recordError ? (
             <p className="msg-error">{recordError}</p>
           ) : !record ? (
@@ -379,9 +381,6 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
                     </p>
                   </div>
                 </div>
-                <button className="btn" onClick={() => setSelectedId(null)}>
-                  Cerrar
-                </button>
               </div>
 
               <div className="record-chips">
@@ -480,7 +479,7 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
               </div>
             </>
           )}
-        </div>
+        </Drawer>
       )}
     </div>
   );

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { ballotStore } from '../lib/ballotStore';
@@ -7,7 +9,7 @@ import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
 import { TypedBubble } from '../components/TypedBubble';
 import { karabol } from '../assets/karabol';
-import { colors, spacing } from '../theme';
+import { colors, spacing, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Battle'>;
 
@@ -59,11 +61,6 @@ export function BattleScreen({ route, navigation }: Props) {
         <Text style={styles.duelVs}>VS</Text>
         <Image source={karabol.crew.elpirata[3]} style={styles.duelImg} resizeMode="contain" />
       </View>
-      <View style={styles.duelNames}>
-        <Text style={[styles.sideName, { color: colors.magenta }]}>{ROUND.left}</Text>
-        <Text style={[styles.sideName, { color: colors.lime }]}>{ROUND.right}</Text>
-      </View>
-
       <View style={styles.voteSection}>
         <View style={styles.voteHeader}>
           <Text style={styles.voteLabel}>EL PÚBLICO DECIDE</Text>
@@ -85,16 +82,12 @@ export function BattleScreen({ route, navigation }: Props) {
             <Text style={styles.powBadgeText}>¡POW!</Text>
           </View>
         )}
-        <Pressable style={[styles.voteBtn, { borderColor: colors.magenta }]} onPress={() => vote(setVotePink)}>
-          <Text style={[styles.voteBtnText, { color: colors.magenta }]}>🔥 {ROUND.left}</Text>
-        </Pressable>
-        <Pressable style={[styles.voteBtn, { borderColor: colors.lime }]} onPress={() => vote(setVoteLime)}>
-          <Text style={[styles.voteBtnText, { color: colors.lime }]}>🔥 {ROUND.right}</Text>
-        </Pressable>
+        <Button title={`🔥 ${ROUND.left}`} variant="ghost" tone={colors.magenta} onPress={() => vote(setVotePink)} style={styles.voteBtn} />
+        <Button title={`🔥 ${ROUND.right}`} variant="ghost" tone={colors.lime} onPress={() => vote(setVoteLime)} style={styles.voteBtn} />
       </View>
 
       <View style={styles.mcRow}>
-        <Pressable style={{ flex: 1 }} onPress={() => setLineIdx((n) => (n + 1) % MC_LINES.length)}>
+        <Pressable accessibilityRole="button" style={{ flex: 1 }} onPress={() => setLineIdx((n) => (n + 1) % MC_LINES.length)}>
           <TypedBubble
             accent={colors.magenta}
             text={MC_LINES[lineIdx]}
@@ -103,9 +96,7 @@ export function BattleScreen({ route, navigation }: Props) {
         </Pressable>
       </View>
 
-      <Pressable style={styles.closeBtn} onPress={closeVoting}>
-        <Text style={styles.closeBtnText}>CERRAR VOTACIÓN</Text>
-      </Pressable>
+      <Button title="CERRAR VOTACIÓN" variant="ghost" onPress={closeVoting} style={styles.closeBtn} />
 
       <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
 
@@ -148,13 +139,6 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     marginBottom: spacing.xl,
   },
-  duelNames: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.xl,
-    marginTop: spacing.sm,
-  },
-  sideName: { fontSize: 14, fontWeight: '700' },
   voteSection: { paddingHorizontal: spacing.xl, marginTop: spacing.xl },
   voteHeader: { flexDirection: 'row', justifyContent: 'space-between' },
   voteLabel: { color: colors.inkFaint, fontSize: 12 },
@@ -176,9 +160,9 @@ const styles = StyleSheet.create({
     zIndex: 2,
   },
   powBadgeText: { color: colors.limeInk, fontSize: 13, fontWeight: '800', fontStyle: 'italic' },
-  voteBtn: { flex: 1, borderWidth: 1, paddingVertical: spacing.md, alignItems: 'center' },
-  voteBtnText: { fontSize: 14, fontWeight: '700' },
+  voteBtn: { flex: 1 },
   mcRow: {
+    borderRadius: radius.sm,
     flexDirection: 'row',
     gap: spacing.md,
     alignItems: 'center',
@@ -189,6 +173,5 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     padding: spacing.md,
   },
-  closeBtn: { marginHorizontal: spacing.xl, marginTop: 'auto', marginBottom: spacing.lg, borderWidth: 1, borderColor: colors.lineStrong, padding: spacing.md, alignItems: 'center' },
-  closeBtnText: { color: colors.ink, fontSize: 13, fontWeight: '700', letterSpacing: 0.5 },
+  closeBtn: { marginHorizontal: spacing.xl, marginTop: 'auto', marginBottom: spacing.lg },
 });

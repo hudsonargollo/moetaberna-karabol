@@ -1,4 +1,5 @@
-import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { StyleSheet, View, type TextInputProps } from 'react-native';
+import { Text, TextInput } from './Text';
 import { colors, radius, spacing } from '../theme';
 
 type Props = TextInputProps & { label: string };
@@ -8,6 +9,7 @@ export function TextField({ label, style, ...rest }: Props) {
     <View style={styles.wrap}>
       <Text style={styles.label}>{label}</Text>
       <TextInput
+        accessibilityLabel={label}
         placeholderTextColor={colors.inkFaint}
         style={[styles.input, style]}
         {...rest}
@@ -22,11 +24,12 @@ const styles = StyleSheet.create({
   input: {
     backgroundColor: colors.surface2,
     borderWidth: 1,
-    borderColor: colors.lineStrong,
+    borderColor: colors.controlBorder,
+    minHeight: 48,
     borderRadius: radius.sm,
     paddingVertical: spacing.md,
     paddingHorizontal: spacing.md,
     color: colors.ink,
-    fontSize: 15,
+    fontSize: 16,
   },
 });

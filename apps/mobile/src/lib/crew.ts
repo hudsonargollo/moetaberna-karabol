@@ -62,3 +62,13 @@ export function pickDuo(): DuoPose {
   duoPose = { img: poses[i], aspect: aspects[i] };
   return duoPose;
 }
+
+// One host acting out the moment a screen is about. Indexes are zero-based into
+// the crew arrays (index 15 is eliana-16 / elpirata-16).
+const MOMENT_POSE = { yourTurn: 15, singing: 10, vote: 14, ranking: 18 } as const;
+const momentHost: 'eliana' | 'elpirata' = Math.random() < 0.5 ? 'eliana' : 'elpirata';
+
+export function momentPose(moment: keyof typeof MOMENT_POSE): DuoPose {
+  const i = MOMENT_POSE[moment];
+  return { img: (karabol.crew[momentHost] as number[])[i], aspect: karabol.crewAspect[momentHost][i] };
+}

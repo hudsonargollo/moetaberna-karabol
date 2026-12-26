@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, type ScreenItem, type ScreenItemInput } from '../lib/api';
+import { videoIdFromText } from '../components/SongSearch';
 
 const KIND_LABEL: Record<ScreenItem['kind'], string> = {
   TEXT: 'Mensaje',
@@ -119,22 +120,34 @@ export function ScreensPage({ venueId }: { venueId: string }) {
   }
 
   return (
-    <div className="page page-wide">
+    <div className="page">
       <div className="page-head">
         <div>
-          <p className="page-eyebrow">Pantallas</p>
-          <h1>Lo que ven las pantallas</h1>
+          <h1>Pantallas</h1>
           <p className="page-sub">
-            Mientras el voto está abierto, la TV y el teléfono del cliente rotan estos mensajes y la música sigue de
-            fondo. Los videos suenan en la TV cuando La Lista está vacía.
+            Los mensajes rotan durante el voto; los videos suenan cuando La Lista está vacía.
             {night && <> Noche actual: <strong>{night}</strong>.</>}
           </p>
         </div>
       </div>
 
-      <div className="card">
+      {error && <p className="msg-error" role="alert">{error}</p>}
+
+      <div className="screens-grid">
+      <div className="card screens-editor">
         <h2>{editingId ? 'Editar' : 'Nuevo mensaje'}</h2>
-        <div className="q-form" style={{ borderTop: 'none' }}>
+        <div className="tv-preview" role="group" aria-label="Vista previa en la TV">
+          {form.kind === 'TEXT' && (form.text?.trim() || <span className="is-empty">Así se verá en la TV</span>)}
+          {form.kind === 'IMAGE' &&
+            (form.imageUrl?.trim() ? <img src={form.imageUrl} alt="" /> : <span className="is-empty">Pega el enlace de la imagen</span>)}
+          {form.kind === 'VIDEO' &&
+            (videoIdFromText(form.videoId ?? '') ? (
+              <img src={`https://i.ytimg.com/vi/${videoIdFromText(form.videoId ?? '')}/hqdefault.jpg`} alt="" />
+            ) : (
+              <span className="is-empty">Pega el enlace del video</span>
+            ))}
+        </div>
+        <div className="screen-form">
           <div className="field-row">
             <label className="q-field">
               Tipo
@@ -191,14 +204,6 @@ export function ScreensPage({ venueId }: { venueId: string }) {
                   onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
                 />
               </label>
-              {form.imageUrl && (
-                <img
-                  className="screen-item-thumb"
-                  src={form.imageUrl}
-                  alt=""
-                  onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
-                />
-              )}
             </div>
           )}
           {form.kind === 'VIDEO' && (
@@ -247,10 +252,9 @@ export function ScreensPage({ venueId }: { venueId: string }) {
         </div>
       </div>
 
-      {error && <p className="msg-error">{error}</p>}
-
+      <div className="screens-items">
       {items.length === 0 && !error && (
-        <p className="empty-state">Todavía no hay mensajes. Añade el primero arriba.</p>
+        <p className="empty-state">Todavía no hay mensajes. Añade el primero con el formulario.</p>
       )}
 
       <div className="screen-list">
@@ -300,6 +304,8 @@ export function ScreensPage({ venueId }: { venueId: string }) {
             </div>
           </div>
         ))}
+      </div>
+      </div>
       </div>
     </div>
   );

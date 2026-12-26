@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SocketEvent, cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
@@ -12,8 +14,9 @@ import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { EqBars } from '../components/EqBars';
-import { pickDuo } from '../lib/crew';
-import { colors, spacing, type } from '../theme';
+import { QueueRowMotion } from '../components/QueueRowMotion';
+import { momentPose, pickDuo } from '../lib/crew';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Queue'>;
 
@@ -36,6 +39,7 @@ export function QueueScreen({ route, navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [lineIdx, setLineIdx] = useState(0);
   const [pose] = useState(pickDuo);
+  const [cheer] = useState(() => momentPose('singing'));
 
   useEffect(() => {
     ballotStore.focus(venueId, tableId);
@@ -104,8 +108,8 @@ export function QueueScreen({ route, navigation }: Props) {
             accent={colors.gold}
             variant="figure"
             size={118}
-            aspect={pose.aspect}
-            source={pose.img}
+            aspect={cheer.aspect}
+            source={cheer.img}
             onTap={() => setLineIdx((n) => (n + 1) % CREW_LINES.length)}
           />
           <View style={{ flex: 1 }}>
@@ -131,13 +135,14 @@ export function QueueScreen({ route, navigation }: Props) {
           song still votes, and the API only refuses the one who requested it. */}
       <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
 
-      <Text style={styles.sectionLabel}>SIGUIENTES EN LA LISTA</Text>
+      <Text style={styles.sectionLabel}>SIGUIENTES</Text>
       <FlatList
         data={upcoming}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.list}
         ListEmptyComponent={<Text style={styles.empty}>Nadie en la lista todavía.</Text>}
         renderItem={({ item, index }) => (
+          <QueueRowMotion index={index}>
           <View style={styles.row}>
             <Text style={[styles.pos, index === 0 && { color: colors.lime }]}>{index + 1}</Text>
             <View style={{ flex: 1 }}>
@@ -155,16 +160,13 @@ export function QueueScreen({ route, navigation }: Props) {
               </Text>
             )}
           </View>
+          </QueueRowMotion>
         )}
       />
 
       <View style={styles.actions}>
-        <Pressable style={styles.joinBtn} onPress={() => navigation.replace('Home', { venueId, tableId })}>
-          <Text style={styles.joinBtnText}>+ UNIRME A LA LISTA</Text>
-        </Pressable>
-        <Pressable style={styles.rankBtn} onPress={() => navigation.navigate('Leaderboard', { venueId, tableId })}>
-          <Text style={styles.rankBtnText}>⇅</Text>
-        </Pressable>
+        <Button title="+ UNIRME A LA LISTA" onPress={() => navigation.replace('Home', { venueId, tableId })} style={styles.joinBtn} />
+        <Button title="Ranking" variant="ghost" tone={colors.purple} onPress={() => navigation.navigate('Leaderboard', { venueId, tableId })} />
       </View>
 
       <BottomNav active="Queue" navigation={navigation} venueId={venueId} tableId={tableId} />
@@ -183,6 +185,7 @@ const styles = StyleSheet.create({
   sub: { color: colors.inkFaint, fontSize: 13, marginTop: 2 },
   error: { color: colors.danger, fontSize: 13, paddingHorizontal: spacing.xl },
   nowCard: {
+    borderRadius: radius.lg,
     marginHorizontal: spacing.xl,
     marginTop: spacing.sm,
     backgroundColor: colors.surface2,
@@ -193,7 +196,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     alignItems: 'center',
   },
-  nowLabel: { color: colors.cyan, fontSize: 11, letterSpacing: 1 },
+  nowLabel: { color: colors.cyan, fontSize: 12, letterSpacing: 1 },
   nowTitle: { color: colors.ink, fontSize: 16, fontWeight: '700', marginTop: 2 },
   sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2, paddingHorizontal: spacing.xl, marginTop: spacing.lg },
   list: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm },
@@ -209,12 +212,9 @@ const styles = StyleSheet.create({
   pos: { color: colors.inkFaint, fontSize: 14, fontWeight: '700', width: 20 },
   rowTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   rowSong: { color: colors.inkFaint, fontSize: 12 },
-  modeTag: { fontSize: 10, fontWeight: '700', borderWidth: 1, paddingVertical: 3, paddingHorizontal: 7 },
+  modeTag: { borderRadius: radius.sm, fontSize: 12, fontWeight: '700', borderWidth: 1, paddingVertical: 3, paddingHorizontal: 7 },
   modeTagDuo: { color: colors.purple, borderColor: colors.purple },
   modeTagBattle: { color: colors.cyan, borderColor: colors.cyan },
   actions: { flexDirection: 'row', gap: spacing.sm, padding: spacing.xl, paddingTop: spacing.md },
-  joinBtn: { flex: 1, backgroundColor: colors.lime, padding: spacing.md, alignItems: 'center' },
-  joinBtnText: { color: colors.limeInk, fontWeight: '800', fontSize: 14 },
-  rankBtn: { borderWidth: 1, borderColor: 'rgba(216,185,255,0.5)', paddingHorizontal: spacing.lg, justifyContent: 'center' },
-  rankBtnText: { color: colors.purple, fontWeight: '700', fontSize: 16 },
+  joinBtn: { flex: 1 },
 });

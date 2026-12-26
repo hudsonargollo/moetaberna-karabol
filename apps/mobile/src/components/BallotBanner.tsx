@@ -1,9 +1,10 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { cleanSongTitle } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { useBallot } from '../lib/ballotStore';
-import { colors, spacing } from '../theme';
+import { colors, radius, spacing } from '../theme';
 
 type Props = {
   navigation: NativeStackNavigationProp<RootStackParamList>;
@@ -31,7 +32,7 @@ export function BallotBanner({ navigation, venueId, tableId }: Props) {
   const accent = open?.isMine ? colors.cyan : open?.myVote != null ? colors.purple : colors.lime;
 
   return (
-    <Pressable
+    <Pressable accessibilityRole="button"
       style={[styles.banner, { borderColor: accent, backgroundColor: `${accent}1f` }]}
       onPress={() => navigation.navigate('Vote', { venueId, tableId })}
     >
@@ -58,6 +59,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
     borderWidth: 1,
+    borderRadius: radius.md,
     padding: spacing.md,
   },
   label: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6 },

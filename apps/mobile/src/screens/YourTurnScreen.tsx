@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
-import { pickDuo } from '../lib/crew';
-import { colors, spacing, type } from '../theme';
+import { momentPose } from '../lib/crew';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'YourTurn'>;
 
@@ -26,7 +28,7 @@ const PREP_SECONDS = 10;
 export function YourTurnScreen({ route, navigation }: Props) {
   const { venueId, tableId, queueEntryId, title } = route.params;
   const [lineIdx, setLineIdx] = useState(0);
-  const [pose] = useState(pickDuo);
+  const [pose] = useState(() => momentPose('yourTurn'));
   const [secondsLeft, setSecondsLeft] = useState(PREP_SECONDS);
   const bar = useRef(new Animated.Value(0)).current;
 
@@ -74,15 +76,8 @@ export function YourTurnScreen({ route, navigation }: Props) {
         El escenario es tuyo en <Text style={styles.progressTime}>0:{String(secondsLeft).padStart(2, '0')}</Text>
       </Text>
 
-      <Pressable
-        style={styles.micBtn}
-        onPress={() => navigation.replace('Performance', { queueEntryId, venueId, tableId })}
-      >
-        <Text style={styles.micBtnText}>SUBIR AL MIC 🎤</Text>
-      </Pressable>
-      <Pressable style={styles.skipBtn} onPress={() => navigation.replace('Queue', { venueId, tableId })}>
-        <Text style={styles.skipBtnText}>Pasar turno</Text>
-      </Pressable>
+      <Button title="SUBIR AL MIC 🎤" onPress={() => navigation.replace('Performance', { queueEntryId, venueId, tableId })} style={styles.micBtn} />
+      <Button title="Pasar turno" variant="ghost" onPress={() => navigation.replace('Queue', { venueId, tableId })} style={styles.skipBtn} />
     </View>
   );
 }
@@ -106,6 +101,7 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   otraTag: {
+    borderRadius: radius.sm,
     position: 'absolute',
     bottom: 6,
     left: spacing.xs,
@@ -124,14 +120,6 @@ const styles = StyleSheet.create({
   progressFill: { height: 6, backgroundColor: colors.cyan },
   progressLabel: { color: colors.inkFaint, fontSize: 13, marginTop: spacing.sm },
   progressTime: { color: colors.lime, fontWeight: '700' },
-  micBtn: {
-    marginTop: spacing.xl,
-    width: 280,
-    backgroundColor: colors.lime,
-    paddingVertical: spacing.lg,
-    alignItems: 'center',
-  },
-  micBtnText: { color: colors.limeInk, fontFamily: 'System', fontWeight: '800', fontSize: 17 },
-  skipBtn: { marginTop: spacing.sm, width: 280, borderWidth: 1, borderColor: colors.lineStrong, paddingVertical: spacing.md, alignItems: 'center' },
-  skipBtnText: { color: colors.inkFaint, fontSize: 13 },
+  micBtn: { marginTop: spacing.xl, width: 280 },
+  skipBtn: { marginTop: spacing.sm, width: 280 },
 });

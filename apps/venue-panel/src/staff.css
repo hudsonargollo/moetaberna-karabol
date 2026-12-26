@@ -1,0 +1,188 @@
+/* Staff panel only: everything is scoped to .app-shell so the TV board, which
+   shares theme.css, is untouched. Desktop first; it stacks on narrow screens. */
+
+.app-shell svg.lucide { width: 18px; height: 18px; flex-shrink: 0; }
+.app-shell button.btn,
+.app-shell .tab-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.app-shell button.btn,
+.app-shell .tab-btn,
+.app-shell input:not([type='checkbox']),
+.app-shell select { min-height: var(--target-min); }
+.app-shell input,
+.app-shell select { border-color: var(--color-control-border); }
+
+.app-shell .tab-btn[aria-current='page'],
+.app-shell .tab-btn[aria-current='page']:hover { color: var(--lime-ink); background: var(--lime); box-shadow: var(--gold-glow); }
+
+.app-shell .page { max-width: 1280px; }
+.app-shell .page-narrow { max-width: 720px; }
+.app-shell .page h1 { font-size: var(--text-title); }
+.app-shell .page-sub { font-size: var(--text-label); max-width: 70ch; }
+
+.app-shell .icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--target-min);
+  min-height: var(--target-min);
+  padding: 0 10px;
+  font: 700 var(--text-label) var(--font-body);
+  color: var(--ink-soft);
+  background: var(--surface-3);
+  border: 1px solid var(--line);
+  border-radius: var(--corner-sm);
+  cursor: pointer;
+}
+.app-shell .icon-btn:hover:not(:disabled) { color: var(--ink); border-color: var(--line-strong); }
+.app-shell .icon-btn:disabled { opacity: 0.35; cursor: default; }
+.app-shell .icon-btn.armed,
+.app-shell button.btn.armed { background: var(--danger); border-color: var(--danger); color: var(--color-on-accent); }
+
+/* ---- La Lista ---- */
+.app-shell .queue-head { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-5); }
+.app-shell .queue-head h1 { margin-bottom: 4px; }
+.app-shell .live-dot { font-size: var(--text-caption); }
+.app-shell .queue-grid { display: grid; gap: 0 var(--space-5); align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) {
+  .app-shell .queue-grid { grid-template-columns: minmax(0, 1fr) 400px; }
+  .app-shell .queue-stage { grid-column: 2; grid-row: 1; }
+  .app-shell .queue-wait { grid-column: 1; grid-row: 1; }
+}
+/* Stays in view through a long list, but only where the whole column fits. */
+@media (min-width: 1100px) and (min-height: 1100px) {
+  .app-shell .queue-stage { position: sticky; top: 84px; }
+}
+.app-shell .card.is-live { border-color: var(--gold-line); background: linear-gradient(160deg, var(--gold-wash), var(--surface) 55%); }
+.app-shell .queue-playing-title { font-size: var(--text-heading); }
+.app-shell .queue-playing-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.app-shell .stage-actions { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); width: 100%; }
+.app-shell .stage-actions .btn-main { grid-column: 1 / -1; min-height: 52px; }
+.app-shell .queue-idle { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-3); }
+
+.app-shell .queue-list { position: relative; }
+.app-shell .queue-row-main { gap: var(--space-3); }
+.app-shell .queue-grip { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: var(--target-min); }
+.app-shell .queue-rank small { font-size: var(--text-caption); }
+.app-shell .queue-title { white-space: normal; }
+.app-shell .q-chip { display: inline-flex; align-items: center; gap: 4px; font-family: var(--font-body); font-size: var(--text-label); }
+.app-shell .q-chip svg.lucide { width: 14px; height: 14px; }
+.app-shell .queue-eta { font-size: var(--text-label); }
+.app-shell .queue-actions .gap { width: var(--space-3); }
+@media (max-width: 720px) {
+  /* The wait time sits under the number, leaving the title the whole width. */
+  .app-shell .queue-row-main { display: grid; grid-template-columns: 32px minmax(40px, auto) minmax(0, 1fr); gap: var(--space-2) var(--space-3); align-items: center; }
+  .app-shell .queue-grip { grid-area: 1 / 1; min-width: 32px; }
+  .app-shell .queue-rank { grid-area: 1 / 2; }
+  .app-shell .queue-eta { grid-area: 2 / 1 / 3 / 3; justify-self: center; align-self: start; margin: 0; }
+  .app-shell .queue-text { grid-area: 1 / 3 / 3 / 4; min-width: 0; }
+  .app-shell .queue-actions { grid-area: 3 / 1 / 4 / -1; width: 100%; margin: 0; justify-content: flex-end; }
+  .app-shell .queue-actions .gap { flex: 1; }
+}
+
+.app-shell .toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-5);
+  transform: translateX(-50%);
+  z-index: 20;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  background: color-mix(in srgb, var(--success) 18%, var(--color-bg));
+  box-shadow: var(--elevation-2);
+}
+
+/* ---- drawer ---- */
+.app-shell .drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  padding: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  width: min(620px, 100vw);
+  max-width: 100vw;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: var(--color-bg);
+  border: 0;
+  border-left: 1px solid var(--line-strong);
+  box-shadow: var(--elevation-2);
+}
+.app-shell .drawer[open] { animation: drawer-in var(--duration-slow) var(--ease-enter); }
+.app-shell .drawer::backdrop { background: rgba(0, 0, 0, 0.6); }
+.app-shell .drawer-body { min-height: 100%; padding: var(--space-5); }
+.app-shell .drawer-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+.app-shell .drawer-head h2 { font-size: var(--text-heading); }
+.app-shell .drawer .record-cols { grid-template-columns: 1fr; }
+@keyframes drawer-in { from { transform: translateX(32px); opacity: 0; } }
+
+/* ---- Pantallas ---- */
+.app-shell .screens-grid { display: grid; gap: 0 var(--space-5); align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1000px) {
+  .app-shell .screens-grid { grid-template-columns: minmax(0, 1fr) 440px; }
+  .app-shell .screens-editor { grid-column: 2; grid-row: 1; }
+  .app-shell .screens-items { grid-column: 1; grid-row: 1; }
+}
+.app-shell .screens-items .screen-list { margin-top: 0; }
+.app-shell .screen-item-row { flex-wrap: wrap; }
+.app-shell .screen-item-preview { flex-basis: 100%; }
+.app-shell .screen-item-text { white-space: normal; }
+.app-shell .screen-item-meta { flex: 1; flex-direction: row; flex-wrap: wrap; align-items: center; }
+.app-shell .screen-item-detail { font-size: var(--text-label); }
+.app-shell .screen-item-video > span { color: var(--ink-soft); }
+/* Paused reads from the dashed edge and muted ink, not from fading below contrast. */
+.app-shell .screen-item-row.is-off { opacity: 1; border-style: dashed; color: var(--ink-soft); }
+.app-shell .screen-item-row.is-off .screen-item-thumb { opacity: 0.45; }
+.app-shell .screen-item-row.is-off .screen-item-text { color: var(--ink-soft); }
+.app-shell .screen-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.app-shell .screen-form .q-field { flex: 1; min-width: 0; }
+.app-shell .screen-form .q-field input,
+.app-shell .screen-form .q-field select { width: 100%; }
+.app-shell .screen-form .q-field:first-child { flex: 1 1 100%; }
+.app-shell .screen-form input[type='number'] { padding-inline: 10px; }
+.app-shell .screen-form .q-field[style] { flex: 0 0 90px; }
+.app-shell button.btn-ghost.btn-danger { background: transparent; border-color: var(--danger); color: var(--danger); }
+.app-shell .q-check { min-height: var(--target-min); }
+.app-shell .q-check input { width: 20px; height: 20px; accent-color: var(--gold); }
+.app-shell .tv-preview {
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  text-align: center;
+  overflow-wrap: anywhere;
+  background: #000;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--corner-md);
+  font: 800 var(--text-title) / 1.15 var(--font-display);
+}
+.app-shell .tv-preview img { width: 100%; height: 100%; object-fit: contain; }
+.app-shell .tv-preview .is-empty { color: var(--ink-faint); font: 500 var(--text-label) var(--font-body); }
+
+/* ---- Clientes ---- */
+.app-shell .clients-head { gap: var(--space-2); flex-wrap: wrap; }
+.app-shell .name-btn { display: inline-flex; align-items: center; min-height: var(--target-min); margin-right: var(--space-2); padding: 0; font: 700 var(--text-body) var(--font-body); color: var(--ink); background: none; border: 0; cursor: pointer; text-align: left; }
+.app-shell .name-btn:hover { color: var(--gold); text-decoration: underline; }
+.app-shell table.data-table td { padding: var(--space-2) var(--space-3); }
+.app-shell table.data-table th small { display: block; font-size: 0.75rem; text-transform: none; letter-spacing: 0; }
+.app-shell .record-head .q-check { margin-left: auto; }
+.app-shell .scope-switch button { min-height: var(--target-min); }
+
+/* ---- Canjes ---- */
+.app-shell .redeem-input { flex: 1; min-width: 220px; min-height: 56px; font: 600 var(--text-heading) var(--font-mono); }
+.app-shell .redeem-form button.btn { min-height: 56px; min-width: 140px; }
+.app-shell .redeem-result { text-align: center; padding: var(--space-6) var(--space-5); }
+.app-shell .redeem-percent { display: block; font: 800 4rem / 1 var(--font-display); color: var(--gold); margin: var(--space-3) 0; }
+.app-shell .redeem-result button.btn { min-height: 56px; width: 100%; margin-top: var(--space-4); }
+
+@media (max-width: 720px) {
+  /* One scrolling row of tabs instead of three wrapped ones. */
+  .app-shell .topbar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .app-shell .topbar > * { flex-shrink: 0; }
+  .app-shell .venue-chip { display: none; }
+}

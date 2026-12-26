@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { SocketEvent, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
@@ -10,8 +11,8 @@ import { joinVenue } from '../lib/socket';
 import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { MessageSlider } from '../components/MessageSlider';
-import { pickDuo } from '../lib/crew';
-import { colors, spacing, type } from '../theme';
+import { momentPose } from '../lib/crew';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Vote'>;
 
@@ -25,7 +26,7 @@ export function VoteScreen({ route, navigation }: Props) {
   const [closed, setClosed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sending, setSending] = useState<number | null>(null);
-  const [pose] = useState(pickDuo);
+  const [pose] = useState(() => momentPose('vote'));
 
   const reload = useCallback(() => {
     api
@@ -94,8 +95,7 @@ export function VoteScreen({ route, navigation }: Props) {
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
-        <Text style={styles.title}>Vota</Text>
-        <Text style={styles.sub}>{seat}</Text>
+        <Text style={styles.title}>{entry && closed ? 'Votación cerrada' : 'Vota'}</Text>
       </View>
 
       {!entry ? (
@@ -106,7 +106,6 @@ export function VoteScreen({ route, navigation }: Props) {
         </View>
       ) : (
         <View style={styles.body}>
-          <Text style={styles.nowLabel}>{closed ? 'VOTACIÓN CERRADA' : 'VOTA LO QUE ACABAS DE OÍR'}</Text>
           <Text style={styles.nowTitle} numberOfLines={2}>
             {seat} · «{entry.title}»
           </Text>
@@ -118,9 +117,10 @@ export function VoteScreen({ route, navigation }: Props) {
               {VOTE_OPTIONS.map((option) => {
                 const picked = chosen === option.value;
                 return (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={option.value}
                     disabled={closed || sending !== null}
+                    accessibilityState={{ selected: picked, disabled: closed || sending !== null }}
                     onPress={() => vote(option.value)}
                     style={({ pressed }) => [
                       styles.option,
@@ -164,16 +164,15 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.surface },
   header: { paddingTop: spacing.xl, paddingHorizontal: spacing.xl, paddingBottom: spacing.sm },
   title: { color: colors.ink, fontSize: 24, ...type.heading },
-  sub: { color: colors.inkFaint, fontSize: 13, marginTop: 2 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
   empty: { color: colors.ink, fontSize: 16, fontWeight: '600' },
   emptyHint: { color: colors.inkFaint, fontSize: 13 },
   body: { flex: 1, paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.md },
-  nowLabel: { color: colors.cyan, fontSize: 11, letterSpacing: 1 },
   nowTitle: { color: colors.ink, fontSize: 20, fontWeight: '700' },
   notice: { color: colors.inkFaint, fontSize: 14, marginTop: spacing.md },
   ballot: { flexDirection: 'row', justifyContent: 'space-between', marginTop: spacing.lg, gap: 6 },
   option: {
+    borderRadius: radius.md,
     flex: 1,
     alignItems: 'center',
     gap: 4,
@@ -184,11 +183,12 @@ const styles = StyleSheet.create({
   },
   optionPicked: { borderColor: colors.lime, backgroundColor: 'rgba(199,243,0,0.12)' },
   optionEmoji: { fontSize: 30 },
-  optionLabel: { color: colors.inkFaint, fontSize: 9, letterSpacing: 0.4, fontWeight: '700', textAlign: 'center' },
+  optionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.4, fontWeight: '700', textAlign: 'center' },
   optionLabelPicked: { color: colors.lime },
   myVote: { color: colors.inkFaint, fontSize: 12, textAlign: 'center' },
   error: { color: colors.danger, fontSize: 13, textAlign: 'center' },
   tallyCard: {
+    borderRadius: radius.lg,
     marginTop: spacing.lg,
     backgroundColor: colors.surface2,
     borderWidth: 1,

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { colors, spacing } from '../theme';
@@ -30,6 +31,9 @@ export function BottomNav({ active, navigation, venueId, tableId }: Props) {
         return (
           <Pressable
             key={tab.key}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: isActive }}
+            aria-selected={isActive}
             onPress={() => !isActive && navigation.replace(tab.key, { venueId, tableId })}
             style={[styles.tab, isActive && styles.tabActive]}
           >
@@ -53,7 +57,9 @@ const styles = StyleSheet.create({
   },
   tab: {
     flex: 1,
+    minHeight: 56,
     alignItems: 'center',
+    justifyContent: 'center',
     paddingTop: spacing.md,
     paddingBottom: spacing.lg,
     borderTopWidth: 2,
@@ -61,6 +67,6 @@ const styles = StyleSheet.create({
     marginTop: -1,
   },
   tabActive: { borderTopColor: colors.lime },
-  label: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, color: colors.inkFaint },
+  label: { fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: colors.inkFaint },
   labelActive: { color: colors.lime },
 });

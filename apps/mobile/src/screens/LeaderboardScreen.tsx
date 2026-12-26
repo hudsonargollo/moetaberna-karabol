@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { api, type LeaderboardRow } from '../lib/api';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
-import { pickDuo } from '../lib/crew';
-import { colors, spacing, type } from '../theme';
+import { momentPose, pickDuo } from '../lib/crew';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Leaderboard'>;
 
@@ -22,6 +23,7 @@ export function LeaderboardScreen({ route }: Props) {
   const [scope, setScope] = useState<Scope>('tonight');
   const [rows, setRows] = useState<LeaderboardRow[] | null>(null);
   const [pose] = useState(pickDuo);
+  const [champion] = useState(() => momentPose('ranking'));
 
   useEffect(() => {
     setRows(null);
@@ -41,13 +43,12 @@ export function LeaderboardScreen({ route }: Props) {
       </View>
       <View style={styles.layerContent}>
         <View style={styles.header}>
-          <Text style={styles.title}>Ranking</Text>
           <View style={styles.tabs}>
-            <Pressable onPress={() => setScope('tonight')} style={[styles.tab, scope === 'tonight' && styles.tabOn]}>
-              <Text style={[styles.tabText, scope === 'tonight' && styles.tabTextOn]}>LA NOCHE</Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: scope === 'tonight' }} onPress={() => setScope('tonight')} style={[styles.tab, scope === 'tonight' && styles.tabOn]}>
+              <Text style={[styles.tabText, scope === 'tonight' && styles.tabTextOn]}>ESTA NOCHE</Text>
             </Pressable>
-            <Pressable onPress={() => setScope('all')} style={[styles.tab, scope === 'all' && styles.tabOn]}>
-              <Text style={[styles.tabText, scope === 'all' && styles.tabTextOn]}>TODO</Text>
+            <Pressable accessibilityRole="button" accessibilityState={{ selected: scope === 'all' }} onPress={() => setScope('all')} style={[styles.tab, scope === 'all' && styles.tabOn]}>
+              <Text style={[styles.tabText, scope === 'all' && styles.tabTextOn]}>SIEMPRE</Text>
             </Pressable>
           </View>
         </View>
@@ -98,7 +99,7 @@ export function LeaderboardScreen({ route }: Props) {
         )}
 
         <View style={styles.mcRow}>
-          <MascotBlock label="MOE'S MOTTE" accent={colors.gold} variant="figure" size={148} aspect={pose.aspect} source={pose.img} />
+          <MascotBlock label="MOE'S MOTTE" accent={colors.gold} variant="figure" size={148} aspect={champion.aspect} source={champion.img} />
           <TypedBubble accent={colors.cyan} text="¿Quién se anima a subir al trono esta noche?" style={{ flex: 1, maxWidth: undefined }} />
         </View>
       </View>
@@ -118,12 +119,11 @@ const styles = StyleSheet.create({
   hostBackdrop: { position: 'absolute', right: -6, bottom: 210, width: 168, height: 384, opacity: 0.2, zIndex: 0 },
   hostFigure: { width: '100%', height: '100%' },
   layerContent: { flex: 1, position: 'relative', zIndex: 1 },
-  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: spacing.xl, paddingBottom: spacing.sm },
-  title: { color: colors.ink, fontSize: 24, ...type.heading },
+  header: { padding: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.sm },
   tabs: { flexDirection: 'row', gap: 6 },
-  tab: { borderWidth: 1, borderColor: colors.line, paddingVertical: 4, paddingHorizontal: 10 },
+  tab: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: radius.sm, borderWidth: 1, borderColor: colors.controlBorder },
   tabOn: { borderColor: colors.lime, backgroundColor: 'rgba(199,243,0,0.12)' },
-  tabText: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, fontWeight: '700' },
+  tabText: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1, fontWeight: '700' },
   tabTextOn: { color: colors.lime },
   empty: { color: colors.inkFaint, fontSize: 14, textAlign: 'center', marginTop: spacing.xl },
   podium: {
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   podiumMedal: { fontSize: 22 },
   podiumName: { color: colors.ink, fontSize: 13, fontWeight: '700' },
   podiumPts: { color: colors.lime, fontSize: 19, fontWeight: '800' },
-  podiumMeta: { color: colors.inkFaint, fontSize: 10 },
+  podiumMeta: { color: colors.inkFaint, fontSize: 12 },
   list: { paddingHorizontal: spacing.xl, paddingTop: spacing.md },
   row: {
     flexDirection: 'row',
@@ -164,9 +164,10 @@ const styles = StyleSheet.create({
   },
   rowPos: { color: colors.inkFaint, fontSize: 14, fontWeight: '700', width: 20 },
   rowName: { fontSize: 14, fontWeight: '600', color: colors.ink },
-  rowMeta: { color: colors.inkFaint, fontSize: 11 },
+  rowMeta: { color: colors.inkFaint, fontSize: 12 },
   rowPts: { fontSize: 14, fontWeight: '700', color: colors.ink },
   mcRow: {
+    borderRadius: radius.sm,
     flexDirection: 'row',
     gap: spacing.sm,
     alignItems: 'center',

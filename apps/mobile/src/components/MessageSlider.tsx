@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
 import { api, type ScreenItem } from '../lib/api';
 import { colors, spacing, type } from '../theme';
 
@@ -84,7 +85,7 @@ const styles = StyleSheet.create({
   },
   tag: {
     color: colors.inkFaint,
-    fontSize: 9,
+    fontSize: 12,
     letterSpacing: 1.6,
     fontWeight: '800',
   },

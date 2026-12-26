@@ -87,7 +87,6 @@ export function AdminPage() {
     <div className="page page-wide">
       <div className="page-head">
         <div>
-          <p className="page-eyebrow">Administración</p>
           <h1>Sedes</h1>
         </div>
       </div>

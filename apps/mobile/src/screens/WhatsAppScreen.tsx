@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { api } from '../lib/api';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
-import { colors, spacing, type } from '../theme';
+import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WhatsApp'>;
 
@@ -65,9 +66,7 @@ export function WhatsAppScreen({ navigation }: Props) {
 
       <View style={{ marginTop: 'auto', gap: spacing.md }}>
         <Button title="GUARDAR Y SEGUIR 🎤" onPress={save} loading={busy} disabled={busy} />
-        <Pressable onPress={() => navigation.replace('AvatarPick')}>
-          <Text style={styles.skip}>Ahora no</Text>
-        </Pressable>
+        <Button title="Ahora no" variant="text" onPress={() => navigation.replace('AvatarPick')} />
       </View>
     </Screen>
   );
@@ -77,14 +76,14 @@ const styles = StyleSheet.create({
   title: { color: colors.ink, fontSize: 24, lineHeight: 28, ...type.heading },
   sub: { color: colors.inkFaint, fontSize: 13, marginTop: spacing.xs },
   input: {
+    borderRadius: radius.sm,
     backgroundColor: colors.surface2,
     color: colors.ink,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.controlBorder,
     paddingVertical: 12,
     paddingHorizontal: 14,
     fontSize: 16,
   },
   error: { color: colors.danger, fontSize: 13 },
-  skip: { color: colors.inkFaint, fontSize: 12, textAlign: 'center', textDecorationLine: 'underline' },
 });

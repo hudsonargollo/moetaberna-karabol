@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import jsQR from 'jsqr';
@@ -13,7 +14,7 @@ import { Button } from '../components/Button';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
 import { karabol } from '../assets/karabol';
-import { colors, spacing } from '../theme';
+import { colors, spacing, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'TableJoin'>;
 
@@ -62,14 +63,14 @@ const POSES: Record<string, number[]> = {
 };
 
 const WELCOME_LINE: Record<string, string> = {
-  eliana: 'Bienvenidos a Open Mic Night. Miér y jue, el bar vota tu canción.',
-  elpirata: '¡Bienvenido a Moe! Elige cómo entrar y arrancamos la noche.',
+  eliana: '¡Bienvenidos a Open Mic Night! Aquí el bar vota tu canción.',
+  elpirata: '¡Bienvenido a Moe! Arrancamos la noche.',
 };
 
-const PICK_LINE = '¿Ya está tu gente? Toca tu mesa y entras.';
-const SCAN_LINE = 'Apunta al QR de la mesa, del TV o del cartel… ¡ya casi!';
+const PICK_LINE = '¿Ya está tu gente?';
+const SCAN_LINE = 'Apunta al QR de tu mesa, del TV o del cartel.';
 const SEATING_LINE = 'Un momento, te estamos sentando…';
-const NAME_LINE = 'Con este nombre te presentamos en el escenario. Puedes cambiarlo cuando quieras.';
+const NAME_LINE = 'Puedes cambiarlo cuando quieras.';
 
 // A printed table QR encodes https://moe.clubemkt.digital/join?slug=<venueSlug>&qr=<qrToken>
 // (see POST /venues/:id/tables on the API) — parsed by hand rather than via
@@ -524,18 +525,18 @@ export function TableJoinScreen({ navigation }: Props) {
       >
         <View style={styles.rail}>
           {step !== firstStep ? (
-            <Pressable onPress={step === 'name' ? backFromName : backToWelcome} hitSlop={8}>
+            <Pressable accessibilityRole="button" onPress={step === 'name' ? backFromName : backToWelcome} style={styles.backHit}>
               <Text style={styles.backText}>← VOLVER</Text>
             </Pressable>
           ) : (
-            <View />
+            <View style={styles.backHit} />
           )}
-          <View style={styles.railBars}>
+          <View style={styles.railBars} accessible accessibilityRole="progressbar" accessibilityLabel={`Paso ${stepNo} de ${total}`}>
             {Array.from({ length: total }, (_, i) => (
               <View key={i} style={[styles.railBar, i < stepNo && styles.railBarOn]} />
             ))}
           </View>
-          <Text style={styles.railText}>PASO {stepNo} DE {total}</Text>
+          <View style={styles.backHit} />
         </View>
 
         {moveAsk && (
@@ -549,29 +550,14 @@ export function TableJoinScreen({ navigation }: Props) {
               Tu lugar, tu nombre y tus puntos siguen en tu mesa. Cambiar solo tiene sentido si te sentaste en otra.
             </Text>
             <View style={styles.moveActions}>
-              <Pressable
-                style={({ pressed }) => [styles.moveBtn, pressed && styles.moveBtnPressed]}
-                onPress={() => answerMove('stay')}
-              >
-                <Text style={styles.moveBtnText}>Volver a mi mesa</Text>
-              </Pressable>
-              <Pressable
-                style={({ pressed }) => [styles.moveBtnGhost, pressed && styles.moveBtnPressed]}
-                onPress={() => answerMove('go')}
-              >
-                <Text style={styles.moveBtnGhostText}>Sí, cambiar</Text>
-              </Pressable>
+              <Button title="Volver a mi mesa" onPress={() => answerMove('stay')} style={styles.moveBtn} />
+              <Button title="Sí, cambiar" variant="ghost" onPress={() => answerMove('go')} style={styles.moveBtn} />
             </View>
           </View>
         )}
 
         {step === 'welcome' && (
           <>
-            <View>
-              <Text style={styles.kicker}>MOE TABERNA · OPEN MIC NIGHT</Text>
-              <Text style={styles.title}>Bienvenidos a{'\n'}tu mesa</Text>
-            </View>
-
             <View style={styles.hostWrap}>
               <MascotBlock
                 label={host.name}
@@ -582,7 +568,6 @@ export function TableJoinScreen({ navigation }: Props) {
                 source={hostPose}
                 onTap={() => setPose((p) => p + 1)}
               />
-              <Text style={[styles.hostName, { color: host.accent }]}>{host.name} TE RECIBE</Text>
               <TypedBubble
                 accent={host.accent}
                 text={WELCOME_LINE[host.id] ?? WELCOME_LINE.eliana}
@@ -593,7 +578,7 @@ export function TableJoinScreen({ navigation }: Props) {
             <Text style={styles.question}>¿Cómo te sumas?</Text>
 
             <View style={styles.choices}>
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={() => {
                   setStep('pick');
                   if (!tables) loadTables(slugRef.current);
@@ -611,7 +596,7 @@ export function TableJoinScreen({ navigation }: Props) {
                 </Text>
               </Pressable>
 
-              <Pressable
+              <Pressable accessibilityRole="button"
                 onPress={() => setStep('scan')}
                 style={({ pressed }) => [styles.choice, styles.choiceScan, pressed && styles.choicePressed]}
               >
@@ -620,10 +605,6 @@ export function TableJoinScreen({ navigation }: Props) {
                 <Text style={styles.choiceSub}>Mesa, TV o cartel</Text>
               </Pressable>
             </View>
-
-            <Text style={styles.hint}>
-              ¿Vienes con el link de tu mesa? Se entra solo, sin pasos.
-            </Text>
           </>
         )}
 
@@ -636,7 +617,7 @@ export function TableJoinScreen({ navigation }: Props) {
                 {venueName || 'Moe Taberna'}
                 {night ? ` · ${nightLabel(night)}` : ''}
               </Text>
-              <Pressable style={styles.refreshBtn} onPress={() => loadTables(slugRef.current)}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Actualizar mesas" style={styles.refreshBtn} onPress={() => loadTables(slugRef.current)}>
                 <Text style={styles.refreshText}>{loadingList ? '…' : '↻'}</Text>
               </Pressable>
             </View>
@@ -656,7 +637,7 @@ export function TableJoinScreen({ navigation }: Props) {
                 const status = tableStatus(t);
                 const isPicked = pickedId === t.id;
                 return (
-                  <Pressable
+                  <Pressable accessibilityRole="button"
                     key={t.id}
                     onPress={() => pickTable(t)}
                     disabled={submitting}
@@ -689,9 +670,6 @@ export function TableJoinScreen({ navigation }: Props) {
         {step === 'scan' && (
           <>
             <Text style={styles.title}>Escanea el{'\n'}QR</Text>
-            <Text style={styles.sub}>
-              Apunta a la tabla de tu mesa, al TV del bar o al cartel del escenario.
-            </Text>
 
             <View style={styles.frame}>
               {Platform.OS === 'web' ? (
@@ -707,9 +685,7 @@ export function TableJoinScreen({ navigation }: Props) {
                 <View style={styles.frameFallback}>
                   <Text style={styles.camNoticeText}>Necesitamos la cámara para leer el QR.</Text>
                   {!permission?.granted && (
-                    <Pressable onPress={requestPermission} style={styles.permBtn}>
-                      <Text style={styles.permBtnText}>Dar permiso de cámara</Text>
-                    </Pressable>
+                    <Button title="Dar permiso de cámara" variant="ghost" tone={colors.gold} onPress={requestPermission} />
                   )}
                 </View>
               )}
@@ -760,11 +736,9 @@ export function TableJoinScreen({ navigation }: Props) {
               onSubmitEditing={confirmName}
             />
 
-            <Text style={styles.hint}>
-              {storedName
-                ? `Volviste como ${storedName}: tu cuenta y tus puntos siguen ahí.`
-                : 'Escribe tu nombre, tal como quieres que te llamen desde el escenario.'}
-            </Text>
+            {storedName ? (
+              <Text style={styles.hint}>Volviste como {storedName}: tu cuenta y tus puntos siguen ahí.</Text>
+            ) : null}
 
             {seatLabel && <Text style={styles.seatLine}>Te sentamos en {seatLabel}</Text>}
 
@@ -805,20 +779,19 @@ export function TableJoinScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   body: { gap: spacing.lg, paddingBottom: spacing.xxl },
   rail: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
+  backHit: { minHeight: 44, width: 72, justifyContent: 'center' },
   backText: { color: colors.inkSoft, fontSize: 12, fontWeight: '800', letterSpacing: 1 },
   railBars: { flexDirection: 'row', gap: 4, flex: 1, justifyContent: 'center' },
   railBar: { width: 34, height: 3, backgroundColor: colors.line },
   railBarOn: { backgroundColor: colors.gold },
-  railText: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, fontWeight: '700' },
-  kicker: { color: colors.magenta, fontSize: 11, fontWeight: '800', letterSpacing: 1.5 },
   title: { color: colors.ink, fontSize: 26, fontWeight: '800', letterSpacing: -0.5, lineHeight: 30, marginTop: 4 },
   sub: { color: colors.inkFaint, fontSize: 13, marginTop: -spacing.sm },
   hostWrap: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
-  hostName: { fontSize: 12, fontWeight: '800', letterSpacing: 1.5 },
   welcomeBubble: { maxWidth: 250 },
   question: { color: colors.ink, fontSize: 16, fontWeight: '800' },
   choices: { gap: spacing.sm },
   choice: {
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.lineStrong,
     backgroundColor: colors.surface,
@@ -832,8 +805,9 @@ const styles = StyleSheet.create({
   choiceFlag: { width: 26, height: 4, marginBottom: 4 },
   choiceTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
   choiceSub: { color: colors.inkSoft, fontSize: 12 },
-  hint: { color: colors.inkFaint, fontSize: 11, flex: 1 },
+  hint: { color: colors.inkFaint, fontSize: 12, flex: 1 },
   nameInput: {
+    borderRadius: radius.sm,
     backgroundColor: colors.surface2,
     color: colors.ink,
     borderWidth: 1,
@@ -844,23 +818,25 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   seatLine: { color: colors.gold, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 },
-  seatCard: { borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.surface, padding: spacing.lg, gap: 6 },
+  seatCard: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.surface, padding: spacing.lg, gap: 6 },
   seatCardLabel: { color: colors.gold, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },
   seatCardText: { color: colors.inkSoft, fontSize: 14, lineHeight: 20 },
   venueRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   venueLine: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.5 },
   refreshBtn: {
+    borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.lineStrong,
     backgroundColor: colors.surface2,
-    width: 40,
-    height: 40,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },
   refreshText: { color: colors.gold, fontSize: 18, fontWeight: '800' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   chip: {
+    borderRadius: radius.sm,
     width: '31%',
     minWidth: 96,
     borderWidth: 1,
@@ -875,8 +851,8 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8 },
   chipLabel: { color: colors.ink, fontSize: 14, fontWeight: '800' },
   chipLabelOn: { color: colors.gold },
-  chipStatus: { fontSize: 11, fontWeight: '600' },
-  legend: { color: colors.inkFaint, fontSize: 11 },
+  chipStatus: { fontSize: 12, fontWeight: '600' },
+  legend: { color: colors.inkFaint, fontSize: 12 },
   empty: { color: colors.inkFaint, fontSize: 12 },
   frame: {
     alignSelf: 'center',
@@ -887,17 +863,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
   },
   frameFallback: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.md, gap: spacing.sm },
-  permBtn: { borderWidth: 1, borderColor: colors.gold, paddingVertical: spacing.sm, paddingHorizontal: spacing.md },
-  permBtnText: { color: colors.gold, fontSize: 13, fontWeight: '700', textAlign: 'center' },
   camNotice: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.md, gap: 6 },
   camNoticeText: { color: colors.gold, fontSize: 12, textAlign: 'center' },
-  camNoticeSub: { color: colors.inkSoft, fontSize: 11, textAlign: 'center' },
+  camNoticeSub: { color: colors.inkSoft, fontSize: 12, textAlign: 'center' },
   corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: colors.gold },
   cornerTL: { top: 0, left: 0, borderTopWidth: 4, borderLeftWidth: 4 },
   cornerTR: { top: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
   cornerBL: { bottom: 0, left: 0, borderBottomWidth: 4, borderLeftWidth: 4 },
   cornerBR: { bottom: 0, right: 0, borderTopWidth: 4, borderRightWidth: 4 },
   moveCard: {
+    borderRadius: radius.lg,
     borderWidth: 1,
     borderColor: colors.gold,
     backgroundColor: colors.surface,
@@ -907,18 +882,8 @@ const styles = StyleSheet.create({
   moveTitle: { color: colors.ink, fontSize: 20, fontWeight: '800' },
   moveText: { color: colors.inkSoft, fontSize: 14, lineHeight: 20 },
   moveSeat: { color: colors.gold, fontWeight: '800' },
-  moveHint: { color: colors.inkFaint, fontSize: 11 },
+  moveHint: { color: colors.inkFaint, fontSize: 12 },
   moveActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  moveBtn: { flex: 1, backgroundColor: colors.lime, paddingVertical: spacing.md, alignItems: 'center' },
-  moveBtnText: { color: colors.limeInk, fontSize: 14, fontWeight: '800', textAlign: 'center' },
-  moveBtnGhost: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.lineStrong,
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-  },
-  moveBtnGhostText: { color: colors.ink, fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  moveBtnPressed: { opacity: 0.75 },
+  moveBtn: { flex: 1 },
   error: { color: colors.danger, fontSize: 13 },
 });

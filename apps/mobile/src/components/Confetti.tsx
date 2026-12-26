@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Animated, StyleSheet } from 'react-native';
+import { useReducedMotion } from '../lib/motion';
 import { colors } from '../theme';
 
 const PIECES = [
@@ -44,6 +45,7 @@ function ConfettiPiece({ left, color, dur, delay, height }: (typeof PIECES)[numb
 
 // Winner-screen confetti fall, purely decorative and self-contained.
 export function Confetti({ height = 560 }: { height?: number }) {
+  if (useReducedMotion()) return null;
   return (
     <>
       {PIECES.map((p, i) => (

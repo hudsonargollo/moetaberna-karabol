@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Animated, Image, StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { authStore } from '../lib/authStore';
 import { pickDuo } from '../lib/crew';
 import { karabol } from '../assets/karabol';
-import { colors, spacing } from '../theme';
+import { colors, spacing, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Splash'>;
 
@@ -88,17 +90,15 @@ export function SplashScreen({ navigation }: Props) {
         <Image source={karabol.openmic} style={styles.openmic} resizeMode="contain" />
         <Text style={styles.tagline}>Open mic de rock en Santa Cruz. Miér y jue, el bar vota tu canción.</Text>
 
-        <Pressable onPress={() => navigation.replace('Auth')}>
-          <Animated.View
-            style={[
-              styles.primaryBtn,
-              { shadowRadius: shadowRadius as unknown as number, shadowColor: colors.lime, shadowOpacity: 0.6, shadowOffset: { width: 0, height: 0 } },
-            ]}
-          >
-            <Text style={styles.primaryBtnText}>CREAR CUENTA Y ENTRAR</Text>
-          </Animated.View>
-        </Pressable>
-        <Text style={styles.gateNote}>Con Google en un toque, o con tu nombre. La lista del bar también pide cuenta.</Text>
+        <Animated.View
+          style={[
+            styles.glow,
+            { shadowRadius: shadowRadius as unknown as number, shadowColor: colors.lime, shadowOpacity: 0.6, shadowOffset: { width: 0, height: 0 } },
+          ]}
+        >
+          <Button title="CREAR CUENTA Y ENTRAR" onPress={() => navigation.replace('Auth')} />
+        </Animated.View>
+        <Text style={styles.gateNote}>Con Google o solo con tu nombre.</Text>
       </View>
     </View>
   );
@@ -121,7 +121,6 @@ const styles = StyleSheet.create({
   content: { padding: spacing.xl, gap: spacing.md, paddingBottom: spacing.xl },
   openmic: { width: 230, height: 84, alignSelf: 'center' },
   tagline: { color: colors.ink, fontSize: 15, textAlign: 'center' },
-  primaryBtn: { backgroundColor: colors.lime, padding: spacing.lg },
-  primaryBtnText: { color: colors.limeInk, fontSize: 15, fontWeight: '700', textAlign: 'center' },
-  gateNote: { color: colors.inkFaint, fontSize: 11, textAlign: 'center' },
+  glow: { borderRadius: radius.md },
+  gateNote: { color: colors.inkFaint, fontSize: 12, textAlign: 'center' },
 });
