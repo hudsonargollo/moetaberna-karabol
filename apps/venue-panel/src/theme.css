@@ -1949,7 +1949,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 }
 .board-brand-corner img { height: 3rem; width: auto; }
 .board-brand-corner span { font: 800 1rem var(--font-display); letter-spacing: 0.14em; color: var(--gold); }
-.board-splash-logo { position: absolute; top: 1rem; left: 1.5rem; height: 3.5rem; width: auto; }
+.board-splash-logo { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); height: 3.5rem; width: auto; }
 
 /* ---- the break between singers ---- */
 .brk {
@@ -1966,9 +1966,9 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   color: var(--ink);
   animation: splashFadeIn 0.35s var(--ease-enter);
 }
-.brk-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.brk-logo { height: 3.5rem; width: auto; }
-.brk-head-right { display: flex; align-items: center; gap: 1rem; }
+.brk-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 1rem; }
+.brk-logo { grid-column: 2; height: 3.5rem; width: auto; }
+.brk-head-right { grid-column: 3; justify-self: end; display: flex; align-items: center; gap: 1rem; }
 .brk-kicker { font: 700 1rem var(--font-body); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-soft); }
 .brk-clock {
   min-width: 4.5ch;
@@ -2067,12 +2067,22 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 /* With the player docked, a smaller code leaves the list more room. */
 .board-queue-sidebar:has(.board-dock) .board-qr { margin-top: 8px; padding: 0.5rem; }
 .board-queue-sidebar:has(.board-dock) .board-qr img { width: min(clamp(120px, 10vw, 224px), 14vh); }
-.board-offnight { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; text-align: center; overflow: hidden; }
-.board-offnight strong { max-width: 14ch; font: 800 1.5rem/1.2 var(--font-display); color: var(--gold); }
-.brk-house-logo { width: min(32rem, 70%); height: auto; }
+/* Off air: the hosts take the larger part of the column, the banner the rest. */
+.board-banner { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 0.75rem; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--corner-lg); }
+.board-banner-logo { flex: none; height: min(5rem, 7vh); width: auto; }
+.board-banner-slide { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; animation: boardMessagePop var(--duration-slow) var(--ease-enter); }
+.board-banner .brk-message { font-size: min(2.5rem, 4.5vh); line-height: 1.15; }
+.board-banner .brk-concert { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 0.5rem; }
+.board-banner .brk-concert-info { align-items: center; gap: 0.15rem; text-align: center; }
+.board-banner .brk-concert-info strong { font-size: min(1.75rem, 3.2vh); }
+.board-banner .brk-concert-date { font-size: min(1.25rem, 2.4vh); }
+/* Big, stepping down while a poster is up so it can be read from the room. */
+.board-crew { flex: none; display: flex; align-items: flex-end; justify-content: center; height: 65vh; margin-top: 8px; transition: height var(--duration-slow) var(--ease-enter); }
+.board-queue-sidebar:has(.board-banner :is(.brk-poster, .brk-concert)) .board-crew { height: 28vh; }
+.board-crew-duo { flex: none; height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.7)); }
 
 /* In the break the sound button sits in the header beside the logo, clear of the cards. */
-.board-sound-btn.board-sound-btn--break { top: 1.1rem; bottom: auto; left: 9rem; right: auto; z-index: 46; }
+.board-sound-btn.board-sound-btn--break { top: 1.1rem; bottom: auto; left: 1.25rem; right: auto; z-index: 46; }
 
 @keyframes boardMessagePop {
   from { opacity: 0; transform: translateY(14px) scale(0.97); }
