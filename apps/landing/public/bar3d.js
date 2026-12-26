@@ -36,13 +36,19 @@ const FALLBACK_TABLES = [
 // Which table in the drawing carries each reservation number: [x, z].
 const TABLE_SPOTS = {
   1: [-1.4, 6.0], 2: [-1.4, 4.15], 3: [-1.4, 2.3],        // big tables facing the bar
-  4: [-0.55, -0.55], 5: [-0.55, -2.15], 6: [-0.55, -3.75], 7: [-0.55, -5.3], // middle row
+  4: [-0.55, -0.55], 5: [-0.55, -1.98], 6: [-0.55, -3.38], 7: [-0.55, -5.05], // middle row
   8: [2.7, -0.62],                                           // double sofa nearest the bar
 };
 // Three sets of double sofas, a table in the middle of each. There is a gap to
 // the bar and a small one to the stage; the backoffice door is in that corner.
 // A second lane of four, between the numbered middle row and the double sofas.
-const SECOND_ROW = [-0.55, -2.15, -3.75, -5.3].map((z) => [0.95, z]);
+const SECOND_ROW = [-0.55, -1.98, -3.38, -5.05].map((z) => [0.95, z]);
+// The first table of each lane, right in front of the stage, is a long one for six.
+const LONG_Z = -5.05;
+const LONG = {
+  w: 0.66, d: 1.3,
+  wooden: [[-0.5, -0.3], [-0.5, 0.3], [0.5, -0.3], [0.5, 0.3], [0, -0.8], [0, 0.8]],
+};
 const BOOTH_BACKS = [-5.42, -3.5, -1.58, 0.34];
 const BOOTH_TABLES = [[2.7, -2.54], [2.7, -4.46]];   // plus Mesa 8
 const SMALL_TABLES = [[-2.45, -2.8], [-2.45, -1.35]];             // along the quilted wall
@@ -81,6 +87,12 @@ const SOFA = (() => {
   return { mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], along, out, len };
 })();
 const onSofa = (u, v) => [SOFA.mid[0] + SOFA.along[0] * u + SOFA.out[0] * v, SOFA.mid[1] + SOFA.along[1] * u + SOFA.out[1] * v];
+// The couch fills its wall, from the corner by the mural to the column, with a
+// short wall closing each end.
+const COUCH = (() => {
+  const from = -SOFA.len / 2 + 0.08, to = 1.12;
+  return { from, to, mid: (from + to) / 2, len: to - from };
+})();
 
 // Named spots the buttons glide to: position and the point looked at.
 const view = (label, x, z, tx, tz, pitch) => ({ label, x, z, yaw: Math.atan2(x - tx, z - tz), pitch });
@@ -110,6 +122,7 @@ const nearWall = (x, z) => OUTLINE.some(([ax, az], i) => {
 const BLOCKS = [
   [0.45, 3.5, 2.0, 7.6],                 // bar stools, counter and back bar
   [2.0, 3.5, -5.49, 0.41],               // double sofas
+  ...[-0.55, 0.95].map((x) => [x - 0.45, x + 0.45, LONG_Z - 0.85, LONG_Z + 0.85]),   // long tables
   [2.1, 3.5, 1.35, 2.0],                 // pillar at the end of the bar
   [-1.8, 2.36, -7.5, -6.05],             // stage
   [-4.85, -4.2, 1.45, 4.75],             // sofa in the nook
@@ -118,12 +131,13 @@ const BLOCKS = [
 ];
 // Tables with their stools: [x, z, radius].
 const ROUNDS = [
-  ...Object.entries(TABLE_SPOTS).filter(([n]) => n !== '8').map(([n, p]) => [...p, n < 4 ? 0.6 : 0.52]),
-  ...SECOND_ROW.map((p) => [...p, 0.52]),
+  ...Object.entries(TABLE_SPOTS).filter(([n]) => n !== '7' && n !== '8').map(([n, p]) => [...p, n < 4 ? 0.6 : 0.52]),
+  ...SECOND_ROW.filter(([, z]) => z !== LONG_Z).map((p) => [...p, 0.52]),
   ...SMALL_TABLES.map((p) => [...p, 0.45]),
   [...CORNER_TABLE, 0.48],
   [-4.72, -7.12, 0.4],                   // kegs under the mural
-  [...onSofa(0, 0.3), 0.6], [...onSofa(-0.8, 0.3), 0.6], [...onSofa(0.8, 0.3), 0.6], [...onSofa(-0.55, 0.8), 0.42], [...onSofa(0.55, 0.8), 0.42],
+  ...[-0.85, 0, 0.85].map((u) => [...onSofa(COUCH.mid + u, 0.3), 0.6]),
+  ...[-0.56, 0.56].map((u) => [...onSofa(COUCH.mid + u, 0.8), 0.42]),
 ];
 function blocked(x, z) {
   return !insideRoom(x, z) || nearWall(x, z)
@@ -586,8 +600,13 @@ export async function initBarScene(container) {
   };
   {
     const ry = Math.atan2(SOFA.out[0], SOFA.out[1]);
-    [-0.56, 0.56].forEach((u) => sofa(1.08, ...onSofa(u, 0.03), ry));
-    [-0.8, 0, 0.8].forEach((u) => shade(...onSofa(u, 0.35), 1.1));
+    const half = COUCH.len / 2;
+    [-half / 2, half / 2].forEach((u) => sofa(half - 0.01, ...onSofa(COUCH.mid + u, 0.03), ry));
+    [COUCH.from - 0.04, COUCH.to + 0.04].forEach((u) => {
+      const [x, z] = onSofa(u, 0.33);
+      box(0.08, 2.05, 0.66, std(0xffffff, 0.6, { map: wood([1, 2], '#4a2418', 3), emissive: 0x0e0503 }), x, 1.025, z).rotation.y = ry;
+    });
+    [-0.8, 0, 0.8].forEach((u) => shade(...onSofa(COUCH.mid + u, 0.35), 1.1));
   }
   // the couch takes about two thirds of the nook's wall
   sofa(3.27, NOOK.back + 0.03, 3.1, Math.PI / 2);
@@ -803,7 +822,9 @@ export async function initBarScene(container) {
     [-d * 0.4, d * 0.4].forEach((dz) => {
       parts.leg.push([...to(0, 0.37, dz), 0, ry, 0.62], [...to(0, 0.37, dz), 0, ry, -0.62]);
     });
-    parts.rail.push([...to(-0.26, 0.1, 0), 0, ry], [...to(0.26, 0.1, 0), 0, ry]);
+    (d > 1 ? [-d * 0.22, d * 0.22] : [0]).forEach((dz) => {
+      parts.rail.push([...to(-0.26, 0.1, dz), 0, ry], [...to(0.26, 0.1, dz), 0, ry]);
+    });
     ottomans.forEach(([dx, dz]) => { const p = to(dx, 0, dz); parts.ottoman.push(p); shade(p[0], p[2], 0.55); });
     wooden.forEach(([dx, dz]) => {
       const p = to(dx, 0, dz);
@@ -828,21 +849,22 @@ export async function initBarScene(container) {
 
   Object.entries(TABLE_SPOTS).forEach(([n, [x, z]]) => {
     const big = n < 4;
-    const top = setTable(x, z, 0, big
+    const long = n === '7';
+    const top = setTable(x, z, 0, long ? LONG : big
       ? { w: 1.05, d: 0.66, wooden: [[-0.25, -0.52], [0.25, -0.52], [-0.25, 0.52], [0.25, 0.52]] }
       : n < 8 ? { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] } : { w: 0.85 });
     card(n, x + 0.05, z);
     const table = tables.find((t) => numberOf(t.label, 'mesa') === Number(n));
-    if (table) hitBox(table, big ? 1.1 : 0.86, 0.45, 0.86, x, 0.88, z, top);
+    if (table) hitBox(table, big ? 1.1 : 0.86, 0.45, long ? 1.4 : 0.86, x, 0.88, z, top);
   });
-  SECOND_ROW.forEach(([x, z]) => setTable(x, z, 0, { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] }));
+  SECOND_ROW.forEach(([x, z]) => setTable(x, z, 0, z === LONG_Z ? LONG : { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] }));
   BOOTH_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.85 }));
   SMALL_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.6, d: 0.6, ottomans: [[0.05, -0.44], [0.4, 0.15]] }));
   setTable(...CORNER_TABLE, CORNER_TURN, { ottomans: [[-0.45, 0.1], [0.45, -0.1]] });
   {
     const ry = Math.atan2(SOFA.out[0], SOFA.out[1]);
     [-0.52, 0.52].forEach((u) => {
-      const [x, z] = onSofa(u, 0.92);
+      const [x, z] = onSofa(COUCH.mid + u, 0.92);
       setTable(x, z, ry, { w: 0.66, d: 0.55 });
     });
   }
