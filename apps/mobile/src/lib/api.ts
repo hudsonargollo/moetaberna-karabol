@@ -217,6 +217,9 @@ export const api = {
   queueSong: (payload: { venueId: string; tableId: string; youtubeVideoId: string; title: string; singerName?: string; mode: PerformanceMode }) =>
     request<QueueEntry>('/queue', { method: 'POST', body: JSON.stringify(payload) }),
 
+  getTonight: (venue: string) =>
+    request<{ mode: 'karaoke' | 'billboard' }>(`/queue/tonight?venue=${encodeURIComponent(venue)}`),
+
   getQueue: (venueId: string) => request<QueueEntry[]>(`/queue/${venueId}`),
 
   // What this bar's patrons actually asked for tonight — feeds "Más cantadas hoy".

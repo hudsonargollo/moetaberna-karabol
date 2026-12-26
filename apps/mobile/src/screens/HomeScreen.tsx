@@ -9,6 +9,7 @@ import { api, type QueueEntry } from '../lib/api';
 import { authStore } from '../lib/authStore';
 import { ballotStore } from '../lib/ballotStore';
 import { syncAvatar } from '../lib/avatar';
+import { TonightNotice, useNoKaraokeTonight } from '../components/TonightNotice';
 import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
 import { AvatarBlock } from '../components/AvatarBlock';
@@ -35,6 +36,8 @@ export function HomeScreen({ route, navigation }: Props) {
   // The ballot belongs to the room, not to a tab: keep the watch alive while
   // this screen is up. Mid song-picker the app sits on SongPick, which is not a
   // tab route, so the auto-open waits for the return.
+  const noKaraoke = useNoKaraokeTonight(venueId);
+
   useEffect(() => {
     ballotStore.focus(venueId, tableId);
   }, [venueId, tableId]);
@@ -101,6 +104,8 @@ export function HomeScreen({ route, navigation }: Props) {
           <Text style={styles.statLabel}>RANKING</Text>
         </View>
       </View>
+
+      <TonightNotice off={noKaraoke} />
 
       {myEntry && (
         <Pressable accessibilityRole="button" style={styles.turnCard} onPress={() => navigation.navigate('Queue', { venueId, tableId })}>

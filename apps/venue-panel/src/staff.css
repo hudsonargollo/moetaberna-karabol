@@ -227,3 +227,6 @@
 .tonight h2 { margin: 0 0 0.25rem; font-size: 1.15rem; }
 .tonight p { margin: 0; }
 .tonight-options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.tonight--held { border-color: var(--gold-line); }
+.tonight-held { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; padding: var(--space-3); border-radius: var(--corner-sm); background: var(--gold-wash); }
+.tonight-held p { margin: 0; color: var(--ink); }
