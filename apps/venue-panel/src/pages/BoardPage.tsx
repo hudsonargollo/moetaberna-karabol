@@ -9,6 +9,7 @@ import elpirataPose from '../assets/crew/elpirata-04.webp';
 import { BreakPlayer } from '../components/BreakPlayer';
 import { BreakScreen, type ScreenSliderItem } from '../components/BreakScreen';
 import { OffAirBanner } from '../components/OffAirBanner';
+import { PromoSpot } from '../components/PromoSpot';
 import { pickDuo, ROOM_BACKDROP } from '../lib/duo';
 import { API_URL } from '../lib/config';
 
@@ -162,6 +163,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // curated fallback, resolved server-side so no id can go stale.
   const [idleVideos, setIdleVideos] = useState<Array<{ youtubeVideoId?: string; fileUrl?: string; title: string }>>([]);
   const [idleIndex, setIdleIndex] = useState(0);
+  // The house spot is owed when the board opens and after each music video.
+  const [promoDue, setPromoDue] = useState(true);
 
   // The api hands a board-scoped token with the public payload so the screen can
   // advance its own queue; a ?token= in the URL still wins when staff open it.
@@ -327,6 +330,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
   /** The break track finished, or YouTube refused to play it. */
   const nextBreakTrack = async (failed: boolean) => {
+    if (!failed) setPromoDue(true);
     const track = interludeRef.current;
     if (!track) {
       // Borrowed from MOE TV: on to its next video.
@@ -559,7 +563,10 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       if (ev.source === idlePlayerRef.current?.contentWindow) {
         const msg = safeParse(ev.data);
         const ended = msg?.info?.playerState === 0 || msg?.info === 0;
-        if (ended) setIdleIndex((i) => i + 1);
+        if (ended) {
+          setIdleIndex((i) => i + 1);
+          setPromoDue(true);
+        }
         return;
       }
       if (ev.source === playerRef.current?.contentWindow) setVideoAlive(true);
@@ -691,6 +698,18 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     setBreakTime({ current: 0, duration: 0 });
   }, [breakVideo?.youtubeVideoId, breakVideo?.trackId, interludeNonce]);
 
+  // Nobody on stage, nobody waiting, no ballot: the only time the spot may run.
+  const resting = Boolean(data) && !nowPlaying && !voting && upcoming.length === 0;
+  const showPromo = resting && promoDue;
+  const silent = !breakVideo && !idleVideo;
+
+  // With no music video to end, the spot comes back on a clock.
+  useEffect(() => {
+    if (!resting || promoDue || !silent) return;
+    const timer = setTimeout(() => setPromoDue(true), 60_000);
+    return () => clearTimeout(timer);
+  }, [resting, promoDue, silent]);
+
   const fallbackJoinUrl = typeof window !== 'undefined'
     ? `${window.location.origin}/app?slug=${encodeURIComponent(selectedVenue || 'moetaberna')}`
     : `https://moe.clubemkt.digital/app?slug=${encodeURIComponent(selectedVenue || 'moetaberna')}`;
@@ -698,7 +717,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const activeQr = data?.qrImageDataUrl || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=2&data=${encodeURIComponent(joinUrl)}`;
 
   // The break's music: in the column's mini player, or the whole stage off air.
-  const breakPlayer = breakVideo && (
+  const breakPlayer = breakVideo && !showPromo && (
     <iframe
       key={`${breakVideo.trackId ?? breakVideo.youtubeVideoId}_${interludeNonce}`}
       ref={interludePlayerRef}
@@ -710,7 +729,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     />
   );
   // A video uploaded in Pantallas; off air it plays when the lineup has nothing.
-  const idleFile = idleVideo?.fileUrl ? (
+  const idleFile = idleVideo?.fileUrl && !showPromo ? (
     <video
       key={`idle_${idleIndex}_${idleVideo.fileUrl}`}
       ref={(el) => {
@@ -721,14 +740,25 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       src={`${API_URL}${idleVideo.fileUrl}`}
       autoPlay
       playsInline
-      loop={idleVideos.length === 1}
-      onEnded={() => setIdleIndex((i) => i + 1)}
+      onEnded={() => {
+        setIdleIndex((i) => i + 1);
+        setPromoDue(true);
+      }}
       onError={() => setTimeout(() => setIdleIndex((i) => i + 1), 5000)}
     />
   ) : null;
 
   return (
     <div className="board">
+      {showPromo && (
+        <PromoSpot
+          qr={activeQr}
+          karaoke={!billboard}
+          soundOn={soundOn}
+          onEnableSound={enableSound}
+          onDone={() => setPromoDue(false)}
+        />
+      )}
       <div className="board-stage">
         {/* Title card: CARD_SECONDS on the song that is about to start */}
         {showSplash && splashSong && (
@@ -796,7 +826,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           ) : idleMode && idleVideo ? (
             <>
               <img src={ROOM_BACKDROP} alt="" className="board-stage-img" aria-hidden="true" />
-              {idleFile || (
+              {idleFile || (!showPromo && idleVideo.youtubeVideoId && (
                 <iframe
                   key={`idle_${idleIndex}_${idleVideo.youtubeVideoId}`}
                   ref={idlePlayerRef}
@@ -806,7 +836,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   allow="autoplay; encrypted-media"
                   onLoad={onIdleLoad}
                 />
-              )}
+              ))}
               <div className="board-brand-corner">
                 <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" />
                 <span>MOE TV</span>
