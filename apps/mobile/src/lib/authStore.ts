@@ -4,6 +4,7 @@ import type { AuthUser } from './api';
 const TOKEN_KEY = 'karaokebo:token';
 const USER_KEY = 'karaokebo:user';
 const AVATAR_KEY = 'karaokebo:avatar';
+const RECIPE_KEY = 'karaokebo:avatarRecipe';
 const TABLE_KEY = 'karaokebo:table';
 const ENTRY_KEY = 'karaokebo:entry';
 // A guest is no account, but their name still belongs on the screen: the queue
@@ -24,6 +25,8 @@ export const authStore = {
   setGuestName: (name: string) => AsyncStorage.setItem(GUEST_KEY, name),
   // The photo itself lives on the user row so the TV board can print it; this is
   // only the copy the app paints before that round trip comes back.
+  getRecipe: () => AsyncStorage.getItem(RECIPE_KEY),
+  setRecipe: (recipe: string) => AsyncStorage.setItem(RECIPE_KEY, recipe),
   getAvatar: () => AsyncStorage.getItem(AVATAR_KEY),
   setAvatar: (avatar: string | null) =>
     avatar === null ? AsyncStorage.removeItem(AVATAR_KEY) : AsyncStorage.setItem(AVATAR_KEY, avatar),
@@ -45,5 +48,5 @@ export const authStore = {
     if (raw) await AsyncStorage.removeItem(ENTRY_KEY);
     return raw;
   },
-  clear: () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, AVATAR_KEY, TABLE_KEY, ENTRY_KEY, GUEST_KEY]),
+  clear: () => AsyncStorage.multiRemove([TOKEN_KEY, USER_KEY, AVATAR_KEY, RECIPE_KEY, TABLE_KEY, ENTRY_KEY, GUEST_KEY]),
 };
