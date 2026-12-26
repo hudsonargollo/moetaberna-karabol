@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { cleanSongTitle, singerInitials } from '@karaokebo/shared';
-import stageWide from '../assets/stage.webp';
 import logo from '../assets/logo.webp';
 import wordmarkHero from '../assets/wordmark.webp';
 import elianaPose from '../assets/crew/eliana-02.webp';
@@ -10,7 +9,7 @@ import elpirataPose from '../assets/crew/elpirata-04.webp';
 import { BreakPlayer } from '../components/BreakPlayer';
 import { BreakScreen, type ScreenSliderItem } from '../components/BreakScreen';
 import { OffAirBanner } from '../components/OffAirBanner';
-import { pickDuo } from '../lib/duo';
+import { pickDuo, ROOM_BACKDROP } from '../lib/duo';
 import { API_URL } from '../lib/config';
 
 const POLL_MS = 4000;
@@ -777,7 +776,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
           {nowPlaying ? (
             <>
-              <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
+              <img src={ROOM_BACKDROP} alt="" className="board-stage-img" aria-hidden="true" />
               <iframe
                 key={nowPlaying.id + '_' + nowPlaying.youtubeVideoId + '_' + videoAttempt}
                 ref={playerRef}
@@ -791,12 +790,12 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             </>
           ) : breakMode ? (
             <>
-              <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
+              <img src={ROOM_BACKDROP} alt="" className="board-stage-img" aria-hidden="true" />
               {offAir && (breakPlayer || (interlude === null && idleFile))}
             </>
           ) : idleMode && idleVideo ? (
             <>
-              <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
+              <img src={ROOM_BACKDROP} alt="" className="board-stage-img" aria-hidden="true" />
               {idleFile || (
                 <iframe
                   key={`idle_${idleIndex}_${idleVideo.youtubeVideoId}`}
