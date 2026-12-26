@@ -351,6 +351,26 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  /** Sends a picture or video in chunks and answers with the address to save on the item. */
+  uploadScreenMedia: async (venueId: string, file: File, onProgress: (percent: number) => void) => {
+    const base = `/screen-items/${encodeURIComponent(venueId)}/media`;
+    const { file: name } = await request<{ file: string }>(base, {
+      method: 'POST',
+      body: JSON.stringify({ type: file.type, size: file.size }),
+    });
+    const CHUNK = 4 * 1024 * 1024;
+    let path = '';
+    for (let offset = 0; offset < file.size; offset += CHUNK) {
+      const sent = await request<{ path?: string }>(`${base}/${name}?offset=${offset}&size=${file.size}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/octet-stream' },
+        body: file.slice(offset, offset + CHUNK),
+      });
+      path = sent.path ?? '';
+      onProgress(Math.min(100, Math.round(((offset + CHUNK) / file.size) * 100)));
+    }
+    return path;
+  },
   deleteScreenItem: (venueId: string, itemId: string) =>
     request<void>(`/screen-items/${encodeURIComponent(venueId)}/${encodeURIComponent(itemId)}`, {
       method: 'DELETE',

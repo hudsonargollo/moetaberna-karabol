@@ -19,3 +19,4 @@ apps/dsp-service/.venv/
 *.pem
 .vscode/
 .idea/
+apps/api/media/

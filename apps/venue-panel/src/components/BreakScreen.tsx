@@ -1,6 +1,6 @@
 import { useEffect, useState, type MutableRefObject, type ReactNode } from 'react';
 import { VOTE_OPTIONS, cleanSongTitle } from '@karaokebo/shared';
-import { API_URL } from '../lib/config';
+import { mediaSrc } from '../lib/media';
 import { showDateText } from '../lib/poster';
 
 // The break between singers: the vote, the bar's messages and posters take
@@ -93,7 +93,7 @@ export function BreakScreen(props: Props) {
               <div className="brk-concert">
                 {/* Uploaded posters come as a path on the API. */}
                 <img
-                  src={message.imageUrl?.startsWith('/') ? `${API_URL}${message.imageUrl}` : (message.imageUrl ?? '')}
+                  src={mediaSrc(message.imageUrl)}
                   alt=""
                   className="brk-concert-art"
                 />
@@ -106,7 +106,7 @@ export function BreakScreen(props: Props) {
             ) : message.kind === 'TEXT' ? (
               <p className="brk-message">{message.text}</p>
             ) : (
-              <img src={message.imageUrl ?? ''} alt="" className="brk-poster" />
+              <img src={mediaSrc(message.imageUrl)} alt="" className="brk-poster" />
             )}
           </div>
         ) : vote ? (

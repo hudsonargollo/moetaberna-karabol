@@ -160,7 +160,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
   // What the TV plays while La Lista is empty: the bar's own video items or the
   // curated fallback, resolved server-side so no id can go stale.
-  const [idleVideos, setIdleVideos] = useState<Array<{ youtubeVideoId: string; title: string }>>([]);
+  const [idleVideos, setIdleVideos] = useState<Array<{ youtubeVideoId?: string; fileUrl?: string; title: string }>>([]);
   const [idleIndex, setIdleIndex] = useState(0);
 
   // The api hands a board-scoped token with the public payload so the screen can
@@ -681,8 +681,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const breakVideo: InterludeTrack | null = !breakMode
     ? null
     : (interlude ??
-      (interlude === null && !interludeMode && idleVideo
-        ? { ...idleVideo, label: cleanSongTitle(idleVideo.title) }
+      (interlude === null && !interludeMode && idleVideo?.youtubeVideoId
+        ? { ...idleVideo, youtubeVideoId: idleVideo.youtubeVideoId, label: cleanSongTitle(idleVideo.title) }
         : null));
   const [breakArtist, ...breakName] = breakVideo ? breakVideo.label.split(' — ') : [''];
 
@@ -762,15 +762,32 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           ) : idleMode && idleVideo ? (
             <>
               <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
-              <iframe
-                key={`idle_${idleIndex}_${idleVideo.youtubeVideoId}`}
-                ref={idlePlayerRef}
-                className="board-video board-idle-video"
-                src={`https://www.youtube.com/embed/${idleVideo.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
-                title={idleVideo.title}
-                allow="autoplay; encrypted-media"
-                onLoad={onIdleLoad}
-              />
+              {idleVideo.fileUrl ? (
+                <video
+                  key={`idle_${idleIndex}_${idleVideo.fileUrl}`}
+                  ref={(el) => {
+                    // React does not keep the muted attribute in step; autoplay needs it.
+                    if (el) el.muted = !soundOn;
+                  }}
+                  className="board-video board-idle-video"
+                  src={`${API_URL}${idleVideo.fileUrl}`}
+                  autoPlay
+                  playsInline
+                  loop={idleVideos.length === 1}
+                  onEnded={() => setIdleIndex((i) => i + 1)}
+                  onError={() => setTimeout(() => setIdleIndex((i) => i + 1), 5000)}
+                />
+              ) : (
+                <iframe
+                  key={`idle_${idleIndex}_${idleVideo.youtubeVideoId}`}
+                  ref={idlePlayerRef}
+                  className="board-video board-idle-video"
+                  src={`https://www.youtube.com/embed/${idleVideo.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
+                  title={idleVideo.title}
+                  allow="autoplay; encrypted-media"
+                  onLoad={onIdleLoad}
+                />
+              )}
               <div className="board-brand-corner">
                 <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" />
                 <span>MOE TV</span>

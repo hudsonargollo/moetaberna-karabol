@@ -53,6 +53,9 @@ services:
       DATABASE_URL: postgresql://moe:${POSTGRES_PASSWORD}@postgres:5432/moe
       REDIS_URL: redis://redis:6379
       PUBLIC_APP_URL: https://moe.clubemkt.digital
+      MEDIA_DIR: /data/media
+    volumes:
+      - moe_media:/data/media
     depends_on:
       postgres:
         condition: service_healthy
@@ -90,3 +93,4 @@ services:
 volumes:
   moe_postgres_data:
   moe_redis_data:
+  moe_media:
