@@ -204,7 +204,7 @@ export function SongPickScreen({ route, navigation }: Props) {
     if (!picked || busy) return;
     const clean = name.trim();
     if (!clean) {
-      setStatus('Escribe tu nombre para entrar a la lista');
+      setStatus('Falta tu nombre');
       return;
     }
     setBusy(true);
@@ -510,10 +510,10 @@ export function SongPickScreen({ route, navigation }: Props) {
             <Text style={styles.confirmPreviewTitle} numberOfLines={2}>{cleanSongTitle(picked.title)}</Text>
           </View>
 
-          <Text style={styles.modeLabel}>TU NOMBRE EN PANTALLA</Text>
+          <Text style={styles.namePrompt}>Escribe tu nombre para entrar a la lista</Text>
           <TextInput
             style={styles.singerInput}
-            placeholder="Nombre o apodo del cantante"
+            placeholder="Nombre o apodo"
             placeholderTextColor={colors.inkFaint}
             value={name}
             onChangeText={setName}
@@ -694,6 +694,7 @@ const styles = StyleSheet.create({
   confirmPreview: { marginHorizontal: spacing.xl, marginTop: spacing.md, height: 150, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'rgba(199,243,0,0.4)', justifyContent: 'flex-end', padding: spacing.sm, overflow: 'hidden' },
   confirmPreviewTitle: { color: colors.ink, fontSize: 13, backgroundColor: 'rgba(12,14,16,0.7)', alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2 },
   singerInput: { marginHorizontal: spacing.xl, marginTop: spacing.xs, backgroundColor: colors.bg, borderBottomWidth: 2, borderBottomColor: colors.lime, color: colors.ink, fontSize: 15, fontWeight: '700', paddingVertical: 8, paddingHorizontal: 12 },
+  namePrompt: { color: colors.ink, fontSize: 17, fontWeight: '800', marginHorizontal: spacing.xl, marginTop: spacing.md },
   modeLabel: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1, marginHorizontal: spacing.xl, marginTop: spacing.md },
   modeRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
   modeBtn: { flex: 1, borderWidth: 1, paddingVertical: spacing.sm, alignItems: 'center' },
