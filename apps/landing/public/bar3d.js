@@ -44,7 +44,8 @@ const TABLE_SPOTS = {
 const BOOTH_BACKS = [-5.42, -3.5, -1.58, 0.34];
 const BOOTH_TABLES = [[2.7, -2.54], [2.7, -4.46]];   // plus Mesa 8
 const SMALL_TABLES = [[-2.15, -2.8], [-2.15, -1.35]];             // along the quilted wall
-const CORNER_TABLE = [-2.3, 0.55];
+const CORNER_TABLE = [-2.88, 0.34];       // up against the slanted wall
+const CORNER_TURN = Math.atan2(1.1, 0.75); // square to that wall
 const STOOL_Z = [2.55, 3.25, 3.95, 4.65, 5.35, 6.05, 6.75];
 const BARRA_STOOLS = { 1: 1, 2: 4 };     // "Barra N" → index into STOOL_Z
 
@@ -104,9 +105,9 @@ const BLOCKS = [
   [2.0, 3.5, -5.49, 0.41],               // double sofas
   [2.1, 3.5, 1.35, 2.0],                 // pillar at the end of the bar
   [-1.8, 2.36, -7.5, -6.05],             // stage
-  [-5.4, -4.6, 0.6, 5.6],                // sofa in the nook
-  [-4.6, -3.95, 0.6, 1.15], [-4.6, -3.95, 5.05, 5.6],
-  [-4.3, -3.6, 1.85, 4.15],              // long table
+  [-5.4, -4.6, 1.43, 4.77],              // sofa in the nook
+  [-4.6, -3.95, 1.43, 1.98], [-4.6, -3.95, 4.22, 4.77],
+  [-4.3, -3.6, 2.3, 3.9],                // long table
 ];
 // Tables with their stools: [x, z, radius].
 const ROUNDS = [
@@ -535,15 +536,16 @@ export async function initBarScene(container) {
     [-0.56, 0.56].forEach((u) => sofa(1.08, ...onSofa(u, 0.03), ry));
     [-0.8, 0, 0.8].forEach((u) => shade(...onSofa(u, 0.35), 1.1));
   }
-  sofa(4.9, -5.37, 3.1, Math.PI / 2);
-  sofa(1.35, -4.62, 0.63, 0);
-  sofa(1.35, -4.62, 5.57, Math.PI);
-  box(0.66, 0.06, 2.25, M.wood, -3.95, 0.75, 3.0);
-  [2.1, 3.9].forEach((z) => {
+  // the couch takes about two thirds of the nook's wall
+  sofa(3.27, -5.37, 3.1, Math.PI / 2);
+  sofa(1.35, -4.62, 1.45, 0);
+  sofa(1.35, -4.62, 4.75, Math.PI);
+  box(0.66, 0.06, 1.6, M.wood, -3.95, 0.75, 3.1);
+  [2.5, 3.7].forEach((z) => {
     box(0.5, 0.72, 0.07, M.legs, -3.95, 0.36, z);
     shade(-3.95, z, 1.2);
   });
-  [2.4, 3.5].forEach((z) => cyl(0.04, 0.05, 0.16, M.gel, -3.95, 0.87, z, 10));
+  [2.75, 3.45].forEach((z) => cyl(0.04, 0.05, 0.16, M.gel, -3.95, 0.87, z, 10));
 
   // ---- the bar: green-lit counter, back bar, fridge and signs ----
   box(0.5, 1.06, 5.55, M.olive, 1.4, 0.53, 4.8);
@@ -782,7 +784,7 @@ export async function initBarScene(container) {
   });
   BOOTH_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.85 }));
   SMALL_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.6, d: 0.6, ottomans: [[0.05, -0.44], [0.4, 0.15]] }));
-  setTable(...CORNER_TABLE, Math.PI / 4, { ottomans: [[-0.45, 0.1], [0.45, -0.1]] });
+  setTable(...CORNER_TABLE, CORNER_TURN, { ottomans: [[-0.45, 0.1], [0.45, -0.1]] });
   {
     const ry = Math.atan2(SOFA.out[0], SOFA.out[1]);
     [-0.52, 0.52].forEach((u) => {
