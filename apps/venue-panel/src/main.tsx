@@ -1,10 +1,12 @@
-import React, { Component, type ErrorInfo, type ReactNode } from 'react';
+import React, { Component, Suspense, lazy, type ErrorInfo, type ReactNode } from 'react';
 import ReactDOM from 'react-dom/client';
 import { GoogleOAuthProvider } from '@react-oauth/google';
-import { App } from './App';
 import { BoardPage } from './pages/BoardPage';
 import { BrandMark } from './components/BrandMark';
 import './theme.css';
+
+// Loaded on demand so the bar's TV never downloads the staff panel.
+const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean; error: string }> {
   state = { hasError: false, error: '' };
@@ -47,7 +49,9 @@ const root = isBoard ? (
   <BoardPage venueId={boardVenue} />
 ) : (
   <GoogleOAuthProvider clientId="720746121278-rju7laells5hi8hakcl3uc0og00b45eg.apps.googleusercontent.com">
-    <App />
+    <Suspense fallback={null}>
+      <App />
+    </Suspense>
   </GoogleOAuthProvider>
 );
 

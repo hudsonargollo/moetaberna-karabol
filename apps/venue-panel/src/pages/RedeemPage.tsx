@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Check, Search } from 'lucide-react';
 import { api, type RewardRedemption } from '../lib/api';
 
 const TIER_LABEL: Record<RewardRedemption['tier'], string> = {
@@ -34,57 +35,61 @@ export function RedeemPage() {
   }
 
   return (
-    <div className="page">
+    <div className="page page-narrow">
       <div className="page-head">
         <div>
           <p className="page-eyebrow">Canjes</p>
           <h1>Canjear un premio</h1>
+          <p className="page-sub">Escanea el QR del cliente o escribe su código y presiona Enter.</p>
         </div>
       </div>
 
       <div className="card">
-        <div className="field-row">
+        <div className="field-row redeem-form">
           <input
+            className="redeem-input"
+            aria-label="Código del premio"
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
             placeholder="Escanea o escribe el código"
             value={qrCode}
             onChange={(e) => setQrCode(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && lookup()}
-            style={{ flex: 1, minWidth: 220 }}
           />
           <button className="btn" onClick={lookup} disabled={!qrCode.trim()}>
-            Buscar
+            <Search aria-hidden="true" /> Buscar
           </button>
         </div>
       </div>
 
-      {error && <p className="msg-error">{error}</p>}
+      {error && <p className="msg-error" role="alert">{error}</p>}
 
+      <div aria-live="polite">
       {redemption && (
-        <div className="card">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-            <strong style={{ fontSize: '1.05rem' }}>{redemption.user.displayName ?? 'Cliente'}</strong>
-            <span className={`pill ${redemption.tier.toLowerCase()}`}>
-              {TIER_LABEL[redemption.tier]} · {redemption.discountPercent}% de descuento
-            </span>
-          </div>
+        <div className="card redeem-result">
+          <strong style={{ fontSize: '1.25rem' }}>{redemption.user.displayName ?? 'Cliente'}</strong>
+          <span className="redeem-percent">{redemption.discountPercent}%</span>
+          <span className={`pill ${redemption.tier.toLowerCase()}`}>{TIER_LABEL[redemption.tier]} · de descuento</span>
           {redemption.posDiscountId ? (
-            <p style={{ color: 'var(--ink-soft)', marginBottom: 14 }}>
+            <p style={{ color: 'var(--ink-soft)', marginTop: 16 }}>
               Aplica el descuento de Loyverse id: <code style={{ fontFamily: 'var(--font-mono)' }}>{redemption.posDiscountId}</code>
             </p>
           ) : (
-            <p style={{ color: 'var(--ink-soft)', marginBottom: 14 }}>
+            <p style={{ color: 'var(--ink-soft)', marginTop: 16 }}>
               Sin descuento del POS — aplica {redemption.discountPercent}% a mano.
             </p>
           )}
           {redemption.redeemedAt ? (
-            <p className="empty-state">Ya canjeado el {new Date(redemption.redeemedAt).toLocaleString('es-BO')}</p>
+            <p className="msg-success">Ya canjeado el {new Date(redemption.redeemedAt).toLocaleString('es-BO')}</p>
           ) : (
             <button className="btn" onClick={redeem}>
-              Marcar canjeado
+              <Check aria-hidden="true" /> Marcar canjeado
             </button>
           )}
         </div>
       )}
+      </div>
     </div>
   );
 }

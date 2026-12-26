@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Building2, Gift, ListMusic, LogOut, MonitorPlay, Tv, Users } from 'lucide-react';
+import './staff.css';
 import { Login } from './pages/Login';
 import { QueueDashboard } from './pages/QueueDashboard';
 import { RedeemPage } from './pages/RedeemPage';
@@ -63,25 +65,25 @@ export function App() {
       <nav className="topbar">
         <BrandMark />
         {isSuperAdmin && (
-          <button className="tab-btn" onClick={() => setTab('admin')} disabled={tab === 'admin'}>
-            Sedes
+          <button className="tab-btn" onClick={() => setTab('admin')} aria-current={tab === 'admin' ? 'page' : undefined}>
+            <Building2 aria-hidden="true" /> Sedes
           </button>
         )}
-        <button className="tab-btn" onClick={() => setTab('queue')} disabled={tab === 'queue'}>
-          La Lista
+        <button className="tab-btn" onClick={() => setTab('queue')} aria-current={tab === 'queue' ? 'page' : undefined}>
+          <ListMusic aria-hidden="true" /> La Lista
         </button>
-        <button className="tab-btn" onClick={() => setTab('pantallas')} disabled={tab === 'pantallas'}>
-          Pantallas
+        <button className="tab-btn" onClick={() => setTab('pantallas')} aria-current={tab === 'pantallas' ? 'page' : undefined}>
+          <MonitorPlay aria-hidden="true" /> Pantallas
         </button>
-        <button className="tab-btn" onClick={() => setTab('clientes')} disabled={tab === 'clientes'}>
-          Clientes
+        <button className="tab-btn" onClick={() => setTab('clientes')} aria-current={tab === 'clientes' ? 'page' : undefined}>
+          <Users aria-hidden="true" /> Clientes
         </button>
-        <button className="tab-btn" onClick={() => setTab('redeem')} disabled={tab === 'redeem'}>
-          Canjes
+        <button className="tab-btn" onClick={() => setTab('redeem')} aria-current={tab === 'redeem' ? 'page' : undefined}>
+          <Gift aria-hidden="true" /> Canjes
         </button>
         {activeVenueId && (
           <a className="tab-btn board-link" href={`/board?venue=${activeVenueId}`} target="_blank" rel="noreferrer">
-            📺 Tablero TV ↗
+            <Tv aria-hidden="true" /> Tablero TV ↗
           </a>
         )}
         {venues.length > 1 && !claims?.venueId && (
@@ -94,9 +96,10 @@ export function App() {
         <span style={{ flex: 1 }} />
         <span className="venue-chip">{roleChip}</span>
         <button className="tab-btn" onClick={logout}>
-          Salir
+          <LogOut aria-hidden="true" /> Salir
         </button>
       </nav>
+      <main>
       {tab === 'admin' && isSuperAdmin ? (
         <AdminPage />
       ) : tab === 'clientes' ? (
@@ -122,6 +125,7 @@ export function App() {
       ) : (
         <RedeemPage />
       )}
+      </main>
     </div>
   );
 }

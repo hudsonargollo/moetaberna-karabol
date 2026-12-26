@@ -1,8 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import {
+  ArrowLeftRight, Check, ChevronDown, ChevronUp, GripVertical, Mic, Pencil, Play, Plus,
+  RefreshCw, SkipForward, Swords, Trash2, Users,
+} from 'lucide-react';
 import { SocketEvent, MIN_VOTERS_FOR_REWARD, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
 import { api, type BallotEntry, type ManagedEntry, type ManagedSinger, type ManagedTable } from '../lib/api';
 import { getSocket } from '../lib/socket';
 import { SongSearch } from '../components/SongSearch';
+import { Drawer } from '../components/Drawer';
+import { ConfirmButton } from '../components/ConfirmButton';
 
 type Mode = 'SOLO' | 'DUO' | 'BATTLE';
 
@@ -121,6 +128,9 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
     socket.on(SocketEvent.VOTE_OPEN, onState);
     socket.on(SocketEvent.VOTE_FINAL, onState);
     socket.on(SocketEvent.VOTE_UPDATE, onVote);
+    // The socket outlives this tab, so read its state rather than wait for a
+    // 'connect' that already happened.
+    setLive(socket.connected);
     socket.on('connect', () => setLive(true));
     socket.on('disconnect', () => setLive(false));
 
@@ -208,9 +218,11 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
   function slotAt(y: number) {
     const nodes = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[data-row]') ?? []);
     if (!nodes.length) return -1;
+    // offsetTop ignores the transform of a row still animating into place, so the
+    // drag never chases its own animation.
+    const top = listRef.current!.getBoundingClientRect().top;
     for (let i = 0; i < nodes.length; i++) {
-      const rect = nodes[i].getBoundingClientRect();
-      if (y < rect.top + rect.height / 2) return i;
+      if (y < top + nodes[i].offsetTop + nodes[i].offsetHeight / 2) return i;
     }
     return nodes.length - 1;
   }
@@ -290,6 +302,7 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
     : 0;
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="page">
       <div className="queue-head">
         <div>
@@ -297,22 +310,21 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
           <h1>La Lista</h1>
           <p className="queue-sub">
             {rows.length} {rows.length === 1 ? 'canción en espera' : 'canciones en espera'}
-            {playing ? ` · sonando ${playing.title}` : ' · escenario libre'}
             <span className={`live-dot ${live ? 'on' : ''}`}>{live ? 'en vivo' : 'sin conexión'}</span>
           </p>
         </div>
         <div className="field-row">
           <button className="btn btn-ghost" onClick={refresh} disabled={busy === 'refresh'}>
-            ↻ Actualizar
+            <RefreshCw aria-hidden="true" /> Actualizar
           </button>
-          <button className="btn" onClick={() => setShowAdd((v) => !v)} disabled={showAdd}>
-            {showAdd ? 'Ocultar' : '＋ Añadir canción'}
+          <button className="btn" onClick={() => setShowAdd(true)}>
+            <Plus aria-hidden="true" /> Añadir canción
           </button>
         </div>
       </div>
 
-      {error && <p className="msg-error">{error}</p>}
-      {notice && <p className="msg-success">{notice}</p>}
+      {error && !showAdd && <p className="msg-error" role="alert">{error}</p>}
+      <div role="status">{notice && <p className="msg-success toast">{notice}</p>}</div>
 
       <datalist id="moe-singers">
         {singerOptions.map((name) => (
@@ -321,55 +333,81 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
       </datalist>
 
       {showAdd && (
-        <AddSongCard
-          venueId={venueId}
-          tables={tables}
-          busy={busy === 'add'}
-          onAdded={() => {
-            setShowAdd(false);
-            flash('Canción añadida a la lista');
-          }}
-          run={(fn) => run('add', fn)}
-        />
+        <Drawer title="Añadir a la lista" onClose={() => setShowAdd(false)}>
+          {error && <p className="msg-error" role="alert">{error}</p>}
+          <AddSongCard
+            venueId={venueId}
+            tables={tables}
+            busy={busy === 'add'}
+            onAdded={() => {
+              setShowAdd(false);
+              flash('Canción añadida a la lista');
+            }}
+            run={(fn) => run('add', fn)}
+          />
+        </Drawer>
       )}
 
-      <div className="card">
+      <div className="queue-grid">
+      <div className="queue-stage">
+      <div className={`card ${playing ? 'is-live' : ''}`}>
         <h2>Sonando ahora</h2>
         {playing ? (
           <div className="queue-playing">
             <div className="queue-playing-main">
               <p className="queue-playing-title">{playing.title}</p>
               <p className="queue-playing-meta">
-                🎤 {playing.singerName || 'Cantante'} · {label(playing)} ·{' '}
+                <Mic aria-hidden="true" /> {playing.singerName || 'Cantante'} · {label(playing)} ·{' '}
                 {MODES.find((m) => m.value === playing.mode)?.label ?? 'Solo'}
               </p>
             </div>
-            <div className="field-row">
-              <button className="btn" onClick={() => run('complete', () => api.completeSong(venueId, playing.id), 'Completada — la sala tiene 60s para votar')}>
-                ✔ Completar
+            <div className="stage-actions">
+              <button className="btn btn-main" disabled={busy !== null} onClick={() => run('complete', () => api.completeSong(venueId, playing.id), 'Completada — la sala tiene 60s para votar')}>
+                <Check aria-hidden="true" /> Completar
               </button>
-              <button className="btn btn-ghost" onClick={() => run('skip', () => api.skipSong(venueId, playing.id), 'Saltada')}>
-                ⏭ Saltar
-              </button>
+              <ConfirmButton
+                key={playing.id}
+                className="btn btn-ghost"
+                label="Saltar la canción que suena"
+                confirmLabel="¿Saltar?"
+                disabled={busy !== null}
+                onConfirm={() => run('skip', () => api.skipSong(venueId, playing.id), 'Saltada')}
+              >
+                <SkipForward aria-hidden="true" /> Saltar
+              </ConfirmButton>
               <button
                 className="btn btn-ghost"
+                aria-expanded={openRow?.id === playing.id}
                 onClick={() => setOpenRow(openRow?.id === playing.id ? null : { mode: 'edit', id: playing.id })}
               >
-                ✎ Corregir
+                <Pencil aria-hidden="true" /> Corregir
               </button>
             </div>
           </div>
         ) : (
-          <div className="field-row" style={{ alignItems: 'center' }}>
-            <p className="empty-state" style={{ flex: 1 }}>
+          <div className="queue-idle">
+            <p className="empty-state">
               {ballot
                 ? 'Escenario en pausa: la sala está votando lo que acaba de sonar.'
                 : 'Nadie en el escenario. El botón arranca la lista con la canción que esté arriba.'}
             </p>
             <button className="btn" onClick={() => run('advance', () => api.advanceQueue(venueId), '¡Que suba el siguiente!')}>
-              ▶ Seguir con la lista
+              <Play aria-hidden="true" /> Seguir con la lista
             </button>
           </div>
+        )}
+        {playing && openRow?.id === playing.id && openRow.mode === 'edit' && (
+          <EditSongForm
+            key={playing.id}
+            entry={playing}
+            busy={busy === `edit:${playing.id}`}
+            onCancel={() => setOpenRow(null)}
+            onSave={(payload) =>
+              run(`edit:${playing.id}`, () => api.editSong(venueId, playing.id, payload), 'Canción actualizada').then((ok) => {
+                if (ok) setOpenRow(null);
+              })
+            }
+          />
         )}
       </div>
 
@@ -380,7 +418,7 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
             <div className="queue-playing-main">
               <p className="queue-playing-title">{ballot.entry.title}</p>
               <p className="queue-playing-meta">
-                🎤 {ballot.entry.requestedBy?.displayName || ballot.entry.guestName || 'Cantante'} · {label(ballot.entry)}
+                <Mic aria-hidden="true" /> {ballot.entry.requestedBy?.displayName || ballot.entry.guestName || 'Cantante'} · {label(ballot.entry)}
               </p>
             </div>
             <span className={`ballot-clock ${ballotSeconds <= 10 ? 'urgent' : ''}`}>{ballotSeconds}s</span>
@@ -418,26 +456,37 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
               className="btn btn-ghost"
               onClick={() => run('advance', () => api.advanceQueue(venueId), 'Votación cerrada — siguiente en subir')}
             >
-              ⏭ Cerrar votación y seguir
+              <SkipForward aria-hidden="true" /> Cerrar votación y seguir
             </button>
           </div>
         </div>
       )}
+      </div>
 
-      <div className="card">
+      <div className="card queue-wait">
         <h2>En espera ({rows.length})</h2>
         {!rows.length ? (
           <p className="empty-state">La lista está vacía. Añade la primera canción o espera a que escaneen el QR.</p>
         ) : (
           <>
-            <p className="queue-hint">Arrastra desde ⠿ para cambiar el orden · o usa ▲▼ · lo de arriba es lo que suena después.</p>
+            <p className="queue-hint">Arrastra o usa las flechas para cambiar el orden. Lo de arriba es lo que suena después.</p>
             <div
               className="queue-list"
               ref={listRef}
               onPointerMove={listMove}
             >
+              <AnimatePresence initial={false}>
               {rows.map((entry, i) => (
-                <div key={entry.id} className={`queue-row ${dragId === entry.id ? 'dragging' : ''}`} data-row={entry.id}>
+                <motion.div
+                  key={entry.id}
+                  layout="position"
+                  initial={{ opacity: 0, y: -8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, x: 24 }}
+                  transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                  className={`queue-row ${dragId === entry.id ? 'dragging' : ''}`}
+                  data-row={entry.id}
+                >
                   <div className="queue-row-main">
                     <button
                       type="button"
@@ -446,7 +495,7 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
                       aria-label={`Reordenar ${entry.title}`}
                       onPointerDown={(e) => gripDown(e, entry.id)}
                     >
-                      ⠿
+                      <GripVertical aria-hidden="true" />
                     </button>
                     <span className={`queue-rank ${i === 0 ? 'next' : ''}`}>
                       {i + 1}
@@ -455,54 +504,40 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
                     <div className="queue-text">
                       <span className="queue-title">{entry.title}</span>
                       <span className="queue-meta">
-                        <span className="q-chip">🎤 {entry.singerName || 'Cantante'}</span>
+                        <span className="q-chip"><Mic aria-hidden="true" /> {entry.singerName || 'Cantante'}</span>
                         <span className="q-chip table">{label(entry)}</span>
                         {entry.mode !== 'SOLO' && (
                           <span className={`q-chip mode ${entry.mode.toLowerCase()}`}>
-                            {entry.mode === 'BATTLE' ? '⚔ BATTLE' : '👥 DÚO'}
+                            {entry.mode === 'BATTLE' ? <Swords aria-hidden="true" /> : <Users aria-hidden="true" />}
+                            {entry.mode === 'BATTLE' ? 'Battle' : 'Dúo'}
                           </span>
                         )}
                       </span>
                     </div>
                     <span className="queue-eta">{entry.eta || `~${(i + 1) * 4} min`}</span>
                     <div className="queue-actions">
-                      <button type="button" className="q-btn" title="Subir" disabled={i === 0 || busy !== null} onClick={() => nudge(entry.id, -1)}>
-                        ▲
+                      <button type="button" className="icon-btn" title="Subir" aria-label={`Subir: ${entry.title}`} disabled={i === 0 || busy !== null} onClick={() => nudge(entry.id, -1)}>
+                        <ChevronUp aria-hidden="true" />
                       </button>
-                      <button
-                        type="button"
-                        className="q-btn"
-                        title="Bajar"
-                        disabled={i === rows.length - 1 || busy !== null}
-                        onClick={() => nudge(entry.id, 1)}
-                      >
-                        ▼
+                      <button type="button" className="icon-btn" title="Bajar" aria-label={`Bajar: ${entry.title}`} disabled={i === rows.length - 1 || busy !== null} onClick={() => nudge(entry.id, 1)}>
+                        <ChevronDown aria-hidden="true" />
                       </button>
-                      <button
-                        type="button"
-                        className="q-btn"
-                        title="Cambiar mesa o cantante"
-                        onClick={() => setOpenRow(openRow?.id === entry.id && openRow.mode === 'assign' ? null : { mode: 'assign', id: entry.id })}
-                      >
-                        ⇄
+                      <button type="button" className="icon-btn" title="Cambiar mesa o cantante" aria-label={`Cambiar mesa o cantante: ${entry.title}`} aria-expanded={openRow?.id === entry.id && openRow.mode === 'assign'} onClick={() => setOpenRow(openRow?.id === entry.id && openRow.mode === 'assign' ? null : { mode: 'assign', id: entry.id })}>
+                        <ArrowLeftRight aria-hidden="true" />
                       </button>
-                      <button
-                        type="button"
-                        className="q-btn"
-                        title="Editar canción"
-                        onClick={() => setOpenRow(openRow?.id === entry.id && openRow.mode === 'edit' ? null : { mode: 'edit', id: entry.id })}
-                      >
-                        ✎
+                      <button type="button" className="icon-btn" title="Editar canción" aria-label={`Editar canción: ${entry.title}`} aria-expanded={openRow?.id === entry.id && openRow.mode === 'edit'} onClick={() => setOpenRow(openRow?.id === entry.id && openRow.mode === 'edit' ? null : { mode: 'edit', id: entry.id })}>
+                        <Pencil aria-hidden="true" />
                       </button>
-                      <button
-                        type="button"
-                        className="q-btn danger"
-                        title="Quitar de la lista"
+                      <span className="gap" />
+                      <ConfirmButton
+                        className="icon-btn"
+                        label={`Quitar de la lista: ${entry.title}`}
+                        confirmLabel="¿Quitar?"
                         disabled={busy !== null}
-                        onClick={() => run(`remove:${entry.id}`, () => api.removeSong(venueId, entry.id), 'Fuera de la lista')}
+                        onConfirm={() => run(`remove:${entry.id}`, () => api.removeSong(venueId, entry.id), 'Fuera de la lista')}
                       >
-                        ✕
-                      </button>
+                        <Trash2 aria-hidden="true" />
+                      </ConfirmButton>
                     </div>
                   </div>
 
@@ -533,13 +568,16 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
                       }
                     />
                   )}
-                </div>
+                </motion.div>
               ))}
+              </AnimatePresence>
             </div>
           </>
         )}
       </div>
+      </div>
     </div>
+    </MotionConfig>
   );
 }
 
@@ -590,8 +628,7 @@ function AddSongCard({
   }
 
   return (
-    <div className="card">
-      <h2>Añadir a la lista</h2>
+    <div>
       <p className="queue-hint">Para el que llegó sin celular y te lo pidió de palabra.</p>
 
       <div className="field-grid" style={{ marginBottom: 14 }}>
