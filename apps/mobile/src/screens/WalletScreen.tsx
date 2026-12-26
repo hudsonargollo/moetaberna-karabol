@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
 import { FlatList, Image, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -31,6 +32,7 @@ export function WalletScreen() {
   return (
     <FlatList
       style={styles.screen}
+      {...surface('wall')}
       contentContainerStyle={styles.list}
       data={items}
       keyExtractor={(item) => item.id}

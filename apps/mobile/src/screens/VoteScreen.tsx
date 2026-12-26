@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -93,9 +94,9 @@ export function VoteScreen({ route, navigation }: Props) {
   const chosen = open?.myVote ?? 0;
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...surface('wall')}>
       <View style={styles.header}>
-        <Text style={styles.title}>{entry && closed ? 'Votación cerrada' : 'Vota'}</Text>
+        <Text style={styles.title} {...surface('title')}>{entry && closed ? 'Votación cerrada' : 'Vota'}</Text>
       </View>
 
       {!entry ? (
@@ -181,7 +182,7 @@ const styles = StyleSheet.create({
     borderColor: colors.line,
     backgroundColor: colors.surface2,
   },
-  optionPicked: { borderColor: colors.lime, backgroundColor: 'rgba(199,243,0,0.12)' },
+  optionPicked: { borderColor: colors.lime, backgroundColor: 'rgba(242,172,58,0.12)' },
   optionEmoji: { fontSize: 30 },
   optionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 0.4, fontWeight: '700', textAlign: 'center' },
   optionLabelPicked: { color: colors.lime },

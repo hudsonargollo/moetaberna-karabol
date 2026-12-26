@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
 import { Image, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../components/Text';
@@ -149,7 +150,7 @@ export function AuthScreen({ navigation }: Props) {
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Image source={karabol.wordmark} style={styles.brand} resizeMode="contain" />
         <View style={styles.headBlock}>
-          <Text style={styles.title}>Crea tu cuenta</Text>
+          <Text style={styles.title} {...surface('title')}>Crea tu cuenta</Text>
           <Text style={styles.sub}>Con este nombre te llaman al escenario.</Text>
         </View>
 

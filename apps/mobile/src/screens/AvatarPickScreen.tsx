@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -56,7 +57,7 @@ export function AvatarPickScreen({ navigation }: Props) {
   return (
     <Screen>
       <View>
-        <Text style={styles.title}>
+        <Text style={styles.title} {...surface('title')}>
           {name ? `Hola, ${name}.\n` : ''}¿Con qué cara sales en la pantalla?
         </Text>
         <Text style={styles.sub}>Sin foto, el tablero muestra tus iniciales.</Text>

@@ -1,9 +1,10 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { singerInitials } from '@karaokebo/shared';
+import { singerInitials, color } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type QueueEntry } from '../lib/api';
 import { authStore } from '../lib/authStore';
@@ -78,14 +79,14 @@ export function HomeScreen({ route, navigation }: Props) {
   }
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...surface('wall')}>
       <RoomBackdrop />
 
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <AvatarBlock photo={photo} label={singerInitials(name)} accent={colors.lime} size={48} />
           <View>
-            <Text style={styles.greeting}>Hola, {name}</Text>
+            <Text style={styles.greeting} {...surface('title')}>Hola, {name}</Text>
           </View>
         </View>
       </View>
@@ -121,7 +122,7 @@ export function HomeScreen({ route, navigation }: Props) {
         </Pressable>
       )}
 
-      <Pressable accessibilityRole="button" style={styles.pickCta} onPress={() => openPicker('solo')}>
+      <Pressable accessibilityRole="button" style={styles.pickCta} {...surface('cut')} onPress={() => openPicker('solo')}>
         <Text style={styles.pickCtaIcon}>🎶</Text>
         <View style={{ flex: 1 }}>
           <Text style={styles.pickCtaTitle}>ELEGIR CANCIÓN</Text>
@@ -167,7 +168,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     backgroundColor: colors.surface2,
     borderWidth: 1,
-    borderColor: 'rgba(46,230,255,0.35)',
+    borderColor: 'rgba(134,189,176,0.35)',
     padding: spacing.md,
     flexDirection: 'row',
     gap: spacing.md,
@@ -181,15 +182,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
     marginHorizontal: spacing.xl,
     marginTop: spacing.md,
-    backgroundColor: colors.lime,
+    backgroundColor: color.gold,
     padding: spacing.md,
     flexDirection: 'row',
     gap: spacing.md,
     alignItems: 'center',
   },
   pickCtaIcon: { width: 40, fontSize: 30, lineHeight: 36, textAlign: 'center' },
-  pickCtaTitle: { color: colors.limeInk, fontSize: 18, fontWeight: '800', lineHeight: 20 },
-  pickCtaArrow: { color: colors.limeInk, fontSize: 24, fontWeight: '800' },
+  pickCtaTitle: { color: color.onAccent, fontSize: 18, fontWeight: '800', lineHeight: 20 },
+  pickCtaArrow: { color: color.onAccent, fontSize: 24, fontWeight: '800' },
   dualRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.sm },
   dualBtn: { flex: 1, paddingHorizontal: spacing.sm },
 });

@@ -3,7 +3,7 @@ import { StyleSheet, Text as RNText, TextInput as RNTextInput, type TextInputPro
 import { fonts } from '../theme';
 
 // Every string in the app goes through these two, so the brand fonts apply in
-// one place: Baloo 2 for titles and big numbers (20px up), Manrope for the rest.
+// one place: Oswald for titles and big numbers (20px up), Manrope for the rest.
 function familyFor(style: TextProps['style']) {
   const flat = StyleSheet.flatten(style) ?? {};
   if (flat.fontFamily && flat.fontFamily !== 'System') return flat.fontFamily;
@@ -11,7 +11,10 @@ function familyFor(style: TextProps['style']) {
 }
 
 export function Text({ style, ...rest }: TextProps) {
-  return <RNText {...rest} style={[style, { fontFamily: familyFor(style) }]} />;
+  const family = familyFor(style);
+  // Oswald's regular weight is not loaded: titles are at least semibold.
+  const weight = family && family === fonts.display && !StyleSheet.flatten(style)?.fontWeight ? ('600' as const) : undefined;
+  return <RNText {...rest} style={[style, { fontFamily: family }, weight && { fontWeight: weight }]} />;
 }
 
 export const TextInput = forwardRef<RNTextInput, TextInputProps>(function TextInput({ style, ...rest }, ref) {

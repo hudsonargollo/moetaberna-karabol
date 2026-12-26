@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../components/Text';
@@ -610,7 +611,7 @@ export function TableJoinScreen({ navigation }: Props) {
 
         {step === 'pick' && (
           <>
-            <Text style={styles.title}>Elige tu{'\n'}mesa</Text>
+            <Text style={styles.title} {...surface('title')}>Elige tu{'\n'}mesa</Text>
 
             <View style={styles.venueRow}>
               <Text style={styles.venueLine}>
@@ -669,7 +670,7 @@ export function TableJoinScreen({ navigation }: Props) {
 
         {step === 'scan' && (
           <>
-            <Text style={styles.title}>Escanea el{'\n'}QR</Text>
+            <Text style={styles.title} {...surface('title')}>Escanea el{'\n'}QR</Text>
 
             <View style={styles.frame}>
               {Platform.OS === 'web' ? (
@@ -703,7 +704,7 @@ export function TableJoinScreen({ navigation }: Props) {
 
         {step === 'seating' && (
           <>
-            <Text style={styles.title}>
+            <Text style={styles.title} {...surface('title')}>
               {storedName ? `${storedName},\nesto es todo.` : 'Ya casi\nestás dentro.'}
             </Text>
             <View style={styles.seatCard}>
@@ -717,7 +718,7 @@ export function TableJoinScreen({ navigation }: Props) {
 
         {step === 'name' && (
           <>
-            <Text style={styles.title}>¿Cómo te{'\n'}llamas?</Text>
+            <Text style={styles.title} {...surface('title')}>¿Cómo te{'\n'}llamas?</Text>
             <Text style={styles.sub}>
               Es el nombre que aparece en la pantalla del bar cuando subes a cantar.
             </Text>

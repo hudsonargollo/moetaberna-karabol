@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -70,7 +71,7 @@ export function ProfileScreen({ route, navigation }: Props) {
   }
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...surface('wall')}>
       <View style={styles.banner}>
         <Image source={karabol.bar} style={styles.bannerImg} resizeMode="cover" />
       </View>

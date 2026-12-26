@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text, TextInput } from '../components/Text';
@@ -40,7 +41,7 @@ export function WhatsAppScreen({ navigation }: Props) {
   return (
     <Screen>
       <View>
-        <Text style={styles.title}>Tu WhatsApp</Text>
+        <Text style={styles.title} {...surface('title')}>Tu WhatsApp</Text>
         <Text style={styles.sub}>
           Para avisarte cuando ganes un premio o llegue la próxima noche de open mic. No lo compartimos con nadie.
         </Text>

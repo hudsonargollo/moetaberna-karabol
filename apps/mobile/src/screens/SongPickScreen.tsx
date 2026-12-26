@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Image, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -372,7 +373,7 @@ export function SongPickScreen({ route, navigation }: Props) {
   const showPopular = !typing && (popular?.length ?? 0) > 0;
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...surface('wall')}>
       {step === 'search' && <RoomBackdrop scrim={0.66} />}
       {step === 'pitch' && <RoomBackdrop scrim={0.55} />}
 
@@ -413,7 +414,7 @@ export function SongPickScreen({ route, navigation }: Props) {
             size={duoSize}
             style={styles.searchDuo}
           />
-          <LinearGradient colors={['transparent', '#0b0b0e']} style={styles.duoFade} pointerEvents="none" />
+          <LinearGradient colors={['transparent', '#100c0a']} style={styles.duoFade} pointerEvents="none" />
           <View style={styles.searchWrap}>
             <View style={[styles.searchBar, !searchFocused && styles.searchBarIdle]}>
               <ThreeInputGlow />
@@ -717,7 +718,7 @@ const styles = StyleSheet.create({
   duoFade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 96, zIndex: 2 },
   searchBar: {
     borderRadius: radius.sm,
-    backgroundColor: '#161616',
+    backgroundColor: colors.surface,
     borderWidth: 2,
     borderColor: colors.lime,
     paddingVertical: 15,
@@ -789,8 +790,8 @@ const styles = StyleSheet.create({
   rowChannel: { color: colors.inkFaint, fontSize: 12 },
 
   confirmScroll: { paddingBottom: spacing.xl },
-  confirmPreview: { marginHorizontal: spacing.xl, marginTop: spacing.md, height: 150, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'rgba(199,243,0,0.4)', justifyContent: 'flex-end', padding: spacing.sm, overflow: 'hidden' },
-  confirmPreviewTitle: { color: colors.ink, fontSize: 13, backgroundColor: 'rgba(12,14,16,0.7)', alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2 },
+  confirmPreview: { marginHorizontal: spacing.xl, marginTop: spacing.md, height: 150, backgroundColor: colors.surface2, borderWidth: 1, borderColor: 'rgba(242,172,58,0.4)', justifyContent: 'flex-end', padding: spacing.sm, overflow: 'hidden' },
+  confirmPreviewTitle: { color: colors.ink, fontSize: 13, backgroundColor: 'rgba(16,12,10,0.7)', alignSelf: 'flex-start', paddingHorizontal: 6, paddingVertical: 2 },
   singerInput: { borderRadius: radius.sm, marginHorizontal: spacing.xl, marginTop: spacing.xs, backgroundColor: colors.bg, borderBottomWidth: 2, borderBottomColor: colors.lime, color: colors.ink, fontSize: 15, fontWeight: '700', paddingVertical: 8, paddingHorizontal: 12 },
   confirmNameLabel: { color: colors.ink, fontSize: 17, fontWeight: '800', marginHorizontal: spacing.xl, marginTop: spacing.md },
   modeLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1, marginHorizontal: spacing.xl, marginTop: spacing.md },

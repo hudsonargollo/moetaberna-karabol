@@ -1,35 +1,38 @@
-// Moe design system: the single source for colour, type, space, radius,
-// elevation and motion. The guest app imports it; the staff panel, TV board and
+// Moe design system, "sophisticated grunge": the single source for colour, type, space,
+// radius, elevation and motion. The guest app imports it; the staff panel, TV board and
 // landing read the CSS copy written by `scripts/build-design-tokens.mjs`.
 export const color = {
-  bg: '#0b0b0e',
-  surface1: '#141418',
-  surface2: '#1e1e24',
-  surface3: '#2a2a32',
-  ink: '#f5f5f7',
-  inkSoft: '#c4c4cc',
-  inkFaint: '#9a9aa6',
-  gold: '#ffd60a',
-  magenta: '#ff5c9a',
-  blue: '#6ea8ff',
-  success: '#34d399',
-  danger: '#ff6b7a',
+  bg: '#141110',
+  surface1: '#181412',
+  surface2: '#211c19',
+  surface3: '#2d2622',
+  ink: '#f4ead3',
+  inkSoft: '#d9ccb2',
+  inkFaint: '#b0a28c',
+  gold: '#ffb81c',
+  magenta: '#ff8a4c',
+  blue: '#86bdb0',
+  success: '#9cc474',
+  danger: '#ff7d6e',
   /** Edge of anything you can type in or tap: 3:1 on the page background. */
-  controlBorder: '#6b6b78',
+  controlBorder: '#8f8271',
   /** Text on gold, magenta, blue, success or danger fills. */
-  onAccent: '#0b0b0e',
+  onAccent: '#141110',
+  /** Second stop of the amber fill used on the main action and the active item. */
+  fire: '#f7861c',
+  /** Joining, battle and closing. Bone lettering on it. */
+  blood: '#a92a17',
 } as const;
 
 export const font = {
-  /** Titles and numbers. */
-  display: "'Baloo 2', ui-sans-serif, sans-serif",
+  /** Titles, names, numbers and buttons. */
+  display: "'Oswald', ui-sans-serif, sans-serif",
   /** Everything else. */
   body: "'Manrope', ui-sans-serif, system-ui, sans-serif",
   googleFontsUrl:
-    'https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap',
+    'https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap',
 } as const;
 
-/** [phone, desktop, TV] in px. */
 export const typeScale = {
   display: [36, 48, 96],
   title: [24, 32, 56],
@@ -41,11 +44,11 @@ export const typeScale = {
 
 export const space = [4, 8, 12, 16, 24, 32, 48, 64] as const;
 
-export const corner = { sm: 8, md: 12, lg: 20, full: 999 } as const;
+export const corner = { sm: 2, md: 3, lg: 3, full: 999 } as const;
 
 export const elevation = {
-  1: '0 4px 12px rgba(0, 0, 0, 0.35)',
-  2: '0 16px 40px rgba(0, 0, 0, 0.5)',
+  1: '0 8px 20px rgba(0, 0, 0, 0.35)',
+  2: '0 18px 40px rgba(0, 0, 0, 0.5)',
 } as const;
 
 export const motion = {

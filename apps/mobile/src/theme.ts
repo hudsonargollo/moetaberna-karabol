@@ -18,15 +18,15 @@ export const colors = {
   limeInk: color.onAccent,
   magenta: color.magenta,
   cyan: color.blue,
-  navy: '#123a6b',
-  purple: '#b07cff',
+  navy: '#2d2622',
+  purple: '#d9ccb2',
   silver: '#c7ccd3',
   bronze: '#c17a3f',
   danger: color.danger,
   success: color.success,
   controlBorder: color.controlBorder,
-  line: 'rgba(255,255,255,0.12)',
-  lineStrong: 'rgba(255,255,255,0.25)',
+  line: 'rgba(244,234,211,0.16)',
+  lineStrong: 'rgba(244,234,211,0.32)',
 };
 
 export const spacing = { xs: space[0], sm: space[1], md: space[2], lg: space[3], xl: space[4], xxl: space[5] };

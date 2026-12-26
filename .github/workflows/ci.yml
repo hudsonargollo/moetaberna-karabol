@@ -14,6 +14,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install --workspace=apps/api --workspace=packages/shared
+      - run: npm run build --workspace=packages/shared
       - run: npm run prisma:generate --workspace=apps/api
       - run: npm run build --workspace=apps/api
 
@@ -25,6 +26,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install --workspace=apps/venue-panel --workspace=packages/shared
+      - run: npm run build --workspace=packages/shared
       - run: npm run build --workspace=apps/venue-panel
 
   mobile-typecheck:
@@ -35,6 +37,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install --workspace=apps/mobile --workspace=packages/shared
+      - run: npm run build --workspace=packages/shared
       - run: npm run typecheck --workspace=apps/mobile
 
   dsp-service:

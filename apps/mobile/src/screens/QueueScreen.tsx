@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
 import { FlatList, Image, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
@@ -88,14 +89,14 @@ export function QueueScreen({ route, navigation }: Props) {
   const myTableLabel = (entries as any[]).find((e) => e.tableId === tableId)?.tableLabel as string | undefined;
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...surface('wall')}>
       {/* An empty list is still the bar: the crew waits behind the rows. */}
       <View pointerEvents="none" style={styles.hostBackdrop}>
         <Image source={pose.img} style={styles.hostFigure} resizeMode="contain" />
       </View>
       <View style={styles.layerContent}>
       <View style={styles.header}>
-        <Text style={styles.title}>
+        <Text style={styles.title} {...surface('title')}>
           La Lista <Text style={{ color: colors.lime }}>· {upcoming.length}</Text>
         </Text>
         <Text style={styles.sub}>{myTableLabel ?? 'Tu mesa'}</Text>

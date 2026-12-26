@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
 import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
@@ -36,7 +37,7 @@ export function LeaderboardScreen({ route }: Props) {
   const [queen, second, third, ...rest] = rows ?? [];
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} {...surface('wall')}>
       {/* The crew waits at the podium behind the standings. */}
       <View pointerEvents="none" style={styles.hostBackdrop}>
         <Image source={pose.img} style={styles.hostFigure} resizeMode="contain" />
@@ -122,7 +123,7 @@ const styles = StyleSheet.create({
   header: { padding: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.sm },
   tabs: { flexDirection: 'row', gap: 6 },
   tab: { flex: 1, minHeight: 44, justifyContent: 'center', alignItems: 'center', borderRadius: radius.sm, borderWidth: 1, borderColor: colors.controlBorder },
-  tabOn: { borderColor: colors.lime, backgroundColor: 'rgba(199,243,0,0.12)' },
+  tabOn: { borderColor: colors.lime, backgroundColor: 'rgba(242,172,58,0.12)' },
   tabText: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1, fontWeight: '700' },
   tabTextOn: { color: colors.lime },
   empty: { color: colors.inkFaint, fontSize: 14, textAlign: 'center', marginTop: spacing.xl },
@@ -144,8 +145,8 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface2,
   },
   podiumSlotTop: {
-    borderColor: 'rgba(199,243,0,0.5)',
-    backgroundColor: 'rgba(199,243,0,0.1)',
+    borderColor: 'rgba(242,172,58,0.5)',
+    backgroundColor: 'rgba(242,172,58,0.1)',
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
   },

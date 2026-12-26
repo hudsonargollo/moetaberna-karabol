@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
@@ -60,7 +61,7 @@ export function MessageSlider({ venueId }: Props) {
   if (!current) return null;
 
   return (
-    <View key={current.id} style={styles.card}>
+    <View key={current.id} style={styles.card} {...surface('wall')}>
       <Text style={styles.tag}>MENSAJE DEL BAR</Text>
       {current.kind === 'TEXT' ? (
         <Text style={styles.text} numberOfLines={3}>

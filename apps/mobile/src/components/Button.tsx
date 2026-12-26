@@ -1,6 +1,8 @@
 import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { color } from '@karaokebo/shared';
 import { Text } from './Text';
-import { colors, radius, spacing } from '../theme';
+import { surface } from '../lib/webStyles';
+import { colors, fonts, radius, spacing } from '../theme';
 
 type Props = {
   title: string;
@@ -17,7 +19,7 @@ type Props = {
 
 export function Button({ title, onPress, variant = 'primary', tone, disabled, loading, style, accessibilityLabel }: Props) {
   const isDisabled = disabled || loading;
-  const ink = variant === 'primary' ? colors.limeInk : tone ?? (variant === 'text' ? colors.inkSoft : colors.ink);
+  const ink = variant === 'primary' ? color.onAccent : variant === 'ghost' ? colors.ink : tone ?? colors.inkSoft;
   return (
     <Pressable
       onPress={onPress}
@@ -25,6 +27,7 @@ export function Button({ title, onPress, variant = 'primary', tone, disabled, lo
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
+      {...(variant === 'primary' && !isDisabled ? surface('cut') : null)}
       style={({ pressed }) => [
         styles.base,
         variant === 'primary' && styles.primary,
@@ -61,11 +64,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  primary: { backgroundColor: colors.lime },
-  ghost: { backgroundColor: 'transparent', borderWidth: 1, borderColor: colors.controlBorder },
+  // Amber for the one main action, a bone edge on dark for the rest.
+  primary: { backgroundColor: color.gold },
+  ghost: { backgroundColor: 'rgba(14,12,11,0.82)', borderWidth: 1.5, borderColor: colors.ink },
   textOnly: { minHeight: 44, paddingVertical: spacing.sm },
   disabled: { backgroundColor: colors.surface3, borderWidth: 1, borderColor: colors.lineStrong },
-  pressed: { opacity: 0.85 },
-  label: { fontSize: 15, fontWeight: '800', textAlign: 'center' },
-  labelTextOnly: { fontSize: 14, fontWeight: '700', textDecorationLine: 'underline' },
+  pressed: { opacity: 0.85, transform: [{ translateY: 1 }] },
+  label: { fontSize: 17, fontFamily: fonts.display, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.8, textAlign: 'center' },
+  labelTextOnly: { fontSize: 14, fontFamily: fonts.body, fontWeight: '700', textTransform: 'none', textDecorationLine: 'underline' },
 });
