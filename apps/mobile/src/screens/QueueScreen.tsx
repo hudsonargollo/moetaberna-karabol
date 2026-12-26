@@ -10,6 +10,7 @@ import { authStore } from '../lib/authStore';
 import { ballotStore } from '../lib/ballotStore';
 import { joinVenue } from '../lib/socket';
 import { BallotBanner } from '../components/BallotBanner';
+import { TonightNotice, useNoKaraokeTonight } from '../components/TonightNotice';
 import { BottomNav } from '../components/BottomNav';
 import { MascotBlock } from '../components/MascotBlock';
 import { TypedBubble } from '../components/TypedBubble';
@@ -40,6 +41,7 @@ export function QueueScreen({ route, navigation }: Props) {
   const [lineIdx, setLineIdx] = useState(0);
   const [pose] = useState(pickDuo);
   const [cheer] = useState(() => momentPose('singing'));
+  const noKaraoke = useNoKaraokeTonight(venueId);
 
   useEffect(() => {
     ballotStore.focus(venueId, tableId);
@@ -100,6 +102,8 @@ export function QueueScreen({ route, navigation }: Props) {
       </View>
 
       {error && <Text style={styles.error}>{error}</Text>}
+
+      <TonightNotice off={noKaraoke} />
 
       {nowPlaying && (
         <View style={styles.nowCard}>

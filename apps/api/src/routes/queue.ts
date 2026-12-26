@@ -371,6 +371,14 @@ queueRouter.post(
 // same as the /:tenantId/board route below already does for any logged-in patron.
 // `voting` carries the live crowd tally for the performance currently open
 // for votes, so the board can show the meter without a socket.
+// What the guest app needs to say when songs are on hold. Read-only, unlike
+// /board, which starts songs.
+queueRouter.get('/tonight', async (req, res) => {
+  const venueId = await resolveBoardTenant(req.query.venue as string | undefined);
+  if (!venueId) return res.status(404).json({ error: 'Venue not found' });
+  return res.json({ mode: (await screenModeFor(venueId)).mode });
+});
+
 queueRouter.get(
   '/board',
   async (req, res) => {

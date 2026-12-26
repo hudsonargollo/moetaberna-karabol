@@ -322,7 +322,7 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
         </div>
       </div>
 
-      <TonightCard venueId={venueId} />
+      <TonightCard venueId={venueId} waiting={entries.filter((e) => e.status === 'PENDING').length} />
 
       {error && !showAdd && <p className="msg-error" role="alert">{error}</p>}
       <div role="status">{notice && <p className="msg-success toast">{notice}</p>}</div>

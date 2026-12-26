@@ -12,6 +12,7 @@ import { VENUE_SLUG } from '../lib/config';
 import { pickHost, type CrewMember } from '../lib/crew';
 import { karabol } from '../assets/karabol';
 import { MascotBlock } from '../components/MascotBlock';
+import { TonightNotice, useNoKaraokeTonight } from '../components/TonightNotice';
 import { RoomBackdrop } from '../components/RoomBackdrop';
 import { ThreeInputGlow } from '../components/ThreeInputGlow';
 import { colors, spacing, type, radius } from '../theme';
@@ -365,7 +366,9 @@ export function SongPickScreen({ route, navigation }: Props) {
   // The duo hugs the bottom-right; on short screens it shrinks so the keyboard
   // still leaves the results room to scroll.
   const { height: winH } = useWindowDimensions();
-  const duoSize = winH < 700 ? 200 : 260;
+  const noKaraoke = useNoKaraokeTonight(venueId ?? slugRef.current ?? VENUE_SLUG);
+  // The notice pushes the results down, so the duo steps back to keep them clear.
+  const duoSize = noKaraoke ? 180 : winH < 700 ? 200 : 260;
   const showPopular = !typing && (popular?.length ?? 0) > 0;
 
   return (
@@ -396,6 +399,8 @@ export function SongPickScreen({ route, navigation }: Props) {
       )}
 
       {step !== 'table' && <Text style={[styles.screenTitle, isSongStep && styles.screenTitleSong]}>{topTitle}</Text>}
+
+      {(step === 'search' || step === 'confirm') && <TonightNotice off={noKaraoke} />}
 
       {step === 'search' && (
         <>
