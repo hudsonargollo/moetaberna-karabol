@@ -7,8 +7,10 @@ import { api, type PerformanceMode, type TableSummary, type YoutubeResult } from
 import { authStore } from '../lib/authStore';
 import { VENUE_SLUG } from '../lib/config';
 import { pickHost, type CrewMember } from '../lib/crew';
+import { karabol } from '../assets/karabol';
 import { MascotBlock } from '../components/MascotBlock';
 import { RoomBackdrop } from '../components/RoomBackdrop';
+import { ThreeBackdrop } from '../components/ThreeBackdrop';
 import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SongPick'>;
@@ -65,6 +67,9 @@ export function SongPickScreen({ route, navigation }: Props) {
   const slugRef = useRef(direct ? null : arrival?.slug || VENUE_SLUG);
 
   const [host] = useState<CrewMember>(pickHost);
+  // One of the couple's photos, picked per visit: the search step shows the
+  // owners big behind the form instead of an empty wall.
+  const [duoIdx] = useState(() => Math.floor(Math.random() * karabol.crew.duo.length));
   const [authed, setAuthed] = useState(false);
 
   const [venueId, setVenueId] = useState<string | null>(direct?.venueId ?? null);
@@ -326,6 +331,7 @@ export function SongPickScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.screen}>
+      {step === 'search' && <ThreeBackdrop />}
       {step === 'pitch' && <RoomBackdrop scrim={0.55} />}
 
       <View style={styles.topBar}>
@@ -336,7 +342,10 @@ export function SongPickScreen({ route, navigation }: Props) {
         ) : (
           <View style={styles.topSide} />
         )}
-        <Text style={styles.topTitle}>{topTitle}</Text>
+        <View style={styles.topCenter}>
+          <Image source={karabol.wordmark} style={styles.topLogo} resizeMode="contain" />
+          <Text style={styles.topTitle}>{topTitle}</Text>
+        </View>
         <View style={styles.topSide} />
       </View>
 
@@ -358,6 +367,15 @@ export function SongPickScreen({ route, navigation }: Props) {
 
       {step === 'search' && (
         <>
+          <MascotBlock
+            label="Moe's Motte"
+            accent={colors.magenta}
+            source={karabol.crew.duo[duoIdx]}
+            variant="figure"
+            aspect={karabol.crewAspect.duo[duoIdx]}
+            size={300}
+            style={styles.searchDuo}
+          />
           <View style={styles.searchWrap}>
             <View style={styles.searchBar}>
               <Text style={styles.searchIcon}>⌕</Text>
@@ -396,7 +414,7 @@ export function SongPickScreen({ route, navigation }: Props) {
           <FlatList
             data={typing ? live ?? [] : []}
             keyExtractor={(item, i) => `${item.youtubeVideoId}-${i}`}
-            contentContainerStyle={styles.songList}
+            contentContainerStyle={[styles.songList, styles.songListWithDuo]}
             keyboardShouldPersistTaps="handled"
             ListEmptyComponent={
               liveSearching ? (
@@ -610,14 +628,17 @@ const styles = StyleSheet.create({
   topBar: { paddingTop: spacing.lg, paddingHorizontal: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   topBack: { color: colors.ink, fontSize: 26, width: 28, fontWeight: '700' },
   topSide: { width: 28 },
-  topTitle: { color: colors.ink, fontSize: 15, fontWeight: '800', letterSpacing: 1 },
+  topCenter: { alignItems: 'center', gap: 3 },
+  topLogo: { width: 120, height: 22 },
+  topTitle: { color: colors.ink, fontSize: 19, fontWeight: '900', letterSpacing: 2 },
   progressRow: { flexDirection: 'row', gap: spacing.sm, marginHorizontal: spacing.xl, marginTop: spacing.md },
   progressBar: { flex: 1, height: 3 },
   stepLabelRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xl, marginTop: spacing.sm },
-  stepLabel: { color: colors.lime, fontSize: 11, letterSpacing: 1 },
-  stepCount: { color: colors.inkFaint, fontSize: 11, letterSpacing: 1 },
+  stepLabel: { color: colors.lime, fontSize: 13, fontWeight: '800', letterSpacing: 1.5 },
+  stepCount: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1 },
 
   searchWrap: { marginHorizontal: spacing.xl, marginTop: spacing.md, gap: spacing.sm },
+  searchDuo: { position: 'absolute', right: -14, bottom: -6 },
   searchBar: {
     backgroundColor: colors.surface2,
     borderWidth: 2,
@@ -634,10 +655,11 @@ const styles = StyleSheet.create({
   searchCta: { backgroundColor: colors.lime, paddingVertical: spacing.md, alignItems: 'center' },
   searchCtaText: { color: colors.limeInk, fontWeight: '800', fontSize: 13, letterSpacing: 1 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingHorizontal: spacing.xl, marginTop: spacing.lg },
-  sectionLabel: { color: colors.inkFaint, fontSize: 12, letterSpacing: 1.2 },
+  sectionLabel: { color: colors.inkSoft, fontSize: 13, fontWeight: '700', letterSpacing: 1.2 },
   list: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: 2, paddingBottom: spacing.xl },
-  empty: { color: colors.inkFaint, fontSize: 14, paddingVertical: spacing.lg, textAlign: 'center' },
+  empty: { color: colors.inkSoft, fontSize: 15, lineHeight: 21, paddingVertical: spacing.lg, textAlign: 'center' },
   songList: { paddingHorizontal: spacing.xl, paddingTop: spacing.sm, gap: spacing.sm, paddingBottom: spacing.xl },
+  songListWithDuo: { paddingBottom: 320 },
   searching: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.lg },
   searchingText: { color: colors.inkFaint, fontSize: 14 },
   songRow: {
@@ -663,7 +685,7 @@ const styles = StyleSheet.create({
   songArrow: { color: colors.lime, fontSize: 22, fontWeight: '700' },
 
   videoHeader: { paddingHorizontal: spacing.xl, marginTop: spacing.md },
-  videoTitle: { color: colors.ink, fontSize: 20, fontWeight: '700' },
+  videoTitle: { color: colors.ink, fontSize: 22, fontWeight: '800' },
   videoSub: { color: colors.inkFaint, fontSize: 13 },
   rowTitle: { color: colors.ink, fontSize: 15, fontWeight: '700' },
   rowChannel: { color: colors.inkFaint, fontSize: 12 },
@@ -682,7 +704,7 @@ const styles = StyleSheet.create({
   changeLink: { color: colors.inkFaint, fontSize: 12, textAlign: 'center', marginTop: spacing.sm, textDecorationLine: 'underline' },
 
   tableHeader: { paddingHorizontal: spacing.xl, marginTop: spacing.md },
-  tableTitle: { color: colors.ink, fontSize: 20, ...type.heading },
+  tableTitle: { color: colors.ink, fontSize: 22, ...type.heading },
   tableSub: { color: colors.inkFaint, fontSize: 13, marginTop: 2 },
   tableRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderWidth: 1, padding: spacing.md, marginTop: spacing.sm },
   tableRowLabel: { color: colors.ink, fontSize: 16, fontWeight: '700' },
