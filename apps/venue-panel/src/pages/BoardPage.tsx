@@ -704,7 +704,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           <div className="board-splash">
             <div className="board-splash-bg-glow" />
             <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" className="board-splash-logo" />
-            <img src={data?.logoUrl || duoPose} alt="" className="board-splash-mascot" />
+            <img src={duoPose} alt="" className="board-splash-mascot" />
             <div className="board-splash-tag">⚡ ¡AHORA EN EL ESCENARIO!</div>
             <div className="board-splash-title scroll-text-wrap">
               <span className="scroll-text">{splashSong.title}</span>
