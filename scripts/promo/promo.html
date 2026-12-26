@@ -21,6 +21,11 @@ h1 span.g{color:var(--gold)}
 #phone{width:429px;height:910px;padding:12px;background:#0b0908;border:2px solid rgba(244,234,211,.3);border-radius:52px;box-shadow:0 40px 90px rgba(0,0,0,.7)}
 #screen{position:relative;width:401px;height:882px;border-radius:40px;overflow:hidden;background:#110e0d}
 #screen img{position:absolute;left:0;top:14px;width:401px;height:868px;opacity:0}
+/* The same card, in the same place, as PromoSpot.tsx draws over the video on the TV. */
+#qr{position:absolute;left:1400px;top:170px;width:460px;height:740px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:21px;background:#0b0b0e;border:4px solid var(--gold);border-radius:36px;text-align:center}
+#qr strong{font:700 60px/1.1 Oswald;text-transform:uppercase;color:var(--gold)}
+#qr img{width:390px;height:390px;padding:10px;background:#fff;border-radius:15px;image-rendering:pixelated}
+#qr span{max-width:88%;font-weight:800;font-size:36px;line-height:1.3}
 #grain{position:absolute;inset:0;opacity:.07;mix-blend-mode:overlay;pointer-events:none}
 </style>
 <div id="stage">
@@ -39,6 +44,7 @@ h1 span.g{color:var(--gold)}
 <img class="duo" src="../../apps/venue-panel/src/assets/crew/duo-07.webp" style="left:840px"></div>
 
 <div id="phonewrap"><div id="phone"><div id="screen"><img src="s-mesa.jpg"><img src="s-home.jpg"><img src="s-lista.jpg"></div></div></div>
+<div id="qr"><strong>Escanea</strong><img src="qr-join.png" alt=""><span>Pide tu canción desde tu mesa</span></div>
 <svg id="grain" width="1920" height="1080"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
 </div>
 <script>

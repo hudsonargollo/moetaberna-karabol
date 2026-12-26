@@ -1,12 +1,14 @@
 # TV invitation spot
 
-Source of `apps/venue-panel/src/assets/promo.mp4` (1920x1080, 15 s, 30 fps). The strip at
-x=1400, y=170, 460x740 stays clear for the live QR card drawn by `PromoSpot.tsx`.
+Source of `apps/venue-panel/src/assets/promo.mp4` (1920x1080, 15 s, 30 fps). The QR card at
+x=1400, y=170, 460x740 is part of the video (`qr-join.png` opens
+https://moe.clubemkt.digital/app?slug=moetaberna), and `PromoSpot.tsx` draws the live
+card exactly over it on the TV. The video has no audio track.
 Needs Playwright (Chromium) and ffmpeg. From this folder:
 
     node render.mjs
-    ffmpeg -framerate 30 -i frames/%03d.jpg -i ../../apps/venue-panel/src/assets/promo.mp4 \
-      -map 0:v -map 1:a -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -c:a copy -t 15 \
+    ffmpeg -framerate 30 -i frames/%03d.jpg \
+      -an -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -t 15 \
       -movflags +faststart promo-new.mp4
 
-`node render.mjs stills` saves one frame per scene. The audio is carried over from the current file.
+`node render.mjs stills` saves one frame per scene.
