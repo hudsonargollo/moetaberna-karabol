@@ -9,7 +9,7 @@
 //       │    └─╲ Moe sofa           │   (mural)     └ door
 //       │ face  ╲_______ 2 tables __╱                  │
 //       │ stage    7    6    5    4       3    2    1  │
-//       │          booths (pipe wall)   ═══ bar ═══════│
+//       └door   3 double sofas (pipe wall)   ═══ bar ══│
 //   x+  └──────────────────────────────────────────────┘
 //
 // Controls: drag to look, tap the floor to walk (or WASD / arrows), pinch to
@@ -37,9 +37,12 @@ const FALLBACK_TABLES = [
 const TABLE_SPOTS = {
   1: [-0.75, 6.0], 2: [-0.75, 4.15], 3: [-0.75, 2.3],        // big tables facing the bar
   4: [-0.55, -0.55], 5: [-0.55, -2.15], 6: [-0.55, -3.75], 7: [-0.55, -5.3], // middle row
-  8: [2.7, 0.4],                                             // first booth past the bar
+  8: [2.7, -0.62],                                           // double sofa nearest the bar
 };
-const BOOTH_TABLES = [[2.7, -1.35], [2.7, -3.1], [2.7, -4.85]];   // plus Mesa 8
+// Three sets of double sofas, a table in the middle of each. There is a gap to
+// the bar and a small one to the stage; the backoffice door is in that corner.
+const BOOTH_BACKS = [-5.42, -3.5, -1.58, 0.34];
+const BOOTH_TABLES = [[2.7, -2.54], [2.7, -4.46]];   // plus Mesa 8
 const SMALL_TABLES = [[-2.15, -2.8], [-2.15, -1.35]];             // along the quilted wall
 const CORNER_TABLE = [-2.3, 0.55];
 const STOOL_Z = [2.55, 3.25, 3.95, 4.65, 5.35, 6.05, 6.75];
@@ -98,9 +101,9 @@ const nearWall = (x, z) => OUTLINE.some(([ax, az], i) => {
 // Solid furniture: [x0, x1, z0, z1].
 const BLOCKS = [
   [0.45, 3.5, 2.0, 7.6],                 // bar stools, counter and back bar
-  [2.0, 3.5, -5.85, 1.35],               // booths
+  [2.0, 3.5, -5.49, 0.41],               // double sofas
   [2.1, 3.5, 1.35, 2.0],                 // pillar at the end of the bar
-  [-1.8, 3.5, -7.5, -6.05],              // stage and the dead corner beside it
+  [-1.8, 2.36, -7.5, -6.05],             // stage
   [-5.4, -4.6, 0.6, 5.6],                // sofa in the nook
   [-4.6, -3.95, 0.6, 1.15], [-4.6, -3.95, 5.05, 5.6],
   [-4.3, -3.6, 1.85, 4.15],              // long table
@@ -503,10 +506,10 @@ export async function initBarScene(container) {
   });
 
   // ---- booths: tufted backs standing out from the pipe wall ----
-  [-5.75, -3.98, -2.22, -0.47, 1.27].forEach((z, i) => {
+  BOOTH_BACKS.forEach((z, i) => {
     box(1.45, 0.98, 0.14, M.matte, 2.78, 0.49, z);
     [1, -1].forEach((side) => {
-      if ((i === 0 && side === -1) || (i === 4 && side === 1)) return;
+      if ((i === 0 && side === -1) || (i === BOOTH_BACKS.length - 1 && side === 1)) return;
       box(1.4, 0.62, 0.06, M.tufted, 2.78, 0.72, z + side * 0.09);
       box(1.4, 0.4, 0.4, M.red, 2.78, 0.2, z + side * 0.28);
       const roll = cyl(0.075, 0.075, 1.4, M.tufted, 2.78, 1.04, z + side * 0.03, 14);
@@ -602,6 +605,13 @@ export async function initBarScene(container) {
       g.fillStyle = '#ffe6a8'; g.font = '700 42px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('WC', 64, 34);
     });
     panel(stageWall, 0.4, 0.2, lit(wc), u(-3.9), 2.35, 0.04);
+    // door to the backoffice, in the corner between the stage and the sofas
+    box(1.04, 2.22, 0.05, M.legs, u(2.92), 1.11, 0.02, stageWall);
+    box(0.9, 2.12, 0.05, M.dark, u(2.92), 1.06, 0.035, stageWall);
+    [1.55, 0.55].forEach((y) => box(0.6, 0.72, 0.02, M.dark, u(2.92), y, 0.065, stageWall));
+    box(0.04, 0.16, 0.06, M.brass, u(2.59), 1.04, 0.09, stageWall);
+    box(0.24, 0.07, 0.06, lit(null, { color: 0xffd87a }), u(2.92), 2.4, 0.04, stageWall);
+    glow(stageWall, 0xffb040, 1.4, 1.3, u(2.92), 2.05, 0.32, 0.075);
   }
   floorGlow(0x2a7bff, 3.6, 1.6, stageX, -6.6, 0.45, 0.292);
   floorGlow(0x2a5bff, 4.5, 2.6, 0.2, -5.3, 0.3);
@@ -638,7 +648,7 @@ export async function initBarScene(container) {
   wedge.rotation.set(-0.4, 0.2, 0);
   [0.45, 0.65, 0.85].forEach((y) => box(0.55, 0.16, 0.4, M.vinyl, -1.45, y, -7.1));
   const keg = lathe([[0, 0], [0.17, 0], [0.19, 0.04], [0.19, 0.16], [0.205, 0.18], [0.19, 0.2], [0.19, 0.4], [0.205, 0.42], [0.19, 0.44], [0.19, 0.55], [0.15, 0.58], [0, 0.58]]);
-  copies(keg, M.chrome, [[-1.45, 0.93, -7.1], [2.15, 0, -5.9], [2.15, 0.29, -6.9], [-4.72, 0, -7.12], [-4.72, 0.58, -7.12]]);
+  copies(keg, M.chrome, [[-1.45, 0.93, -7.1], [2.15, 0.29, -6.9], [-4.72, 0, -7.12], [-4.72, 0.58, -7.12]]);
   cyl(0.19, 0.19, 0.05, std(0x1f7a46, 0.4), 1.75, 0.86, -6.45, 24);
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => box(0.035, 0.56, 0.035, M.dark, 1.75 + a * 0.12, 0.56, -6.45 + b * 0.12));
   // lighting truss and spot cans over the stage
@@ -765,12 +775,12 @@ export async function initBarScene(container) {
     const big = n < 4;
     const top = setTable(x, z, 0, big
       ? { w: 1.05, d: 0.66, wooden: [[-0.25, -0.52], [0.25, -0.52], [-0.25, 0.52], [0.25, 0.52]] }
-      : n < 8 ? { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] } : {});
+      : n < 8 ? { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] } : { w: 0.85 });
     card(n, x + 0.05, z);
     const table = tables.find((t) => numberOf(t.label, 'mesa') === Number(n));
     if (table) hitBox(table, big ? 1.1 : 0.86, 0.45, 0.86, x, 0.88, z, top);
   });
-  BOOTH_TABLES.forEach(([x, z]) => setTable(x, z, 0));
+  BOOTH_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.85 }));
   SMALL_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.6, d: 0.6, ottomans: [[0.05, -0.44], [0.4, 0.15]] }));
   setTable(...CORNER_TABLE, Math.PI / 4, { ottomans: [[-0.45, 0.1], [0.45, -0.1]] });
   {
