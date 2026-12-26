@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth } from '../middleware/auth.js';
+import { optionalAuth, requireAuth } from '../middleware/auth.js';
 import {
   YoutubeUnavailableError,
   checkPlayability,
@@ -14,7 +14,9 @@ export const youtubeRouter = Router();
 const searchSchema = z.object({ q: z.string().min(1).max(100) });
 
 // 3.1 YouTube Integration — search with automatic local catalog fallback and query caching
-youtubeRouter.get('/search', requireAuth, async (req, res) => {
+// Public: the song-first onboarding has guests searching before they have an
+// account, and a token is never a prerequisite to picking a song.
+youtubeRouter.get('/search', optionalAuth, async (req, res) => {
   const parsed = searchSchema.safeParse(req.query);
   if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
 
