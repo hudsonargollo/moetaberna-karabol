@@ -20,6 +20,8 @@ const CARD_SECONDS = 10;
 // suggested-videos wall and the creator's end screen only exist in that final
 // moment, so cutting keeps them off the TV entirely.
 const END_GUARD_SECONDS = 1.2;
+// The "A punto" card calls the next singer only as the current song runs out.
+const NEXT_UP_SECONDS = 20;
 const YT_ORIGIN = 'https://www.youtube.com';
 
 interface BoardEntry {
@@ -168,8 +170,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // Video playback timing & state
   const [currentTime, setCurrentTime] = useState<number>(0);
   const [duration, setDuration] = useState<number>(0);
-  const [elapsedSeconds, setElapsedSeconds] = useState<number>(0);
-  const [sidebarHovered, setSidebarHovered] = useState<boolean>(false);
 
   const soundOnRef = useRef(soundOn);
   soundOnRef.current = soundOn;
@@ -420,7 +420,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       setShowSplash(true);
       setCurrentTime(0);
       setDuration(0);
-      setElapsedSeconds(0);
       setPlaybackError(null);
 
       const splashTimer = setTimeout(() => {
@@ -432,11 +431,10 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     }
   }, [nowPlaying?.id]);
 
-  // Track elapsed seconds while playing to drive La Lista show/hide even before YT duration reports
+  // Ask the player where it is once a second while a song plays.
   useEffect(() => {
     if (!nowPlaying || showSplash) return;
     const interval = setInterval(() => {
-      setElapsedSeconds((prev) => prev + 1);
       const win = playerRef.current?.contentWindow;
       ytCommand(win, 'getCurrentTime');
       ytCommand(win, 'getDuration');
@@ -476,7 +474,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           });
           setCurrentTime(0);
           setDuration(0);
-          setElapsedSeconds(0);
           setPlaybackError(null);
           return;
         }
@@ -661,13 +658,10 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     }
   }
 
-  // La Lista visibility rule:
-  // - Always visible if idle (!nowPlaying)
-  // - Always visible when upcoming songs are in queue
-  // - Or when cursor hovers near sidebar or during error/fallback
-  const showList = !nowPlaying || upcoming.length > 0 || sidebarHovered || Boolean(playbackError);
   // On a billboard night the column holds the karaoke days instead of the list.
   const listOff = billboard && !nowPlaying;
+
+  const endingSoon = !showSplash && duration > 0 && duration - currentTime <= NEXT_UP_SECONDS;
 
   const voting = data?.voting ?? null;
   const tally = voting?.tally ?? null;
@@ -679,6 +673,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // video items (or the curated fallback) play instead of the static QR splash.
   const idleVideo = idleVideos.length > 0 ? idleVideos[idleIndex % idleVideos.length] : null;
   const idleMode = !nowPlaying && !interludeMode && !voting && Boolean(idleVideo);
+  // The one QR on the TV closes La Lista's column. The idle splash has its own,
+  // and a billboard night takes no requests, only votes.
+  const columnQr = Boolean(nowPlaying || voting || interludeMode || (idleMode && !billboard));
   // What the mini-player plays: the lineup, else the curated track. With nothing
   // from either on the last ballot of a run, it borrows the MOE TV video.
   const breakVideo: InterludeTrack | null = !breakMode
@@ -700,14 +697,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const activeQr = data?.qrImageDataUrl || `https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=2&data=${encodeURIComponent(joinUrl)}`;
 
   return (
-    <div
-      className="board"
-      onMouseMove={(e) => {
-        if (e.clientX > window.innerWidth - 300) setSidebarHovered(true);
-        else setSidebarHovered(false);
-      }}
-      onMouseLeave={() => setSidebarHovered(false)}
-    >
+    <div className="board">
       <div className="board-stage">
         {/* Title card: CARD_SECONDS on the song that is about to start */}
         {showSplash && splashSong && (
@@ -731,7 +721,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           {/* A TV of its own on the side of the stage: the room reads the song the
               next singer will take here while the current one plays, instead of
               guessing what is coming from the list rail. */}
-          {nowPlaying && !voting && nextUp && (
+          {nowPlaying && !voting && nextUp && endingSoon && (
             <div className="board-next-tv">
               <div className="board-next-tv-screen">
                 <div className="board-next-tv-tag">📺 A PUNTO</div>
@@ -766,17 +756,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 allowFullScreen
                 onLoad={onPlayerLoad}
               />
-
-              {/* On-screen Live QR code badge while video plays */}
-              {activeQr && (
-                <div className="board-live-qr-badge">
-                  <img src={activeQr} alt="QR para cantar" className="board-live-qr-img" />
-                  <div className="board-live-qr-info">
-                    <span className="board-live-qr-tag">📱 ¿QUIERES CANTAR?</span>
-                    <span className="board-live-qr-sub">Escanea para pedir canción</span>
-                  </div>
-                </div>
-              )}
             </>
           ) : breakMode ? (
             <img src={stageWide} alt="" className="board-stage-img" aria-hidden="true" />
@@ -796,15 +775,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" />
                 <span>MOE TV</span>
               </div>
-              {activeQr && (
-                <div className="board-live-qr-badge">
-                  <img src={activeQr} alt="QR para cantar" className="board-live-qr-img" />
-                  <div className="board-live-qr-info">
-                    <span className="board-live-qr-tag">📱 ¿QUIERES CANTAR?</span>
-                    <span className="board-live-qr-sub">Escanea para pedir canción</span>
-                  </div>
-                </div>
-              )}
             </>
           ) : (
             <div className="board-idle-splash">
@@ -875,7 +845,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               items={screenItems}
               cursorRef={messageCursorRef}
               shownOnceRef={shownOnceRef}
-              qr={activeQr}
               vote={
                 voting
                   ? {
@@ -968,8 +937,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
         )}
       </div>
 
-      {/* Dynamic Sidebar: "La Lista" (First 15s & Last 15s) */}
-      <aside className={`board-queue-sidebar ${showList ? 'visible' : 'hidden'}`}>
+      {/* The column beside the stage: La Lista, the break player, the QR. */}
+      <aside className="board-queue-sidebar">
         {listOff ? (
           <div className="board-offnight">
             <img src={duoPose} alt="" className="board-empty-duo" />
@@ -1035,17 +1004,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 ))
               )}
             </div>
-
-            {/* Only when the stage has no QR of its own: one code on the TV at a time. */}
-            {((interludeMode && !voting) || playbackError) && (
-              <div className="board-cta">
-                {activeQr && <img src={activeQr} alt="QR para cantar" className="board-cta-qr-thumb" />}
-                <div className="board-cta-text">
-                  <div>Escanea para entrar a <strong>La Lista</strong></div>
-                  <span className="board-cta-brand">moe.clubemkt.digital</span>
-                </div>
-              </div>
-            )}
           </>
         )}
 
@@ -1068,6 +1026,16 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             </BreakPlayer>
           )}
         </AnimatePresence>
+
+        {columnQr && (
+          <div className="board-qr">
+            <img src={activeQr} alt={voting ? 'QR para votar' : 'QR para cantar'} />
+            <div>
+              <strong>{voting ? 'Escanea y vota' : '¿Quieres cantar?'}</strong>
+              <span>{voting ? 'Desde tu celular' : 'Escanea y pide tu canción'}</span>
+            </div>
+          </div>
+        )}
       </aside>
     </div>
   );

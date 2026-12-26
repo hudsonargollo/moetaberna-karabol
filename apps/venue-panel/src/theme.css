@@ -1168,14 +1168,6 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   box-shadow: -10px 0 30px rgba(0, 0, 0, 0.6);
 }
 
-.board-queue-sidebar.hidden {
-  transform: translateX(100%);
-  /* Its full width, or a black strip stays behind on a 1080p TV. */
-  margin-right: calc(-1 * clamp(280px, 28vw, 26rem));
-  opacity: 0;
-  pointer-events: none;
-}
-
 .board-queue-sidebar .board-queue-header {
   display: flex;
   justify-content: space-between;
@@ -1414,19 +1406,6 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   margin: 0;
   line-height: 1.3;
 }
-
-.board-queue-sidebar .board-cta {
-  margin-top: auto;
-  border: 1px dashed rgba(46, 230, 255, 0.3);
-  background: rgba(46, 230, 255, 0.04);
-  padding: 8px 10px;
-  border-radius: 6px;
-  font-size: 1rem;
-  text-align: center;
-  color: var(--ink-soft);
-}
-
-.board-queue-sidebar .board-cta-brand { color: var(--lime); font-weight: 700; }
 
 .scroll-text-wrap {
   overflow: hidden;
@@ -1827,71 +1806,6 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   .board-mascot-img { height: 46vh; }
 }
 
-/* On-screen Live QR Badge during video playback */
-.board-live-qr-badge {
-  position: absolute;
-  top: 18px;
-  right: 18px;
-  z-index: 25;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: rgba(10, 11, 18, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.7), 0 0 16px color-mix(in srgb, var(--gold) 20%, transparent);
-  border-radius: 14px;
-  padding: 8px 12px 8px 8px;
-  animation: splashFadeIn 0.5s ease-out;
-  transition: transform 0.2s ease;
-}
-
-.board-live-qr-badge:hover {
-  transform: scale(1.04);
-}
-
-.board-live-qr-img {
-  /* About 12 cm wide on a 55-inch TV: scannable from a table. */
-  width: clamp(120px, 10vw, 256px);
-  height: clamp(120px, 10vw, 256px);
-  background: #ffffff;
-  padding: 3px;
-  border-radius: 8px;
-  object-fit: contain;
-  image-rendering: pixelated;
-  flex-shrink: 0;
-}
-
-.board-live-qr-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.board-live-qr-tag {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  font-weight: 900;
-  color: var(--lime);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.board-live-qr-sub {
-  font-size: 1rem;
-  font-weight: 700;
-  color: #fff;
-  white-space: nowrap;
-}
-
-.board-live-qr-pin {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  color: var(--cyan);
-  font-weight: 700;
-}
-
 /* ---- the side TV: what the next singer will sing ---- */
 /* A framed little screen of its own, because "what's next" has to read as a
    channel the room can watch, not as one more row down the list rail. Bezel,
@@ -1998,45 +1912,6 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   color: var(--ink-faint);
   text-align: center;
   padding: 5px 0 6px;
-}
-
-/* Sidebar QR in footer CTA */
-.board-queue-sidebar .board-cta {
-  margin-top: auto;
-  border: 1px solid color-mix(in srgb, var(--gold) 35%, transparent);
-  background: color-mix(in srgb, var(--gold) 6%, transparent);
-  padding: 10px 12px;
-  border-radius: 10px;
-  font-size: 1rem;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: var(--ink-soft);
-}
-
-.board-cta-qr-thumb {
-  width: 4rem;
-  height: 4rem;
-  background: #fff;
-  padding: 2px;
-  border-radius: 6px;
-  object-fit: contain;
-  image-rendering: pixelated;
-  flex-shrink: 0;
-}
-
-.board-cta-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  text-align: left;
-  min-width: 0;
-}
-
-.board-cta-brand {
-  color: var(--lime);
-  font-weight: 800;
-  font-family: var(--font-mono);
 }
 
 .board-playback-error {
@@ -2172,11 +2047,8 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .brk-times { display: flex; justify-content: space-between; margin-top: 0.3rem; font-size: 1rem; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 .brk-vote { display: flex; align-items: center; justify-content: center; gap: 1.5rem; padding: 0.75rem; }
 .brk-vote div { display: flex; flex-direction: column; }
-.brk-qr { width: 7.5rem; height: 7.5rem; flex: none; padding: 4px; background: #fff; border-radius: var(--corner-sm); image-rendering: pixelated; }
 .brk-score { font: 800 2.25rem/1.1 var(--font-display); color: var(--gold); }
 .brk-votes { color: var(--ink-soft); font-size: 1rem; }
-.brk-scan { margin-top: 0.4rem; font: 800 1.1rem var(--font-display); }
-
 /* The mini-player docked at the bottom of La Lista's column. It clips while it
    slides; the list above gives up the room. */
 .board-dock { flex: none; margin-top: auto; overflow: hidden; }
@@ -2185,6 +2057,16 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .board-queue-sidebar:has(.board-dock) .board-rows { mask-image: linear-gradient(#000 calc(100% - 2.5rem), transparent); }
 .board-queue-sidebar:has(.board-dock) .board-empty-lista { padding: 8px 16px; }
 .board-queue-sidebar:has(.board-dock) .board-empty-duo { height: 13vh; }
+/* The QR closes the column. Sized to scan from a table, smaller on a short TV. */
+.board-qr { flex: none; display: flex; align-items: center; gap: 0.9rem; margin-top: 12px; padding: 0.75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--corner-lg); }
+.board-queue-sidebar .board-rows + .board-qr { margin-top: auto; }
+.board-qr img { width: min(clamp(120px, 10vw, 224px), 19vh); aspect-ratio: 1; flex: none; padding: 4px; background: #fff; border-radius: var(--corner-sm); image-rendering: pixelated; }
+.board-qr div { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.board-qr strong { font: 800 1.35rem/1.15 var(--font-display); color: var(--gold); }
+.board-qr span { font-size: 1rem; line-height: 1.3; color: var(--ink-soft); }
+/* With the player docked, a smaller code leaves the list more room. */
+.board-queue-sidebar:has(.board-dock) .board-qr { margin-top: 8px; padding: 0.5rem; }
+.board-queue-sidebar:has(.board-dock) .board-qr img { width: min(clamp(120px, 10vw, 224px), 14vh); }
 .board-offnight { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.75rem; text-align: center; overflow: hidden; }
 .board-offnight strong { max-width: 14ch; font: 800 1.5rem/1.2 var(--font-display); color: var(--gold); }
 .brk-house-logo { width: min(32rem, 70%); height: auto; }
