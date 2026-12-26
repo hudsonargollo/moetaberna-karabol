@@ -183,12 +183,12 @@
   .pose-view{ position:relative; height:360px; display:flex; align-items:flex-end; justify-content:center; overflow:hidden;
     background:radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--accent, var(--gold)) 14%, transparent), transparent 70%); }
   .pose-view img{ height:100%; width:auto; filter:drop-shadow(0 14px 22px rgba(0,0,0,0.55)); }
-  .pose-thumbs{ display:grid; grid-template-columns:repeat(8, 1fr); gap:6px; }
+  .pose-thumbs{ display:grid; grid-template-columns:repeat(auto-fill, minmax(48px, 1fr)); gap:6px; }
   .pose-thumbs button{ background:var(--bg); border:1px solid var(--line); cursor:pointer; padding:4px 2px 0; display:flex; align-items:flex-end; justify-content:center; }
   .pose-thumbs button:focus-visible{ outline:2px solid var(--accent, var(--gold)); outline-offset:2px; }
   .pose-thumbs button img{ height:58px; width:auto; max-width:100%; object-fit:contain; }
   .pose-thumbs button[aria-pressed="true"]{ border-color:var(--accent, var(--gold)); box-shadow:0 0 0 1px var(--accent, var(--gold)); }
-  @media (max-width:640px){ .pose-thumbs{ grid-template-columns:repeat(4, 1fr); } .pose-view{ height:300px; } }
+  @media (max-width:640px){ .pose-view{ height:300px; } }
   /* The hosts are the section — let them stand full-height instead of a thumbnail in a card. */
   @media (min-width:900px){ .pose-view{ height:460px; } .pose-thumbs button img{ height:72px; } }
 
@@ -406,6 +406,18 @@
           <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-06.webp?v=3" alt="Eliana pose 6" loading="lazy" /></button>
           <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-07.webp?v=3" alt="Eliana pose 7" loading="lazy" /></button>
           <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-08.webp?v=3" alt="Eliana pose 8" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-09.webp?v=3" alt="Eliana pose 9" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-10.webp?v=3" alt="Eliana pose 10" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-11.webp?v=3" alt="Eliana pose 11" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-12.webp?v=3" alt="Eliana pose 12" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-13.webp?v=3" alt="Eliana pose 13" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-14.webp?v=3" alt="Eliana pose 14" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-15.webp?v=3" alt="Eliana pose 15" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-16.webp?v=3" alt="Eliana pose 16" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-17.webp?v=3" alt="Eliana pose 17" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-18.webp?v=3" alt="Eliana pose 18" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-19.webp?v=3" alt="Eliana pose 19" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/eliana-20.webp?v=3" alt="Eliana pose 20" loading="lazy" /></button>
         </div>
       </div>
       <div class="pose-panel" style="--accent:var(--gold);">
@@ -420,6 +432,18 @@
           <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-06.webp?v=3" alt="El Pirata pose 6" loading="lazy" /></button>
           <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-07.webp?v=3" alt="El Pirata pose 7" loading="lazy" /></button>
           <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-08.webp?v=3" alt="El Pirata pose 8" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-09.webp?v=3" alt="El Pirata pose 9" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-10.webp?v=3" alt="El Pirata pose 10" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-11.webp?v=3" alt="El Pirata pose 11" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-12.webp?v=3" alt="El Pirata pose 12" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-13.webp?v=3" alt="El Pirata pose 13" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-14.webp?v=3" alt="El Pirata pose 14" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-15.webp?v=3" alt="El Pirata pose 15" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-16.webp?v=3" alt="El Pirata pose 16" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-17.webp?v=3" alt="El Pirata pose 17" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-18.webp?v=3" alt="El Pirata pose 18" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-19.webp?v=3" alt="El Pirata pose 19" loading="lazy" /></button>
+          <button type="button" aria-pressed="false"><img src="/assets/crew/elpirata-20.webp?v=3" alt="El Pirata pose 20" loading="lazy" /></button>
         </div>
       </div>
     </div>
