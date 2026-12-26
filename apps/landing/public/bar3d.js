@@ -560,7 +560,8 @@ export async function initBarScene(container) {
     bookable.forEach((entry) => {
       const reserved = Number(entry.table.reservedTonight) > 0;
       const hot = entry === hovered;
-      entry.top.material.emissive.setHex(hot ? 0x8a6400 : reserved ? 0x6b5200 : 0x000000);
+      entry.top.material.color.setHex(reserved ? 0xffd23a : 0xffffff);
+      entry.top.material.emissive.setHex(hot ? 0x8a6400 : reserved ? 0xa87c00 : 0x000000);
     });
     dirty = true;
   }
