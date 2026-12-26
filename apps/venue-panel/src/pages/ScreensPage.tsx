@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, type ScreenItem, type ScreenItemInput } from '../lib/api';
 import { videoIdFromText } from '../components/SongSearch';
 import { posterFromFile, showDateText, tonightKey } from '../lib/poster';
+import { checkVideo, isUploaded, mediaSrc } from '../lib/media';
 
 const KIND_LABEL: Record<ScreenItem['kind'], string> = {
   TEXT: 'Mensaje',
@@ -44,6 +45,16 @@ export function ScreensPage({ venueId }: { venueId: string }) {
   const [form, setForm] = useState<ScreenItemInput>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // A chosen file waits here, previewed from memory, until Guardar sends it.
+  const [picked, setPicked] = useState<{ file: File; url: string } | null>(null);
+  const [progress, setProgress] = useState<number | null>(null);
+
+  const dropPicked = useCallback(() => {
+    setPicked((p) => {
+      if (p) URL.revokeObjectURL(p.url);
+      return null;
+    });
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -62,8 +73,8 @@ export function ScreensPage({ venueId }: { venueId: string }) {
 
   const kindMissing = {
     TEXT: !form.text?.trim(),
-    IMAGE: !form.imageUrl?.trim(),
-    VIDEO: !form.videoId?.trim(),
+    IMAGE: !picked && !form.imageUrl?.trim(),
+    VIDEO: !picked && !form.videoId?.trim() && !form.imageUrl?.trim(),
     CONCERT: !form.text?.trim() || !form.eventDate || !form.imageUrl?.trim(),
   }[form.kind];
   const uploaded = form.imageUrl?.startsWith('data:') ?? false;
@@ -79,6 +90,24 @@ export function ScreensPage({ venueId }: { venueId: string }) {
     }
   }
 
+  async function pickFile(file: File | undefined) {
+    if (!file) return;
+    const video = form.kind === 'VIDEO';
+    const limit = video ? 200 : 15;
+    const url = URL.createObjectURL(file);
+    try {
+      if (file.size > limit * 1024 * 1024) throw new Error(`Ese archivo pesa demasiado (máximo ${limit} MB).`);
+      if (video) await checkVideo(url);
+      dropPicked();
+      setPicked({ file, url });
+      setForm((f) => ({ ...f, imageUrl: '', videoId: '' }));
+      setError(null);
+    } catch (e) {
+      URL.revokeObjectURL(url);
+      setError(e instanceof Error ? e.message : 'No se pudo leer el archivo');
+    }
+  }
+
   async function save() {
     setSaving(true);
     setError(null);
@@ -91,14 +120,23 @@ export function ScreensPage({ venueId }: { venueId: string }) {
       eventDate: form.eventDate || undefined,
     };
     try {
+      if (picked) {
+        setProgress(0);
+        payload.imageUrl = await api.uploadScreenMedia(venueId, picked.file, setProgress);
+        payload.videoId = undefined;
+      } else if (form.kind === 'VIDEO' && payload.videoId) {
+        payload.imageUrl = undefined;
+      }
       if (editingId) await api.updateScreenItem(venueId, editingId, payload);
       else await api.createScreenItem(venueId, payload);
+      dropPicked();
       setForm(EMPTY_FORM);
       setEditingId(null);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo guardar');
     } finally {
+      setProgress(null);
       setSaving(false);
     }
   }
@@ -113,12 +151,13 @@ export function ScreensPage({ venueId }: { venueId: string }) {
   }
 
   async function remove(item: ScreenItem) {
-    if (!window.confirm(`¿Borrar "${item.text ?? item.videoId ?? item.imageUrl?.slice(0, 40)}"?`)) return;
+    if (!window.confirm(`¿Borrar "${item.text ?? item.videoId ?? (isUploaded(item.imageUrl) ? KIND_LABEL[item.kind] : item.imageUrl?.slice(0, 40))}"?`)) return;
     try {
       await api.deleteScreenItem(venueId, item.id);
       if (editingId === item.id) {
         setEditingId(null);
         setForm(EMPTY_FORM);
+        dropPicked();
       }
       await load();
     } catch (e) {
@@ -128,6 +167,7 @@ export function ScreensPage({ venueId }: { venueId: string }) {
 
   function startEdit(item: ScreenItem) {
     setEditingId(item.id);
+    dropPicked();
     setForm({
       kind: item.kind,
       text: item.text ?? '',
@@ -143,6 +183,7 @@ export function ScreensPage({ venueId }: { venueId: string }) {
   }
 
   function cancelEdit() {
+    dropPicked();
     setEditingId(null);
     setForm(EMPTY_FORM);
   }
@@ -167,10 +208,14 @@ export function ScreensPage({ venueId }: { venueId: string }) {
         <div className="tv-preview" role="group" aria-label="Vista previa en la TV">
           {form.kind === 'TEXT' && (form.text?.trim() || <span className="is-empty">Así se verá en la TV</span>)}
           {form.kind === 'IMAGE' &&
-            (form.imageUrl?.trim() ? <img src={form.imageUrl} alt="" /> : <span className="is-empty">Pega el enlace de la imagen</span>)}
+            (picked || form.imageUrl?.trim() ? (
+              <img src={picked?.url ?? mediaSrc(form.imageUrl)} alt="" />
+            ) : (
+              <span className="is-empty">Sube una imagen o pega su enlace</span>
+            ))}
           {form.kind === 'CONCERT' && (
             <div className="tv-concert">
-              {form.imageUrl?.trim() && <img src={form.imageUrl} alt="" />}
+              {form.imageUrl?.trim() && <img src={mediaSrc(form.imageUrl)} alt="" />}
               <div>
                 <strong>{form.text?.trim() || 'Artista'}</strong>
                 <span>{form.eventDate ? showDateText(form.eventDate) : 'Fecha del show'}</span>
@@ -178,10 +223,12 @@ export function ScreensPage({ venueId }: { venueId: string }) {
             </div>
           )}
           {form.kind === 'VIDEO' &&
-            (videoIdFromText(form.videoId ?? '') ? (
+            (picked || isUploaded(form.imageUrl) ? (
+              <video src={picked?.url ?? mediaSrc(form.imageUrl)} muted controls playsInline preload="metadata" />
+            ) : videoIdFromText(form.videoId ?? '') ? (
               <img src={`https://i.ytimg.com/vi/${videoIdFromText(form.videoId ?? '')}/hqdefault.jpg`} alt="" />
             ) : (
-              <span className="is-empty">Pega el enlace del video</span>
+              <span className="is-empty">Sube un video o pega un enlace de YouTube</span>
             ))}
         </div>
         <div className="screen-form">
@@ -193,7 +240,8 @@ export function ScreensPage({ venueId }: { venueId: string }) {
                 onChange={(e) => {
                   const kind = e.target.value as ScreenItem['kind'];
                   // A poster needs longer on screen than a one-line message.
-                  setForm({ ...form, kind, durationSec: kind === 'CONCERT' ? 12 : 8 });
+                  dropPicked();
+                  setForm({ ...form, kind, imageUrl: '', videoId: '', durationSec: kind === 'CONCERT' ? 12 : 8 });
                 }}
               >
                 <option value="TEXT">Mensaje (letras grandes)</option>
@@ -278,27 +326,38 @@ export function ScreensPage({ venueId }: { venueId: string }) {
               </div>
             </>
           )}
-          {form.kind === 'IMAGE' && (
+          {(form.kind === 'IMAGE' || form.kind === 'VIDEO') && (
             <div className="field-row">
-              <label className="q-field" style={{ flex: 1 }}>
-                Enlace de la imagen (https://…)
+              <label className="q-field">
+                {form.kind === 'IMAGE' ? 'Subir imagen (hasta 15 MB)' : 'Subir video (MP4, hasta 200 MB)'}
                 <input
-                  placeholder="https://…/promo.jpg"
-                  value={form.imageUrl ?? ''}
-                  onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
+                  key={form.kind}
+                  type="file"
+                  accept={form.kind === 'IMAGE' ? 'image/jpeg,image/png,image/webp' : 'video/mp4,video/webm'}
+                  onChange={(e) => {
+                    void pickFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              <label className="q-field">
+                {form.kind === 'IMAGE' ? 'o pega un enlace' : 'o un enlace de YouTube'}
+                <input
+                  placeholder={
+                    picked ? picked.file.name : isUploaded(form.imageUrl) ? 'Archivo subido' : form.kind === 'IMAGE' ? 'https://…/promo.jpg' : 'https://youtu.be/…'
+                  }
+                  value={form.kind === 'IMAGE' ? (isUploaded(form.imageUrl) ? '' : (form.imageUrl ?? '')) : (form.videoId ?? '')}
+                  onChange={(e) => {
+                    dropPicked();
+                    setForm(
+                      form.kind === 'IMAGE'
+                        ? { ...form, imageUrl: e.target.value }
+                        : { ...form, videoId: e.target.value, imageUrl: '' },
+                    );
+                  }}
                 />
               </label>
             </div>
-          )}
-          {form.kind === 'VIDEO' && (
-            <label className="q-field">
-              Video de YouTube (enlace o id)
-              <input
-                placeholder="https://youtu.be/…  o el id de 11 letras"
-                value={form.videoId ?? ''}
-                onChange={(e) => setForm({ ...form, videoId: e.target.value })}
-              />
-            </label>
           )}
 
           <div className="field-row">
@@ -327,7 +386,7 @@ export function ScreensPage({ venueId }: { venueId: string }) {
               </button>
             )}
             <button className="btn" onClick={save} disabled={saving || kindMissing}>
-              {editingId ? 'Guardar cambios' : 'Añadir'}
+              {progress !== null ? `Subiendo… ${progress}%` : editingId ? 'Guardar cambios' : 'Añadir'}
             </button>
           </div>
           <p className="page-sub" style={{ marginTop: 0 }}>
@@ -351,14 +410,14 @@ export function ScreensPage({ venueId }: { venueId: string }) {
               {item.kind === 'IMAGE' && item.imageUrl && (
                 <img
                   className="screen-item-thumb"
-                  src={item.imageUrl}
+                  src={mediaSrc(item.imageUrl)}
                   alt=""
                   onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
                 />
               )}
               {item.kind === 'CONCERT' && (
                 <span className="screen-item-video">
-                  {item.imageUrl && <img className="screen-item-thumb" src={item.imageUrl} alt="" />}
+                  {item.imageUrl && <img className="screen-item-thumb" src={mediaSrc(item.imageUrl)} alt="" />}
                   <span className="screen-item-text">{item.text}</span>
                 </span>
               )}
@@ -372,7 +431,10 @@ export function ScreensPage({ venueId }: { venueId: string }) {
                       onError={(e) => ((e.target as HTMLImageElement).style.display = 'none')}
                     />
                   )}
-                  <span>▶ {item.videoId}</span>
+                  {!item.videoId && isUploaded(item.imageUrl) && (
+                    <video className="screen-item-thumb" src={`${mediaSrc(item.imageUrl)}#t=0.1`} muted preload="metadata" />
+                  )}
+                  <span>▶ {item.videoId ?? 'Video subido'}</span>
                 </span>
               )}
             </div>

@@ -1,4 +1,4 @@
-import { Router, type RequestHandler } from 'express';
+import express, { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { BANNED_MUSIC_MESSAGE, INTERLUDE_TRACKS, pickInterludeTrack } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
@@ -6,6 +6,18 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middleware/tenant.js';
 import { barNight, showNight, venueClock } from '../utils/venueClock.js';
 import { isBannedVideo, searchKaraoke } from '../services/youtubeClient.js';
+import {
+  MAX_CHUNK,
+  UploadError,
+  addChunk,
+  dropIfUnused,
+  isMediaName,
+  isUploadedVideo,
+  mediaExists,
+  mediaFile,
+  mediaRoot,
+  startUpload,
+} from '../services/screenMedia.js';
 
 // The bar's screens content: text, image and concert items that cycle while the
 // room votes, and videos that play when the list is empty. Staff manage them from the
@@ -67,13 +79,24 @@ const itemSchema = itemBase
     message: 'Una imagen necesita la imagen',
     path: ['imageUrl'],
   })
-  .refine((v) => v.kind !== 'VIDEO' || Boolean(v.videoId && extractVideoId(v.videoId)), {
-    message: 'Un video necesita un enlace de YouTube válido',
+  // A video is a YouTube link or an uploaded file, whose address travels in imageUrl.
+  .refine((v) => v.kind !== 'VIDEO' || (v.videoId ? Boolean(extractVideoId(v.videoId)) : Boolean(v.imageUrl)), {
+    message: 'Un video necesita un archivo o un enlace de YouTube válido',
     path: ['videoId'],
   })
   .refine((v) => v.kind !== 'CONCERT' || concertComplete(v), { message: CONCERT_INCOMPLETE, path: ['eventDate'] });
 
 const patchSchema = itemBase.partial();
+
+const BAD_UPLOAD = 'Ese archivo ya no está. Vuelve a subirlo.';
+
+/** An address into the uploads must be this venue's, exist, and fit the item's kind. */
+async function badUpload(venueId: string, kind: string, url: string | undefined): Promise<boolean> {
+  if (!url?.startsWith('/')) return kind === 'VIDEO' && url !== undefined;
+  const file = mediaFile(venueId, url);
+  if (!file || !(await mediaExists(venueId, file))) return true;
+  return isUploadedVideo(venueId, url) !== (kind === 'VIDEO');
+}
 
 const NIGHT_SCOPES: Array<'NIGHT' | 'ONCE'> = ['NIGHT', 'ONCE'];
 
@@ -148,9 +171,11 @@ screenItemsRouter.post('/:tenantId', ...staffScope, async (req, res) => {
 
   const venueId = req.tenantId!;
   const { kind, text, imageUrl, videoId, durationSec, eventDate, active = true, sortOrder = 0 } = parsed.data;
-  if (kind === 'VIDEO' && (await isBannedVideo(extractVideoId(videoId!)!))) {
+  if (kind === 'VIDEO' && videoId && (await isBannedVideo(extractVideoId(videoId)!))) {
     return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
   }
+  const upload = kind === 'VIDEO' && videoId ? undefined : kind === 'TEXT' ? undefined : imageUrl;
+  if (await badUpload(venueId, kind, upload)) return res.status(400).json({ error: BAD_UPLOAD });
   // A concert's lifetime is its date, not a night slot.
   const scope = kind === 'CONCERT' ? 'PERSISTENT' : (parsed.data.scope ?? 'PERSISTENT');
   const night = showNight(venueClock().day);
@@ -160,8 +185,8 @@ screenItemsRouter.post('/:tenantId', ...staffScope, async (req, res) => {
       venueId,
       kind,
       text: kind === 'TEXT' || kind === 'CONCERT' ? text : null,
-      imageUrl: kind === 'IMAGE' || kind === 'CONCERT' ? imageUrl : null,
-      videoId: kind === 'VIDEO' ? extractVideoId(videoId!) : null,
+      imageUrl: kind === 'IMAGE' || kind === 'CONCERT' ? imageUrl : (upload ?? null),
+      videoId: kind === 'VIDEO' && videoId ? extractVideoId(videoId) : null,
       eventDate: kind === 'CONCERT' ? eventDate : null,
       durationSec: durationSec ?? (kind === 'CONCERT' ? 12 : 8),
       scope,
@@ -205,20 +230,38 @@ screenItemsRouter.patch('/:tenantId/:id', ...staffScope, async (req, res) => {
     return res.status(400).json({ error: CONCERT_INCOMPLETE });
   }
 
+  // Choosing one source of a video lets go of the other.
+  const picture = nextKind !== 'TEXT' && !(nextKind === 'VIDEO' && videoId !== undefined) ? imageUrl : undefined;
+  if (picture !== undefined && (await badUpload(venueId, nextKind, picture))) {
+    return res.status(400).json({ error: BAD_UPLOAD });
+  }
+  const nextImage = nextKind === 'VIDEO' && videoId !== undefined ? null : (picture ?? existing.imageUrl);
+  const nextVideo =
+    nextKind !== 'VIDEO' ? existing.videoId : videoId !== undefined ? extractVideoId(videoId) : picture !== undefined ? null : existing.videoId;
+  if (kind !== undefined || videoId !== undefined || imageUrl !== undefined) {
+    if (nextKind === 'VIDEO' && !nextVideo && !isUploadedVideo(venueId, nextImage)) {
+      return res.status(400).json({ error: 'Un video necesita un archivo o un enlace de YouTube válido' });
+    }
+    if ((nextKind === 'IMAGE' || nextKind === 'CONCERT') && (!nextImage || isUploadedVideo(venueId, nextImage))) {
+      return res.status(400).json({ error: 'Falta la imagen' });
+    }
+  }
+
   const item = await prisma.screenItem.update({
     where: { id: existing.id },
     data: {
       ...(kind !== undefined ? { kind } : {}),
       ...(text !== undefined && (nextKind === 'TEXT' || nextKind === 'CONCERT') ? { text } : {}),
-      ...(imageUrl !== undefined && (nextKind === 'IMAGE' || nextKind === 'CONCERT') ? { imageUrl } : {}),
+      ...(nextImage !== existing.imageUrl ? { imageUrl: nextImage } : {}),
       ...(eventDate !== undefined && nextKind === 'CONCERT' ? { eventDate } : {}),
-      ...(videoId !== undefined && nextKind === 'VIDEO' ? { videoId: extractVideoId(videoId)! } : {}),
+      ...(nextVideo !== existing.videoId ? { videoId: nextVideo } : {}),
       ...(durationSec !== undefined ? { durationSec } : {}),
       ...(scope !== undefined ? { scope: nextScope, slot: nextScope === 'PERSISTENT' ? null : night } : {}),
       ...(active !== undefined ? { active } : {}),
       ...(sortOrder !== undefined ? { sortOrder } : {}),
     },
   });
+  if (item.imageUrl !== existing.imageUrl) await dropIfUnused(venueId, existing.imageUrl);
   return res.json(item);
 });
 
@@ -227,10 +270,55 @@ screenItemsRouter.delete('/:tenantId/:id', ...staffScope, async (req, res) => {
   const existing = await prisma.screenItem.findUnique({ where: { id: req.params.id } });
   if (!existing || existing.venueId !== venueId) return res.status(404).json({ error: 'Item not found' });
   await prisma.screenItem.delete({ where: { id: existing.id } });
+  await dropIfUnused(venueId, existing.imageUrl);
   return res.status(204).send();
 });
 
+// ---- uploads -----------------------------------------------------------
+
+const uploadFailed = (res: express.Response, err: unknown) => {
+  if (err instanceof UploadError) return res.status(err.status).json({ error: err.message });
+  console.error('[screen-items] upload failed', err);
+  return res.status(500).json({ error: 'No se pudo guardar el archivo en el servidor.' });
+};
+
+screenItemsRouter.post('/:tenantId/media', ...staffScope, async (req, res) => {
+  const parsed = z.object({ type: z.string(), size: z.number().int().positive() }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: 'Falta el archivo' });
+  try {
+    return res.status(201).json({ file: await startUpload(req.tenantId!, parsed.data.type, parsed.data.size) });
+  } catch (err) {
+    return uploadFailed(res, err);
+  }
+});
+
+screenItemsRouter.put(
+  '/:tenantId/media/:file',
+  ...staffScope,
+  express.raw({ type: 'application/octet-stream', limit: MAX_CHUNK }),
+  async (req, res) => {
+    const at = z.object({ offset: z.coerce.number().int().min(0), size: z.coerce.number().int().positive() }).safeParse(req.query);
+    if (!at.success || !Buffer.isBuffer(req.body)) return res.status(400).json({ error: 'La subida no cuadra.' });
+    try {
+      return res.json(await addChunk(req.tenantId!, req.params.file, at.data.offset, at.data.size, req.body));
+    } catch (err) {
+      return uploadFailed(res, err);
+    }
+  },
+);
+
 // ---- screens read ----------------------------------------------------------
+
+// Uploaded pictures and videos. Public like the poster: <img> and <video> carry
+// no credentials, and the names are random. sendFile answers Range requests.
+screenItemsRouter.get('/:tenantId/media/:file', (req, res) => {
+  const { tenantId, file } = req.params;
+  if (!isMediaName(file)) return res.status(404).end();
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  return res.sendFile(file, { root: mediaRoot(tenantId), maxAge: '365d', immutable: true }, (err) => {
+    if (err && !res.headersSent) res.status(404).end();
+  });
+});
 
 // An uploaded concert poster. Public on purpose: it is an advertisement, and an
 // <img> cannot send the screen's credentials.
@@ -267,12 +355,13 @@ const IDLE_QUALIFIER = 'official video';
 screenItemsRouter.get('/:tenantId/idle', requireBoardAccess, async (req, res) => {
   const venueId = req.tenantId!;
   const { night, items } = await activeScreenItems(venueId);
-  const saved = items.filter((i) => i.kind === 'VIDEO' && i.videoId);
-  const banned = await Promise.all(saved.map((v) => isBannedVideo(v.videoId!)));
+  const saved = items.filter((i) => i.kind === 'VIDEO' && (i.videoId || isUploadedVideo(venueId, i.imageUrl)));
+  const banned = await Promise.all(saved.map((v) => (v.videoId ? isBannedVideo(v.videoId) : false)));
   const staffVideos = saved.filter((_, i) => !banned[i]);
 
   if (staffVideos.length > 0) {
-    return res.json({ source: 'admin', videos: staffVideos.map((v) => ({ youtubeVideoId: v.videoId! })) });
+    const videos = staffVideos.map((v) => (v.videoId ? { youtubeVideoId: v.videoId } : { fileUrl: v.imageUrl! }));
+    return res.json({ source: 'admin', videos });
   }
 
   const cacheKey = `${venueId}:${night}`;

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { api, type ScreenItem } from '../lib/api';
+import { API_URL } from '../lib/config';
 import { colors, spacing, type } from '../theme';
 
 type Props = {
@@ -66,7 +67,7 @@ export function MessageSlider({ venueId }: Props) {
           {current.text}
         </Text>
       ) : (
-        <Image source={{ uri: current.imageUrl ?? '' }} style={styles.image} resizeMode="contain" />
+        <Image source={{ uri: current.imageUrl?.startsWith('/') ? `${API_URL}${current.imageUrl}` : (current.imageUrl ?? '') }} style={styles.image} resizeMode="contain" />
       )}
     </View>
   );
