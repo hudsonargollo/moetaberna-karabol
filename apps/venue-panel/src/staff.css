@@ -186,3 +186,33 @@
   .app-shell .topbar > * { flex-shrink: 0; }
   .app-shell .venue-chip { display: none; }
 }
+
+/* ---- Música ---- */
+.app-shell .music-grid { display: grid; gap: 0 var(--space-5); align-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1100px) {
+  .app-shell .music-grid { grid-template-columns: minmax(0, 1fr) 440px; }
+}
+.app-shell .music-list-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-3); }
+.app-shell .music-list-head h2 { margin: 0; overflow-wrap: anywhere; }
+.app-shell .music-name { margin-block: var(--space-3); }
+.app-shell .music-name input { flex: 1; min-width: 180px; }
+.app-shell .music-tracks,
+.app-shell .music-saved { list-style: none; margin: 0; padding: 0; }
+.app-shell .music-tracks li,
+.app-shell .music-saved li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--line); }
+.app-shell .music-tracks li.is-current { padding-inline: var(--space-2); background: var(--gold-wash); border-radius: var(--corner-sm); }
+.app-shell .music-tracks img { width: 80px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--corner-sm); background: var(--surface-3); }
+.app-shell .music-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.app-shell .music-text strong { overflow-wrap: anywhere; }
+.app-shell .music-text > span { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--text-label); color: var(--ink-soft); }
+.app-shell .music-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
+.app-shell .music-week { display: grid; gap: var(--space-2); margin-top: var(--space-3); }
+.app-shell .music-week label { display: grid; grid-template-columns: 100px minmax(0, 1fr); align-items: center; gap: var(--space-3); color: var(--ink-soft); }
+.app-shell .music-week select { width: 100%; }
+@media (max-width: 720px) {
+  .app-shell .music-tracks li,
+  .app-shell .music-saved li { flex-wrap: wrap; }
+  .app-shell .music-actions { width: 100%; }
+}
+
+.app-shell .music-list .song-search { margin-bottom: var(--space-3); }

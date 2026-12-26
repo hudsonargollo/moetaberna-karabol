@@ -23,3 +23,12 @@ export function nightOf(at: Date): Date {
     Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + VENUE_OFFSET_MS,
   );
 }
+
+// A night at the bar runs past midnight, so the music's "today" turns over at
+// 06:00 bar time, not at 00:00.
+const NIGHT_ENDS_MS = 6 * 60 * 60 * 1000;
+
+export function barNight(now = new Date()): { key: string; day: number } {
+  const local = new Date(now.getTime() - VENUE_OFFSET_MS - NIGHT_ENDS_MS);
+  return { key: local.toISOString().slice(0, 10), day: local.getUTCDay() };
+}

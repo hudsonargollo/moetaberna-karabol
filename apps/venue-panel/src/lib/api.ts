@@ -221,6 +221,33 @@ export interface ScreenItemInput {
   sortOrder?: number;
 }
 
+/** One break-music track, in the lineup or in a saved playlist. */
+export interface PlaylistTrack {
+  id: string;
+  youtubeVideoId: string;
+  title: string;
+  artist: string | null;
+}
+
+export interface MusicOverview {
+  lineup: { tracks: PlaylistTrack[]; currentTrackId: string | null };
+  playlists: { id: string; name: string; trackCount: number }[];
+  /** weekday (0 = Sunday) -> playlist id */
+  days: Record<string, string>;
+}
+
+export interface PlaylistDetail {
+  id: string;
+  name: string;
+  tracks: PlaylistTrack[];
+}
+
+export type NewTrack = { link: string } | { youtubeVideoId: string; title: string; artist?: string };
+
+const music = (venueId: string, path = '') => `/music/${encodeURIComponent(venueId)}${path}`;
+const playlist = (venueId: string, listId: string, path = '') =>
+  music(venueId, `/playlists/${encodeURIComponent(listId)}${path}`);
+
 export const api = {
   login: (identifier: string, password: string) =>
     request<{ token: string }>('/auth/login', { method: 'POST', body: JSON.stringify({ identifier, password }) }),
@@ -317,4 +344,28 @@ export const api = {
     request<void>(`/screen-items/${encodeURIComponent(venueId)}/${encodeURIComponent(itemId)}`, {
       method: 'DELETE',
     }),
+
+  // --- música: what the TV plays between singers. listId: a playlist or 'lineup' ---
+  musicOverview: (venueId: string) => request<MusicOverview>(music(venueId)),
+  searchMusic: (venueId: string, q: string) =>
+    request<YoutubeResult[]>(music(venueId, `/search?q=${encodeURIComponent(q)}`)),
+  createPlaylist: (venueId: string, name: string, fromLineup = false) =>
+    request<{ id: string }>(music(venueId, '/playlists'), { method: 'POST', body: JSON.stringify({ name, fromLineup }) }),
+  getPlaylist: (venueId: string, listId: string) => request<PlaylistDetail>(playlist(venueId, listId)),
+  renamePlaylist: (venueId: string, listId: string, name: string) =>
+    request<void>(playlist(venueId, listId), { method: 'PATCH', body: JSON.stringify({ name }) }),
+  deletePlaylist: (venueId: string, listId: string) =>
+    request<void>(playlist(venueId, listId), { method: 'DELETE' }),
+  loadPlaylist: (venueId: string, listId: string) =>
+    request<void>(playlist(venueId, listId, '/load'), { method: 'POST' }),
+  addTrack: (venueId: string, listId: string, track: NewTrack) =>
+    request<{ added: number }>(playlist(venueId, listId, '/tracks'), { method: 'POST', body: JSON.stringify(track) }),
+  removeTrack: (venueId: string, listId: string, trackId: string) =>
+    request<void>(playlist(venueId, listId, `/tracks/${encodeURIComponent(trackId)}`), { method: 'DELETE' }),
+  orderTracks: (venueId: string, listId: string, order: string[]) =>
+    request<void>(playlist(venueId, listId, '/order'), { method: 'PUT', body: JSON.stringify({ order }) }),
+  playTrack: (venueId: string, trackId: string) =>
+    request<void>(music(venueId, '/play'), { method: 'POST', body: JSON.stringify({ trackId }) }),
+  setPlaylistDay: (venueId: string, day: number, playlistId: string) =>
+    request<void>(music(venueId, `/days/${day}`), { method: 'PUT', body: JSON.stringify({ playlistId }) }),
 };

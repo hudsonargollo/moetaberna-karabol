@@ -12,6 +12,7 @@ import { requireAuth, requireRole, signBoardToken, optionalAuth } from '../middl
 import { QueueEngine } from '../services/queueEngine.js';
 import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke } from '../services/youtubeClient.js';
 import { currentInterlude } from '../services/interlude.js';
+import { boardTrack, currentTrack, lineupForTonight } from '../services/music.js';
 import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose } from '../services/votingEngine.js';
 import { showNight, venueClock } from '../utils/venueClock.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
@@ -642,13 +643,19 @@ queueRouter.post(
 // stays the same track for the whole window, because the board re-reads this on
 // every poll and a new id would reload the player.
 //
-// 204 means "no interlude": the queue is empty, or YouTube has nothing embeddable
-// for any of the curated tracks. The board then just shows the ballot.
+// 204 means "no interlude": the lineup is empty and either nobody is waiting or
+// YouTube has nothing embeddable for any of the curated tracks. The board then just shows the ballot.
 queueRouter.get(
   '/:tenantId/interlude',
   requireBoardAccess,
   async (req, res) => {
     const venueId = req.tenantId!;
+
+    // The staff's own lineup comes first, and plays through the last ballot of a
+    // run too, when nobody is left waiting.
+    const lineup = await lineupForTonight(venueId);
+    const queued = currentTrack(lineup);
+    if (queued) return res.json(boardTrack(lineup, queued));
 
     const waiting = await prisma.queueEntry.findFirst({
       where: { venueId, status: 'PENDING' },
