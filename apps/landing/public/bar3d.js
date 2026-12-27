@@ -12,8 +12,8 @@
 //       └door   3 double sofas (pipe wall)   ═══ bar ══│
 //   x+  └──────────────────────────────────────────────┘
 //
-// Controls: drag to look, tap the floor to walk (or WASD / arrows), pinch to
-// zoom, tap a table to reserve it. The page keeps scrolling over the canvas;
+// Controls: drag to look, tap the floor or the map to walk (WASD / arrows, or
+// the thumb stick on touch screens), pinch to zoom, tap a table to reserve it. The page keeps scrolling over the canvas;
 // full screen takes every gesture.
 
 // Loaded on demand: phones only need it once they reach the 3D bar.
@@ -833,6 +833,7 @@ export async function initBarScene(container) {
       shade(p[0], p[2], 0.5);
     });
     if (!bare) {
+      top.userData.clutter = parts.gel.length;     // its bottle and ashtray
       parts.gel.push(to(-0.14, 0.785, 0.01));
       parts.ash.push([...to(0.2, 0.8, 0.1), 0, rnd(), 0]);
     }
@@ -843,9 +844,12 @@ export async function initBarScene(container) {
     // back to back, so the number reads from both sides
     const map = tentMat(text);
     map.side = THREE.FrontSide;
-    plane(0.13, 0.18, map, x, 0.875, z + 0.008);
-    plane(0.13, 0.18, map, x, 0.875, z - 0.008, Math.PI);
+    return [
+      plane(0.13, 0.18, map, x, 0.875, z + 0.008),
+      plane(0.13, 0.18, map, x, 0.875, z - 0.008, Math.PI),
+    ];
   };
+  const numberCards = new Map();       // table id → the little number card(s)
 
   Object.entries(TABLE_SPOTS).forEach(([n, [x, z]]) => {
     const big = n < 4;
@@ -853,8 +857,9 @@ export async function initBarScene(container) {
     const top = setTable(x, z, 0, long ? LONG : big
       ? { w: 1.05, d: 0.66, wooden: [[-0.25, -0.52], [0.25, -0.52], [-0.25, 0.52], [0.25, 0.52]] }
       : n < 8 ? { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] } : { w: 0.85 });
-    card(n, x + 0.05, z);
+    const faces = card(n, x + 0.05, z);
     const table = tables.find((t) => numberOf(t.label, 'mesa') === Number(n));
+    if (table) numberCards.set(table.id, faces);
     if (table) hitBox(table, big ? 1.1 : 0.86, 0.45, long ? 1.4 : 0.86, x, 0.88, z, top);
   });
   SECOND_ROW.forEach(([x, z]) => setTable(x, z, 0, z === LONG_Z ? LONG : { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] }));
@@ -873,8 +878,19 @@ export async function initBarScene(container) {
   copies(lathe([[0, 0], [0.17, 0], [0.19, 0.03], [0.19, 0.43], [0.16, 0.47], [0, 0.485]]), M.vinyl, parts.ottoman);
   copies(new THREE.CylinderGeometry(0.165, 0.165, 0.055, 22), M.dark, parts.seat);
   copies(new THREE.BoxGeometry(0.04, 0.54, 0.04), M.dark, parts.post);
-  copies(lathe([[0, 0], [0.038, 0], [0.04, 0.13], [0.018, 0.17], [0, 0.17]], 14), M.gel, parts.gel);
-  copies(lathe([[0, 0], [0.04, 0], [0.065, 0.035], [0.05, 0.035], [0.03, 0.012], [0, 0.012]], 5), M.ash, parts.ash);
+  const bottlesOnTables = copies(lathe([[0, 0], [0.038, 0], [0.04, 0.13], [0.018, 0.17], [0, 0.17]], 14), M.gel, parts.gel);
+  const ashtrays = copies(lathe([[0, 0], [0.04, 0], [0.065, 0.035], [0.05, 0.035], [0.03, 0.012], [0, 0.012]], 5), M.ash, parts.ash);
+  // cleared off a reserved table, so nothing stands in front of its sign
+  const asSet = [bottlesOnTables, ashtrays].map((mesh) => mesh.instanceMatrix.array.slice());
+  function clearTable(i, clear) {
+    if (i === undefined) return;
+    [bottlesOnTables, ashtrays].forEach((mesh, k) => {
+      const m = new THREE.Matrix4().fromArray(asSet[k], i * 16);
+      if (clear) m.scale(new THREE.Vector3(0, 0, 0));
+      mesh.setMatrixAt(i, m);
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+  }
 
   // the two bookable places at the counter
   Object.entries(BARRA_STOOLS).forEach(([n, i]) => {
@@ -882,39 +898,40 @@ export async function initBarScene(container) {
     if (!table) return;
     const z = STOOL_Z[i];
     const top = box(0.3, 0.012, 0.3, std(0x3a2a18, 0.4), 1.18, 1.142, z);
-    plane(0.13, 0.17, tentMat(`B${n}`), 1.2, 1.23, z, -Math.PI / 2);
+    numberCards.set(table.id, [plane(0.13, 0.17, tentMat(`B${n}`), 1.2, 1.23, z, -Math.PI / 2)]);
     hitBox(table, 0.75, 0.75, 0.6, 0.95, 0.95, z, top);
   });
   copies(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false }), shadows);
 
-  // ---- "RESERVADO" notices on the apartada tables ----
-  const noticeMat = new THREE.SpriteMaterial({
-    toneMapped: false,                   // keep the red as red as it is painted
-    map: paint(512, 160, (g, w, h) => {
-      g.fillStyle = '#d0101c'; g.fillRect(0, 0, w, h);
-      g.fillStyle = '#fff'; g.fillRect(10, 10, w - 20, h - 20);
-      g.fillStyle = '#d0101c'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.font = '900 82px "Arial Black", Arial, sans-serif';
-      g.fillText('RESERVADO', w / 2, h / 2 + 4, w - 48);
-    }),
-  });
-  // one per bookable table, standing just above its number card; it turns to
-  // face the visitor, and tapping it is the same as tapping the table
+  // ---- "RESERVADO" cards standing on the apartada tables ----
+  const reservedFace = (number) => lit(paint(512, 256, (g, w, h) => {
+    g.fillStyle = '#d0101c'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#fff'; g.fillRect(14, 14, w - 28, h - 28);
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#d0101c'; g.font = '900 86px "Arial Black", Arial, sans-serif';
+    g.fillText('RESERVADO', w / 2, 102, w - 56);
+    g.fillStyle = '#1c2440'; g.font = '700 70px Arial, sans-serif';
+    g.fillText(number, w / 2, 194, w - 56);
+  }));
+  const edge = std(0x8a0a12, 0.6);
+  // One per bookable table, resting on its top in place of the number card. It
+  // swivels where it stands to face the visitor; tapping it is tapping the table.
   bookable.forEach((entry) => {
     const { x, y, z } = entry.top.position;
-    entry.notice = new THREE.Sprite(noticeMat);
-    entry.notice.center.set(0.5, 0);
-    entry.notice.position.set(x, y > 1 ? 1.36 : 1.02, z);
-    entry.notice.userData.entry = entry;
-    scene.add(entry.notice);
-    targets.push(entry.notice);
+    const counter = y > 1;                 // the two places at the bar
+    const w = counter ? 0.34 : 0.42, h = w / 2;
+    const face = reservedFace(String(entry.table.label));
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.02), [edge, edge, edge, edge, face, edge]);
+    const base = y + (counter ? 0.006 : 0.025);      // the surface it stands on
+    sign.position.set(counter ? 1.2 : x, base + h / 2, z);
+    sign.userData.entry = entry;
+    entry.notice = sign;
+    scene.add(sign);
+    targets.push(sign);
   });
-  // grows a little with distance, so the word still reads across the room
-  function sizeNotices() {
+  function turnNotices() {
     bookable.forEach(({ notice }) => {
-      const far = Math.hypot(notice.position.x - pos.x, notice.position.z - pos.z);
-      const k = Math.min(2, Math.max(1, far / 3.5));
-      notice.scale.set(0.42 * k, 0.13 * k, 1);
+      notice.rotation.y = Math.atan2(pos.x - notice.position.x, pos.z - notice.position.z);
     });
   }
 
@@ -927,11 +944,12 @@ export async function initBarScene(container) {
       entry.top.material.color.setHex(reserved ? 0xffd23a : 0xffffff);
       entry.top.material.emissive.setHex(hot ? 0x8a6400 : reserved ? 0xa87c00 : 0x000000);
       entry.notice.visible = reserved;
+      clearTable(entry.top.userData.clutter, reserved);
+      numberCards.get(entry.table.id)?.forEach((face) => { face.visible = !reserved; });
     });
+    drawMap();
     dirty = true;
   }
-  repaint();
-
   // After a booking lands, re-read the room so the just-apartada table turns
   // gold without a reload.
   onTablesChanged = async () => {
@@ -944,7 +962,11 @@ export async function initBarScene(container) {
   const pos = { x: VIEWS.entrada.x, z: VIEWS.entrada.z };
   let yaw = VIEWS.entrada.yaw, pitch = VIEWS.entrada.pitch;
   let goalYaw = yaw, goalPitch = pitch, zoom = 1, path = [], speed = 0;
+  let steer = false, arrive = null;    // face the way we walk, then what to look at
   const WALK = 3.0;
+  const stick = { x: 0, y: 0 };        // thumb stick: -1…1, y is forwards
+  // turn the short way round
+  const turnTo = (a) => { goalYaw = yaw + Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)); };
 
   const marker = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.18, 32), lit(null, { color: 0xffd60a, transparent: true, opacity: 0.9, depthWrite: false }));
   marker.rotation.x = -Math.PI / 2;
@@ -953,15 +975,12 @@ export async function initBarScene(container) {
 
   function walkTo(to, look) {
     if (reduced.matches) { pos.x = to.x; pos.z = to.z; path = []; } else path = route(pos, { x: to.x, z: to.z });
-    if (look) {
-      // turn the short way round
-      goalYaw = yaw + Math.atan2(Math.sin(look.yaw - yaw), Math.cos(look.yaw - yaw));
-      goalPitch = look.pitch;
-      if (reduced.matches) { yaw = goalYaw; pitch = goalPitch; }
-    }
+    arrive = look || null;
+    steer = path.length > 0;
+    if (look && reduced.matches) { turnTo(look.yaw); goalPitch = look.pitch; yaw = goalYaw; pitch = goalPitch; }
     dirty = true;
   }
-  function stop() { path = []; marker.visible = false; }
+  function stop() { path = []; steer = false; arrive = null; marker.visible = false; }
 
   // ---- overlay controls ----
   const wrap = container.closest('.bar3d-wrap') || container;
@@ -1010,8 +1029,8 @@ export async function initBarScene(container) {
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     camera.updateMatrixWorld();
     ray.setFromCamera(ndc, camera);
-    // a hidden notice (free table) must not catch taps
-    return ray.intersectObjects(objects, false).find(({ object }) => !object.isSprite || object.visible);
+    // the sign of a free table is hidden and must not catch taps
+    return ray.intersectObjects(objects, false).find(({ object }) => object.visible || !object.userData.entry?.notice || object !== object.userData.entry.notice);
   }
   const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 
@@ -1045,6 +1064,7 @@ export async function initBarScene(container) {
     }
     if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) > 8) tap = null;
     if (tap) return;
+    steer = false; arrive = null;          // the visitor is looking: leave the camera be
     el.style.cursor = 'grabbing';
     const k = (camera.fov * Math.PI) / 180 / el.clientHeight;   // the room follows the finger
     goalYaw += dx * k * 1.2;
@@ -1093,19 +1113,31 @@ export async function initBarScene(container) {
   el.addEventListener('keyup', (e) => held.delete(e.code));
   el.addEventListener('blur', () => held.clear());
 
+  // glide round what is in the way instead of sticking to it
   function step(dx, dz) {
-    if (!blocked(pos.x + dx, pos.z + dz)) { pos.x += dx; pos.z += dz; }
-    else if (!blocked(pos.x + dx, pos.z)) pos.x += dx;      // slide along walls
-    else if (!blocked(pos.x, pos.z + dz)) pos.z += dz;
+    for (const a of [0, 0.5, -0.5, 1, -1, 1.4, -1.4]) {
+      const c = Math.cos(a), k = Math.sin(a);
+      const x = pos.x + (dx * c - dz * k) * c, z = pos.z + (dx * k + dz * c) * c;
+      if (!blocked(x, z)) { pos.x = x; pos.z = z; return; }
+    }
   }
+  const forward = (f, s, dist) => step(
+    (-Math.sin(yaw) * f + Math.cos(yaw) * s) * dist,
+    (-Math.cos(yaw) * f - Math.sin(yaw) * s) * dist,
+  );
   function move(dt) {
     let moving = false;
     held.forEach((code) => {
       moving = true;
       if (code in TURN_CODES) { goalYaw += TURN_CODES[code] * dt * 1.8; return; }
       const [f, s] = WALK_CODES[code];
-      step((-Math.sin(yaw) * f + Math.cos(yaw) * s) * WALK * 0.75 * dt, (-Math.cos(yaw) * f - Math.sin(yaw) * s) * WALK * 0.75 * dt);
+      forward(f, s, WALK * 0.75 * dt);
     });
+    if (stick.x || stick.y) {
+      moving = true;
+      goalYaw -= stick.x * Math.abs(stick.x) * dt * 2.2;
+      if (stick.y) forward(stick.y, 0, WALK * 0.75 * dt);
+    }
     if (path.length) {
       let left = 0, prev = pos;
       path.forEach((p) => { left += Math.hypot(p.x - prev.x, p.z - prev.z); prev = p; });
@@ -1120,7 +1152,19 @@ export async function initBarScene(container) {
         travel = 0;
       }
       moving = true;
+      if (steer) {
+        let left = 0, from = pos, ahead = null;
+        path.forEach((p) => {
+          left += Math.hypot(p.x - from.x, p.z - from.z); from = p;
+          if (!ahead && left > 0.7) ahead = p;
+        });
+        // the last stretch turns towards what we came to see
+        if (arrive && left < 1.8) { turnTo(arrive.yaw); goalPitch = arrive.pitch; }
+        else if (ahead) { turnTo(Math.atan2(pos.x - ahead.x, pos.z - ahead.z)); goalPitch = -0.14; }
+      }
     } else {
+      if (arrive) { turnTo(arrive.yaw); goalPitch = arrive.pitch; arrive = null; moving = true; }
+      steer = false;
       speed = 0;
       if (marker.visible) { marker.visible = false; moving = true; }
     }
@@ -1132,6 +1176,124 @@ export async function initBarScene(container) {
     }
     return moving;
   }
+
+  // ---- thumb stick, so a phone can walk without aiming at the floor ----
+  const pad = document.createElement('div');
+  pad.className = 'bar3d-stick';
+  pad.setAttribute('aria-hidden', 'true');   // keyboard users have the arrows
+  pad.innerHTML = '<i></i>';
+  wrap.appendChild(pad);
+  const knob = pad.firstChild;
+  let thumb = null;
+  const push = (e) => {
+    const r = pad.getBoundingClientRect(), max = r.width / 2 - 14;
+    let x = e.clientX - r.left - r.width / 2, y = e.clientY - r.top - r.height / 2;
+    const d = Math.hypot(x, y);
+    if (d > max) { x *= max / d; y *= max / d; }
+    knob.style.transform = `translate(${x}px, ${y}px)`;
+    // a small dead zone, so walking straight is easy
+    const axis = (v) => (Math.abs(v) < 0.22 ? 0 : v);
+    stick.x = axis(x / max); stick.y = -axis(y / max);
+  };
+  const letGo = () => { thumb = null; stick.x = stick.y = 0; knob.style.transform = ''; };
+  pad.addEventListener('pointerdown', (e) => { thumb = e.pointerId; pad.setPointerCapture(thumb); stop(); push(e); e.preventDefault(); });
+  pad.addEventListener('pointermove', (e) => { if (e.pointerId === thumb) push(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => pad.addEventListener(t, letGo));
+
+  // ---- floor map: where you are, which tables are taken, tap to go there ----
+  const MAP = { x0: -5.1, x1: 3.6, z0: -7.6, z1: 7.7 };
+  const map = document.createElement('canvas');
+  map.className = 'bar3d-map';
+  map.setAttribute('role', 'img');
+  map.setAttribute('aria-label', 'Plano del bar. Toca un lugar para ir.');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  map.width = Math.round(150 * dpr);
+  map.height = Math.round((150 * (MAP.z1 - MAP.z0)) / (MAP.x1 - MAP.x0) * dpr);
+  wrap.appendChild(map);
+  const K = map.width / (MAP.x1 - MAP.x0);
+  const mx = (x) => (x - MAP.x0) * K, mz = (z) => (z - MAP.z0) * K;
+  const plan = document.createElement('canvas');    // everything that doesn't move
+  plan.width = map.width; plan.height = map.height;
+  function drawMap() {
+    const g = plan.getContext('2d');
+    g.clearRect(0, 0, plan.width, plan.height);
+    g.beginPath();
+    OUTLINE.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](mx(x), mz(z)));
+    g.closePath();
+    g.fillStyle = 'rgba(13,13,15,0.86)'; g.fill();
+    g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = dpr; g.stroke();
+    const area = (x0, x1, z0, z1, color, text) => {
+      g.fillStyle = color; g.fillRect(mx(x0), mz(z0), (x1 - x0) * K, (z1 - z0) * K);
+      if (!text) return;
+      g.fillStyle = '#e8e4d8'; g.font = `600 ${9 * dpr}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillText(text, mx((x0 + x1) / 2), mz((z0 + z1) / 2));
+    };
+    area(-1.8, 2.36, -7.5, -6.05, '#1d3b66', 'Escenario');
+    area(1.15, 2.2, 2.0, 7.6, '#2f5a3a', 'Barra');
+    area(2.0, 3.5, -5.49, 0.41, '#5a1d22');
+    area(-4.85, -4.2, 1.45, 4.75, '#5a1d22');
+    ROUNDS.forEach(([x, z]) => { g.beginPath(); g.arc(mx(x), mz(z), 0.22 * K, 0, 7); g.fillStyle = '#6b5236'; g.fill(); });
+    bookable.forEach((entry) => {
+      const { x, z } = entry.top.position;
+      const taken = Number(entry.table.reservedTonight) > 0;
+      g.beginPath(); g.arc(mx(x), mz(z), 0.36 * K, 0, 7);
+      g.fillStyle = taken ? '#d0101c' : '#ffd60a'; g.fill();
+      g.fillStyle = taken ? '#fff' : '#17151a';
+      g.font = `700 ${8 * dpr}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const label = String(entry.table.label);
+      g.fillText((/barra/i.test(label) ? 'B' : '') + (label.match(/\d+/)?.[0] || ''), mx(x), mz(z) + dpr * 0.5);
+    });
+    mapKey = '';
+    dirty = true;
+  }
+  let mapKey = '';
+  function moveMarker() {
+    const key = `${pos.x.toFixed(2)},${pos.z.toFixed(2)},${yaw.toFixed(2)}`;
+    if (key === mapKey) return;
+    mapKey = key;
+    const g = map.getContext('2d');
+    g.clearRect(0, 0, map.width, map.height);
+    g.drawImage(plan, 0, 0);
+    g.save();
+    g.translate(mx(pos.x), mz(pos.z));
+    g.rotate(-yaw);
+    g.fillStyle = 'rgba(80,200,255,0.3)';
+    g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 1.5 * K, -Math.PI * 0.76, -Math.PI * 0.24); g.fill();
+    g.beginPath(); g.arc(0, 0, 4 * dpr, 0, 7); g.fillStyle = '#50c8ff'; g.fill();
+    g.strokeStyle = '#fff'; g.lineWidth = 1.5 * dpr; g.stroke();
+    g.restore();
+  }
+  map.addEventListener('click', (e) => {
+    const r = map.getBoundingClientRect();
+    const x = MAP.x0 + ((e.clientX - r.left) / r.width) * (MAP.x1 - MAP.x0);
+    const z = MAP.z0 + ((e.clientY - r.top) / r.height) * (MAP.z1 - MAP.z0);
+    // near a table number: go and stand by it, looking at it
+    let table = null, best = 0.75;
+    bookable.forEach((entry) => {
+      const d = Math.hypot(entry.top.position.x - x, entry.top.position.z - z);
+      if (d < best) { best = d; table = entry.top.position; }
+    });
+    const booth = table && table.x > 2 && table.y < 1;    // reached from the aisle
+    const goal = table ? { x: table.x - (booth ? 1.15 : 0), z: table.z + (booth ? 0 : 1.1) } : { x, z };
+    if (table && table.y > 1) { goal.x = 0.2; goal.z = table.z + 0.5; }
+    if (blocked(goal.x, goal.z)) {
+      const i = nearestFree(goal.x, goal.z);
+      goal.x = cellX(i % COLS); goal.z = cellZ((i / COLS) | 0);
+    }
+    marker.position.set(goal.x, 0.02, goal.z);
+    marker.visible = true;
+    walkTo(goal, table && { yaw: Math.atan2(goal.x - table.x, goal.z - table.z), pitch: table.y > 1 ? -0.3 : -0.5 });
+  });
+  const mapBtn = button(nav, 'Mapa', () => showMap(map.hidden));
+  nav.insertBefore(mapBtn, fullBtn);
+  function showMap(on) { map.hidden = !on; mapBtn.setAttribute('aria-pressed', String(on)); }
+  showMap(container.clientWidth >= 700 && window.innerHeight >= 600);   // no room on a phone
+  repaint();
+
+  // the how-to chips make way once the visitor is moving
+  const hint = wrap.querySelector('.bar3d-hint');
+  const learnt = () => setTimeout(() => hint?.classList.add('bar3d-hint-done'), 2500);
+  [el, pad, map].forEach((target) => target.addEventListener('pointerdown', learnt, { once: true }));
 
   // ---- resize + render loop ----
   function applyFov() {
@@ -1175,7 +1337,8 @@ export async function initBarScene(container) {
     dirty = false;
     camera.position.set(pos.x, EYE, pos.z);
     camera.rotation.set(pitch, yaw, 0);
-    sizeNotices();
+    turnNotices();
+    moveMarker();
     renderer.render(scene, camera);
     // a phone that can't keep up trades sharpness for smoothness, once
     if (animate && pixelRatio > 1 && raw < 0.5) {
