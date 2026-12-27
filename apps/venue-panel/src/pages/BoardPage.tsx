@@ -869,10 +869,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   onLoad={onIdleLoad}
                 />
               ))}
-              <div className="board-brand-corner">
-                <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" />
-                <span>MOE TV</span>
-              </div>
             </>
           ) : (
             <div className="board-idle-splash">
@@ -935,6 +931,13 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
               </div>
             </div>
           )}
+
+          {/* The Moe TV bar: a solid strip over the top of whatever video has the
+              big screen (CSS shows it only then), hiding the player's title. */}
+          <div className="board-brand-bar">
+            <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" />
+            <span>MOE TV</span>
+          </div>
 
           {breakMode && !offAir && (
             <BreakScreen
