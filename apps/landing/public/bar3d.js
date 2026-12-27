@@ -887,7 +887,38 @@ export async function initBarScene(container) {
   });
   copies(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false }), shadows);
 
-  // gold = already apartada tonight; brighter gold = under the pointer
+  // ---- "RESERVADO" notices on the apartada tables ----
+  const noticeMat = new THREE.SpriteMaterial({
+    toneMapped: false,                   // keep the red as red as it is painted
+    map: paint(512, 160, (g, w, h) => {
+      g.fillStyle = '#d0101c'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#fff'; g.fillRect(10, 10, w - 20, h - 20);
+      g.fillStyle = '#d0101c'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.font = '900 82px "Arial Black", Arial, sans-serif';
+      g.fillText('RESERVADO', w / 2, h / 2 + 4, w - 48);
+    }),
+  });
+  // one per bookable table, standing just above its number card; it turns to
+  // face the visitor, and tapping it is the same as tapping the table
+  bookable.forEach((entry) => {
+    const { x, y, z } = entry.top.position;
+    entry.notice = new THREE.Sprite(noticeMat);
+    entry.notice.center.set(0.5, 0);
+    entry.notice.position.set(x, y > 1 ? 1.36 : 1.02, z);
+    entry.notice.userData.entry = entry;
+    scene.add(entry.notice);
+    targets.push(entry.notice);
+  });
+  // grows a little with distance, so the word still reads across the room
+  function sizeNotices() {
+    bookable.forEach(({ notice }) => {
+      const far = Math.hypot(notice.position.x - pos.x, notice.position.z - pos.z);
+      const k = Math.min(2, Math.max(1, far / 3.5));
+      notice.scale.set(0.42 * k, 0.13 * k, 1);
+    });
+  }
+
+  // gold + red notice = already apartada tonight; brighter gold = under the pointer
   let hovered = null;
   function repaint() {
     bookable.forEach((entry) => {
@@ -895,6 +926,7 @@ export async function initBarScene(container) {
       const hot = entry === hovered;
       entry.top.material.color.setHex(reserved ? 0xffd23a : 0xffffff);
       entry.top.material.emissive.setHex(hot ? 0x8a6400 : reserved ? 0xa87c00 : 0x000000);
+      entry.notice.visible = reserved;
     });
     dirty = true;
   }
@@ -978,7 +1010,8 @@ export async function initBarScene(container) {
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     camera.updateMatrixWorld();
     ray.setFromCamera(ndc, camera);
-    return ray.intersectObjects(objects, false)[0];
+    // a hidden notice (free table) must not catch taps
+    return ray.intersectObjects(objects, false).find(({ object }) => !object.isSprite || object.visible);
   }
   const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 
@@ -1142,6 +1175,7 @@ export async function initBarScene(container) {
     dirty = false;
     camera.position.set(pos.x, EYE, pos.z);
     camera.rotation.set(pitch, yaw, 0);
+    sizeNotices();
     renderer.render(scene, camera);
     // a phone that can't keep up trades sharpness for smoothness, once
     if (animate && pixelRatio > 1 && raw < 0.5) {
