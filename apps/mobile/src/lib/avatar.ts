@@ -47,12 +47,14 @@ async function toSquare(dataUrl: string) {
 }
 
 /** Opens the browser's own picker and returns the photo downscaled, or null if dismissed. */
-export function pickPhoto(): Promise<string | null> {
+export function pickPhoto(options: { selfie?: boolean } = {}): Promise<string | null> {
   if (!canPickPhoto) return Promise.resolve(null);
   return new Promise((resolve, reject) => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
+    // A phone opens the front camera; a computer ignores it and shows its files.
+    if (options.selfie) input.capture = 'user';
     input.style.display = 'none';
     input.addEventListener('cancel', () => {
       input.remove();
