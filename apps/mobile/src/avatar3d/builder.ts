@@ -35,7 +35,7 @@ const categories: AvatarCategory[] = [
   list('neck', 'Cuello'),
   list('paint', 'Pintura'),
   list('outfit', 'Ropa'),
-  colors('background', 'Fondo', BACKGROUND, ['Morado', 'Azul noche', 'Mostaza', 'Rojo', 'Verde', 'Carbón', 'Amarillo', 'Rosado']),
+  colors('background', 'Fondo', BACKGROUND, ['Rojo sangre', 'Ámbar', 'Morado', 'Azul noche', 'Verde', 'Carbón', 'Amarillo', 'Rosado']),
 ];
 
 export const engine: AvatarEngine = {

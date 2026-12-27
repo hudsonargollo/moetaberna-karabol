@@ -1,3 +1,4 @@
+import { surface } from '../lib/webStyles';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { AvatarCategory, AvatarConfig, AvatarEngine, AvatarView } from '../avatar3d/contract';
@@ -129,7 +130,7 @@ export function AvatarStudio({ load, onDone, onUnavailable }: Props) {
     return (
       <Screen>
         <View>
-          <Text style={styles.title} accessibilityRole="header">Arma tu rockero</Text>
+          <Text style={styles.title} accessibilityRole="header" {...surface('title')}>Arma tu rockero</Text>
           <Text style={styles.sub}>Con una selfie te sugerimos uno. Después cambias lo que quieras.</Text>
         </View>
         {notice && <Text style={styles.notice} accessibilityLiveRegion="polite">{notice}</Text>}
@@ -148,9 +149,9 @@ export function AvatarStudio({ load, onDone, onUnavailable }: Props) {
 
   return (
     <Screen>
-      <Text style={styles.title} accessibilityRole="header">Dale tu estilo</Text>
+      <Text style={styles.title} accessibilityRole="header" {...surface('title')}>Dale tu estilo</Text>
       {notice && <Text style={styles.notice} accessibilityLiveRegion="polite">{notice}</Text>}
-      <View ref={host} style={styles.stage} />
+      <View ref={host} style={styles.stage} {...surface('cut')} />
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tabs} accessibilityRole="tablist">
         {engine.categories.map((c) => (

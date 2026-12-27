@@ -2,7 +2,7 @@
 // The photo is never uploaded: only the two model files are downloaded, the
 // first time someone asks for a suggestion (about 25 MB, then the browser
 // keeps them). It does not guess age, gender or who the person is.
-import { DEFAULT_RECIPE, EYE_COLOR, HAIR_COLOR, SKIN, type Recipe } from './recipe';
+import { BACKGROUND, DEFAULT_RECIPE, EYE_COLOR, HAIR_COLOR, SKIN, type Recipe } from './recipe';
 
 const VERSION = '0.10.21'; // keep equal to the version in package.json
 const WASM = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${VERSION}/wasm`;
@@ -230,5 +230,5 @@ export async function readPhoto(dataUrl: string): Promise<Partial<Recipe>> {
 
 /** The rocker suggested for these traits: the person, already dressed for the stage. */
 export function suggestion(traits: Partial<Recipe>): Recipe {
-  return { ...DEFAULT_RECIPE, brows: 'angry', background: '#5a1a14', ...traits };
+  return { ...DEFAULT_RECIPE, brows: 'angry', background: BACKGROUND[0], ...traits };
 }

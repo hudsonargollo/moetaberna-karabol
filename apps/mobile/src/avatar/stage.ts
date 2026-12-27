@@ -30,8 +30,9 @@ export function createStage(canvas: HTMLCanvasElement) {
     scene.add(l);
   };
   light(0xfff1e0, 0.9, 2.5, 3, 4);
-  light(0xff4f9a, 1.4, -4, 1, -2);
-  light(0x49a7ff, 1.1, 4, 0.5, -2.5);
+  // rim lights in the house colours: blood red on one side, amber on the other
+  light(0xff4326, 1.4, -4, 1, -2);
+  light(0xffa21c, 1.1, 4, 0.5, -2.5);
 
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 50);
   camera.position.set(0, 0.1, 9.9);

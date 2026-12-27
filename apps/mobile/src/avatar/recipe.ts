@@ -8,7 +8,7 @@ const o = (id: string, label: string): Option => ({ id, label });
 export const SKIN = ['#ffdcc2', '#f6c5a0', '#e8ab80', '#d29066', '#b5744b', '#935836', '#6e3f27', '#4a2a1c'];
 export const HAIR_COLOR = ['#17130f', '#3a2418', '#6b4024', '#a8642c', '#d9a441', '#f1dc9a', '#b7b3ad', '#6f6a67', '#c1272d', '#ff4f9a', '#7b4dff', '#1fa6c9'];
 export const EYE_COLOR = ['#4a2c18', '#7a5230', '#5d7a3a', '#3b7fb5', '#7d8c99', '#1c1a1a'];
-export const BACKGROUND = ['#3a1230', '#10264a', '#4a3608', '#5a1a14', '#123528', '#2a2d33', '#f2b01e', '#ff5c9a'];
+export const BACKGROUND = ['#7a2113', '#6b4708', '#3a1230', '#10264a', '#123528', '#2a2d33', '#f2b01e', '#ff5c9a'];
 
 export const OPTIONS = {
   head: [o('round', 'Redonda'), o('oval', 'Ovalada'), o('square', 'Cuadrada')],
