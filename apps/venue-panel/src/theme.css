@@ -1934,21 +1934,22 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 }
 
 /* ---- the Moe mark on top of video ---- */
-.board-brand-corner {
+.board-brand-bar {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
+  inset: 0 0 auto 0;
+  height: 5rem;
   z-index: 30;
-  display: flex;
+  display: none;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.4rem 1rem;
-  background: rgba(11, 11, 14, 0.82);
-  border: 1px solid var(--gold-line);
-  border-radius: var(--corner-md);
+  padding: 0 1rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--gold-line);
 }
-.board-brand-corner img { height: 3rem; width: auto; }
-.board-brand-corner span { font: 800 1rem var(--font-display); letter-spacing: 0.14em; color: var(--gold); }
+.board-video-wrap:has(> .board-video) > .board-brand-bar { display: flex; }
+.board-video-wrap:has(> .board-video) > .board-next-tv { top: calc(5rem + 12px); }
+.board-brand-bar img { height: 3rem; width: auto; }
+.board-brand-bar span { font: 800 1rem var(--font-display); letter-spacing: 0.14em; color: var(--gold); }
 .board-splash-logo { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); height: 3.5rem; width: auto; }
 
 /* ---- the break between singers ---- */
