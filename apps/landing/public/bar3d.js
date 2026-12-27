@@ -12,9 +12,10 @@
 //       └door   3 double sofas (pipe wall)   ═══ bar ══│
 //   x+  └──────────────────────────────────────────────┘
 //
-// Controls: drag to look, tap the floor or the map to walk (WASD / arrows, or
-// the thumb stick on touch screens), pinch to zoom, tap a table to reserve it. The page keeps scrolling over the canvas;
-// full screen takes every gesture.
+// Controls: drag to look, tap the floor or the map to walk (WASD / arrows, the
+// on-screen arrows, or the thumb stick on touch screens), pinch or +/- to zoom,
+// click a table or its number to reserve it. The page keeps scrolling over the
+// canvas; full screen takes every gesture.
 
 // Loaded on demand: phones only need it once they reach the 3D bar.
 let THREE;
@@ -794,7 +795,8 @@ export async function initBarScene(container) {
   // ---- tables, their seats and what sits on them ----
   const tables = await loadTables();
   const bookable = new Map();          // table id → { table, top }
-  const targets = [];
+  const targets = [];                  // generous boxes round each bookable table
+  const solids = [];                   // what is really seen: table tops and signs
   const numberOf = (label, word) => Number((String(label || '').match(new RegExp(`${word}\\s*(\\d+)`, 'i')) || [])[1]);
 
   const tentMat = (text) => lit(paint(128, 176, (g, w, h) => {
@@ -809,6 +811,7 @@ export async function initBarScene(container) {
     hit.visible = false;                 // only there to be tapped
     hit.userData.entry = { table, top };
     bookable.set(table.id, hit.userData.entry);
+    top.userData.entry = hit.userData.entry;
     targets.push(hit);
   }
 
@@ -819,6 +822,7 @@ export async function initBarScene(container) {
     const to = (dx, y, dz) => [x + dx * c + dz * s, y, z - dx * s + dz * c];
     const top = box(w, 0.05, d, M.wood.clone(), x, 0.76, z);
     top.rotation.y = ry;
+    solids.push(top);
     [-d * 0.4, d * 0.4].forEach((dz) => {
       parts.leg.push([...to(0, 0.37, dz), 0, ry, 0.62], [...to(0, 0.37, dz), 0, ry, -0.62]);
     });
@@ -899,6 +903,7 @@ export async function initBarScene(container) {
     const z = STOOL_Z[i];
     const top = box(0.3, 0.012, 0.3, std(0x3a2a18, 0.4), 1.18, 1.142, z);
     numberCards.set(table.id, [plane(0.13, 0.17, tentMat(`B${n}`), 1.2, 1.23, z, -Math.PI / 2)]);
+    solids.push(top);
     hitBox(table, 0.75, 0.75, 0.6, 0.95, 0.95, z, top);
   });
   copies(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false }), shadows);
@@ -927,7 +932,7 @@ export async function initBarScene(container) {
     sign.userData.entry = entry;
     entry.notice = sign;
     scene.add(sign);
-    targets.push(sign);
+    solids.push(sign);
   });
   function turnNotices() {
     bookable.forEach(({ notice }) => {
@@ -946,6 +951,15 @@ export async function initBarScene(container) {
       entry.notice.visible = reserved;
       clearTable(entry.top.userData.clutter, reserved);
       numberCards.get(entry.table.id)?.forEach((face) => { face.visible = !reserved; });
+    });
+    pins.forEach(({ entry, node }) => {
+      const reserved = Number(entry.table.reservedTonight) > 0;
+      const state = `${entry.table.label}: ${reserved ? 'reservada' : 'libre, reservar'}`;
+      node.classList.toggle('taken', reserved);
+      node.classList.toggle('hot', entry === hovered);
+      node.setAttribute('aria-label', state);
+      choices.get(entry.table.id).classList.toggle('taken', reserved);
+      choices.get(entry.table.id).setAttribute('aria-label', state);
     });
     drawMap();
     dirty = true;
@@ -984,38 +998,196 @@ export async function initBarScene(container) {
 
   // ---- overlay controls ----
   const wrap = container.closest('.bar3d-wrap') || container;
-  const nav = document.createElement('div');
-  nav.className = 'bar3d-nav';
-  nav.setAttribute('role', 'group');
-  nav.setAttribute('aria-label', 'Recorrer el bar');
-  const button = (parent, text, onClick) => {
-    const b = document.createElement('button');
+  const make = (parent, tag, cls, html) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (html) node.innerHTML = html;
+    parent.appendChild(node);
+    return node;
+  };
+  const icon = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const ICONS = {
+    forward: 'M12 19V5M5 12l7-7 7 7',
+    back: 'M12 5v14M5 12l7 7 7-7',
+    left: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+    right: 'm15 14 5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
+    plus: 'M12 5v14M5 12h14',
+    minus: 'M5 12h14',
+    map: 'M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14',
+    full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
+    exit: 'M6 6l12 12M18 6 6 18',
+    help: 'M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18h.01',
+  };
+  const button = (parent, cls, label, html, onClick) => {
+    const b = make(parent, 'button', cls, html);
     b.type = 'button';
-    b.textContent = text;
-    b.addEventListener('click', onClick);
-    parent.appendChild(b);
+    if (label) { b.setAttribute('aria-label', label); b.title = label; }
+    if (onClick) b.addEventListener('click', onClick);
     return b;
   };
-  Object.values(VIEWS).forEach((v) => button(nav, v.label, () => { marker.visible = false; zoom = 1; applyFov(); walkTo(v, v); }));
-  const fullBtn = button(nav, 'Pantalla completa', () => setFull(!wrap.classList.contains('bar3d-full')));
-  wrap.appendChild(nav);
 
-  // booking without walking the room: works with a keyboard or a screen reader
-  const list = document.createElement('div');
-  list.className = 'bar3d-list';
-  list.innerHTML = '<span>O elige directo:</span>';
-  tables.forEach((t) => button(list, t.label, () => openReservation(bookable.get(t.id)?.table || t)));
-  wrap.after(list);
+  const topBar = make(wrap, 'div', 'b3d-top');
+  const nav = make(topBar, 'div', 'b3d-views b3d-panel');
+  nav.setAttribute('role', 'group');
+  nav.setAttribute('aria-label', 'Ir a una zona del bar');
+  const viewButtons = Object.values(VIEWS).map((v) => button(nav, '', '', v.label, () => {
+    marker.visible = false; zoom = 1; applyFov(); walkTo(v, v); markView(v);
+  }));
+  // the zone last chosen stays lit until the visitor wanders off on their own
+  function markView(v) {
+    viewButtons.forEach((b) => b.setAttribute('aria-pressed', String(!!v && b.textContent === v.label)));
+  }
+  markView(VIEWS.entrada);
+
+  const tools = make(topBar, 'div', 'b3d-tools b3d-panel');
+  const mapBtn = button(tools, '', 'Plano del bar', icon(ICONS.map), () => showMap(map.hidden));
+  const helpBtn = button(tools, '', 'Cómo moverse', icon(ICONS.help), () => toggle(help));
+  const fullBtn = button(tools, '', 'Pantalla completa', icon(ICONS.full), () => setFull(!wrap.classList.contains('bar3d-full')));
+
+  const help = make(wrap, 'div', 'b3d-help b3d-sheet', `
+    <h4>Cómo moverse</h4>
+    <dl>
+      <dt>Arrastrar</dt><dd>mirar alrededor</dd>
+      <dt>Clic en el piso o el plano</dt><dd>caminar hasta ahí</dd>
+      <dt>W A S D · ↑ ↓</dt><dd>caminar</dd>
+      <dt>← →</dt><dd>girar</dd>
+      <dt>+ −</dt><dd>acercar y alejar</dd>
+      <dt>Clic en una mesa o su número</dt><dd>reservarla</dd>
+    </dl>`);
+  help.hidden = true;
+
+  // every bookable table and its state, one click from booking
+  const drawer = make(wrap, 'div', 'b3d-drawer b3d-sheet', '<h4>Elige tu mesa</h4><div></div><p><i></i>Libre <i class="taken"></i>Reservada</p>');
+  drawer.id = 'b3d-drawer';
+  drawer.hidden = true;
+  const choices = new Map(tables.filter((t) => bookable.has(t.id)).map((t) => {
+    const entry = bookable.get(t.id);
+    return [t.id, button(drawer.children[1], '', '', escapeHtml(t.label), () => { toggle(null); goToTable(entry); openReservation(entry.table); })];
+  }));
+
+  const bottomBar = make(wrap, 'div', 'b3d-bottom');
+  const dpad = make(bottomBar, 'div', 'b3d-move b3d-panel');
+  // held down to keep going; a keyboard press takes one step
+  const holdButton = (cls, label, shape, code) => {
+    const b = button(dpad, cls, label, icon(shape));
+    const up = () => held.delete(code);
+    b.addEventListener('pointerdown', (e) => { if (e.button > 0) return; b.setPointerCapture(e.pointerId); stop(); markView(null); held.add(code); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => b.addEventListener(t, up));
+    b.addEventListener('click', (e) => { if (e.detail) return; stop(); markView(null); held.add(code); setTimeout(up, 250); });
+  };
+  holdButton('b3d-turn-l', 'Girar a la izquierda', ICONS.left, 'ArrowLeft');
+  holdButton('b3d-fwd', 'Avanzar', ICONS.forward, 'ArrowUp');
+  holdButton('b3d-turn-r', 'Girar a la derecha', ICONS.right, 'ArrowRight');
+  holdButton('b3d-back', 'Retroceder', ICONS.back, 'ArrowDown');
+
+  const reserveBtn = button(bottomBar, 'b3d-reserve', '', 'Reservar mesa', () => toggle(drawer));
+  reserveBtn.setAttribute('aria-controls', drawer.id);
+
+  const zoomBox = make(bottomBar, 'div', 'b3d-zoom b3d-panel');
+  const zoomBy = (k) => { zoom = Math.min(1.8, Math.max(0.85, zoom * k)); applyFov(); };
+  button(zoomBox, '', 'Acercar', icon(ICONS.plus), () => zoomBy(1.2));
+  button(zoomBox, '', 'Alejar', icon(ICONS.minus), () => zoomBy(1 / 1.2));
+
+  // one sheet open at a time; toggle(null) closes both
+  function toggle(sheet) {
+    const open = sheet?.hidden;
+    [[help, helpBtn], [drawer, reserveBtn]].forEach(([s, opener]) => {
+      s.hidden = !(s === sheet && open);
+      opener.setAttribute('aria-expanded', String(!s.hidden));
+    });
+  }
+  toggle(null);
+
+  const toast = make(wrap, 'div', 'b3d-toast');
+  toast.setAttribute('role', 'status');
+  let toastTimer = 0;
+  function say(text) {
+    toast.textContent = text;
+    toast.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('on'), 2600);
+  }
+
+  // a number floating over each bookable table: always clickable, even far away
+  const pinLayer = make(container, 'div', 'b3d-pins');
+  const pins = [...bookable.values()].map((entry) => {
+    const label = String(entry.table.label);
+    const node = button(pinLayer, 'b3d-pin', '', (/barra/i.test(label) ? 'B' : '') + (label.match(/\d+/)?.[0] || ''), () => { toggle(null); openReservation(entry.table); });
+    node.addEventListener('pointerenter', () => { hovered = entry; repaint(); });
+    node.addEventListener('pointerleave', () => { hovered = null; repaint(); });
+    return { entry, node, at: new THREE.Vector3(), far: 0 };
+  });
+  // is a wall between the visitor and that spot?
+  const side = (px, pz, qx, qz, rx, rz) => Math.sign((qx - px) * (rz - pz) - (qz - pz) * (rx - px));
+  const walled = (x, z) => OUTLINE.some(([ax, az], i) => {
+    const [bx, bz] = OUTLINE[(i + 1) % OUTLINE.length];
+    return side(pos.x, pos.z, x, z, ax, az) * side(pos.x, pos.z, x, z, bx, bz) < 0
+      && side(ax, az, bx, bz, pos.x, pos.z) * side(ax, az, bx, bz, x, z) < 0;
+  });
+  function placePins() {
+    const w = container.clientWidth, h = container.clientHeight;
+    camera.updateMatrixWorld();
+    const placed = [];
+    pins.forEach((pin) => {
+      const { x, y, z } = pin.entry.top.position;
+      pin.far = Math.hypot(x - pos.x, z - pos.z);
+      pin.at.set(x, y + 0.4, z).project(camera);
+    });
+    [...pins].sort((a, b) => a.far - b.far).forEach(({ node, at, far, entry }) => {
+      const sx = ((at.x + 1) / 2) * w;
+      const anchor = ((1 - at.y) / 2) * h;
+      let sy = anchor;
+      const { x, z } = entry.top.position;
+      let show = at.z < 1 && sx > 0 && sx < w && sy > 0 && sy < h && !walled(x, z);
+      // far tables line up behind near ones: lift a covered number above the rest
+      for (let i = 0; show && placed.some(([px, py]) => Math.abs(px - sx) < 34 && Math.abs(py - sy) < 34); i++) {
+        if (i === 10) show = false;
+        sy -= 17;
+      }
+      node.hidden = !show;
+      if (!show) return;
+      placed.push([sx, sy]);
+      // a stem back down to the table, longer when the number had to be lifted
+      node.style.setProperty('--stem', `${anchor - sy + 10}px`);
+      node.classList.toggle('far', far > 5);
+      node.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, -100%)`;
+      node.style.zIndex = String(100 - Math.round(far * 4));
+    });
+  }
+
+  // walk up to a table and look at it
+  function goToTable(entry) {
+    const table = entry.top.position;
+    const booth = table.x > 2 && table.y < 1;          // reached from the aisle
+    const goal = { x: table.x - (booth ? 1.15 : 0), z: table.z + (booth ? 0 : 1.1) };
+    if (table.y > 1) { goal.x = 0.2; goal.z = table.z + 0.5; }
+    goTo(goal, { yaw: Math.atan2(goal.x - table.x, goal.z - table.z), pitch: table.y > 1 ? -0.3 : -0.5 });
+  }
+  function goTo(goal, look) {
+    if (blocked(goal.x, goal.z)) {
+      const i = nearestFree(goal.x, goal.z);
+      goal.x = cellX(i % COLS); goal.z = cellZ((i / COLS) | 0);
+    }
+    marker.position.set(goal.x, 0.02, goal.z);
+    marker.visible = true;
+    markView(null);
+    walkTo(goal, look);
+  }
 
   function setFull(on) {
     wrap.classList.toggle('bar3d-full', on);
     document.documentElement.style.overflow = on ? 'hidden' : '';
     el.style.touchAction = on ? 'none' : 'pan-y';
-    fullBtn.textContent = on ? 'Salir' : 'Pantalla completa';
+    fullBtn.innerHTML = icon(on ? ICONS.exit : ICONS.full);
+    fullBtn.title = on ? 'Salir de pantalla completa' : 'Pantalla completa';
+    fullBtn.setAttribute('aria-label', fullBtn.title);
     resize();
   }
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' && wrap.classList.contains('bar3d-full') && !document.querySelector('.rsv-overlay')) setFull(false);
+    if (e.code !== 'Escape') return;
+    if (document.querySelector('.rsv-overlay')) closeModal();
+    else if (!help.hidden || !drawer.hidden) toggle(null);
+    else if (wrap.classList.contains('bar3d-full')) setFull(false);
   });
 
   // ---- pointer: drag to look, tap to walk or reserve, pinch to zoom ----
@@ -1024,20 +1196,33 @@ export async function initBarScene(container) {
   const fingers = new Map();
   let tap = null, pinch = 0;
 
-  function cast(e, objects) {
+  function aim(e) {
     const r = el.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     camera.updateMatrixWorld();
     ray.setFromCamera(ndc, camera);
-    // the sign of a free table is hidden and must not catch taps
-    return ray.intersectObjects(objects, false).find(({ object }) => object.visible || !object.userData.entry?.notice || object !== object.userData.entry.notice);
+  }
+  // Which table is under the pointer. The top or sign actually seen there wins;
+  // failing that (a stool, the legs, a near miss) the table whose middle is
+  // closest to the line of sight. `other` is a table that can't be booked.
+  function pick(e) {
+    aim(e);
+    // the sign of a free table is hidden and must not catch clicks
+    const seen = ray.intersectObjects(solids, false).find(({ object }) => object.visible);
+    if (seen) return { entry: seen.object.userData.entry || null, other: !seen.object.userData.entry };
+    let entry = null, best = Infinity;
+    ray.intersectObjects(targets, false).forEach(({ object }) => {
+      const d = ray.ray.distanceToPoint(object.position);
+      if (d < best) { best = d; entry = object.userData.entry; }
+    });
+    return { entry, other: false };
   }
   const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
 
   el.style.cursor = 'grab';
   el.style.touchAction = 'pan-y';        // vertical swipes keep scrolling the page
   el.tabIndex = 0;
-  el.setAttribute('aria-label', 'Vista 3D del bar. Flechas o W A S D para caminar.');
+  el.setAttribute('aria-label', 'Vista 3D del bar. Flechas o W A S D para caminar. El botón Reservar mesa lista todas las mesas.');
   el.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
     el.setPointerCapture(e.pointerId);
@@ -1049,9 +1234,10 @@ export async function initBarScene(container) {
     const f = fingers.get(e.pointerId);
     if (!f) {
       if (e.pointerType !== 'mouse') return;
-      const next = cast(e, targets)?.object.userData.entry || null;
+      const next = pick(e).entry;
       if (next !== hovered) { hovered = next; repaint(); }
       el.style.cursor = next ? 'pointer' : 'grab';
+      el.title = next ? `${next.table.label}: ${Number(next.table.reservedTonight) > 0 ? 'reservada' : 'libre, clic para reservar'}` : '';
       return;
     }
     const dx = e.clientX - f.x, dy = e.clientY - f.y;
@@ -1079,17 +1265,23 @@ export async function initBarScene(container) {
     tap = null;
     if (e.type !== 'pointerup' || !t || performance.now() - t.t > 700) return;
     el.focus({ preventScroll: true });
-    const table = cast(e, targets)?.object.userData.entry;
-    if (table) { stop(); openReservation(table.table); return; }
-    const hit = cast(e, [floor]);
+    toggle(null);
+    const { entry, other } = pick(e);
+    if (entry) { stop(); openReservation(entry.table); return; }
+    if (other) say('Esta mesa no se reserva en línea. Las reservables tienen un número.');
+    aim(e);
+    const hit = ray.intersectObject(floor, false)[0];
     if (!hit) return;
     // a tap on furniture walks to the closest free spot beside it
     let { x, z } = hit.point;
     if (blocked(x, z)) { const i = nearestFree(x, z); x = cellX(i % COLS); z = cellZ((i / COLS) | 0); }
-    marker.position.set(x, 0.02, z);
-    marker.visible = true;
-    walkTo({ x, z });
+    goTo({ x, z });
   }
+  pinLayer.addEventListener('wheel', (e) => {
+    if (!wrap.classList.contains('bar3d-full')) return;
+    e.preventDefault();
+    zoomBy(Math.exp(-e.deltaY * 0.0015));
+  }, { passive: false });
   el.addEventListener('pointerup', release);
   el.addEventListener('pointercancel', release);
   // the wheel belongs to the page unless the bar fills the screen (or Ctrl is held)
@@ -1103,15 +1295,24 @@ export async function initBarScene(container) {
   const held = new Set();               // walking buttons currently pressed
   const WALK_CODES = { KeyW: [1, 0], ArrowUp: [1, 0], KeyS: [-1, 0], ArrowDown: [-1, 0], KeyA: [0, -1], KeyD: [0, 1] };
   const TURN_CODES = { ArrowLeft: 1, ArrowRight: -1 };
-  el.addEventListener('keydown', (e) => {
+  // keys work while the pointer is over the bar, not only after a click in it
+  let over = false;
+  wrap.addEventListener('pointerenter', () => { over = true; });
+  wrap.addEventListener('pointerleave', () => { over = false; });
+  window.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!(e.code in WALK_CODES) && !(e.code in TURN_CODES)) return;
+    const zoomKey = { Equal: 1.2, NumpadAdd: 1.2, Minus: 1 / 1.2, NumpadSubtract: 1 / 1.2 }[e.code];
+    if (!zoomKey && !(e.code in WALK_CODES) && !(e.code in TURN_CODES)) return;
+    if (document.querySelector('.rsv-overlay') || e.target.closest?.('input, select, textarea, [contenteditable]')) return;
+    if (!over && !wrap.contains(document.activeElement) && !wrap.classList.contains('bar3d-full')) return;
     e.preventDefault();
+    if (zoomKey) { zoomBy(zoomKey); return; }
     held.add(e.code);
     stop();
+    markView(null);
   });
-  el.addEventListener('keyup', (e) => held.delete(e.code));
-  el.addEventListener('blur', () => held.clear());
+  window.addEventListener('keyup', (e) => held.delete(e.code));
+  window.addEventListener('blur', () => held.clear());
 
   // glide round what is in the way instead of sticking to it
   function step(dx, dz) {
@@ -1196,7 +1397,7 @@ export async function initBarScene(container) {
     stick.x = axis(x / max); stick.y = -axis(y / max);
   };
   const letGo = () => { thumb = null; stick.x = stick.y = 0; knob.style.transform = ''; };
-  pad.addEventListener('pointerdown', (e) => { thumb = e.pointerId; pad.setPointerCapture(thumb); stop(); push(e); e.preventDefault(); });
+  pad.addEventListener('pointerdown', (e) => { thumb = e.pointerId; pad.setPointerCapture(thumb); stop(); markView(null); push(e); e.preventDefault(); });
   pad.addEventListener('pointermove', (e) => { if (e.pointerId === thumb) push(e); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((t) => pad.addEventListener(t, letGo));
 
@@ -1271,29 +1472,19 @@ export async function initBarScene(container) {
     let table = null, best = 0.75;
     bookable.forEach((entry) => {
       const d = Math.hypot(entry.top.position.x - x, entry.top.position.z - z);
-      if (d < best) { best = d; table = entry.top.position; }
+      if (d < best) { best = d; table = entry; }
     });
-    const booth = table && table.x > 2 && table.y < 1;    // reached from the aisle
-    const goal = table ? { x: table.x - (booth ? 1.15 : 0), z: table.z + (booth ? 0 : 1.1) } : { x, z };
-    if (table && table.y > 1) { goal.x = 0.2; goal.z = table.z + 0.5; }
-    if (blocked(goal.x, goal.z)) {
-      const i = nearestFree(goal.x, goal.z);
-      goal.x = cellX(i % COLS); goal.z = cellZ((i / COLS) | 0);
-    }
-    marker.position.set(goal.x, 0.02, goal.z);
-    marker.visible = true;
-    walkTo(goal, table && { yaw: Math.atan2(goal.x - table.x, goal.z - table.z), pitch: table.y > 1 ? -0.3 : -0.5 });
+    if (table) goToTable(table);
+    else goTo({ x, z });
   });
-  const mapBtn = button(nav, 'Mapa', () => showMap(map.hidden));
-  nav.insertBefore(mapBtn, fullBtn);
   function showMap(on) { map.hidden = !on; mapBtn.setAttribute('aria-pressed', String(on)); }
   showMap(container.clientWidth >= 700 && window.innerHeight >= 600);   // no room on a phone
   repaint();
 
-  // the how-to chips make way once the visitor is moving
+  // the how-to line makes way once the visitor is moving
   const hint = wrap.querySelector('.bar3d-hint');
   const learnt = () => setTimeout(() => hint?.classList.add('bar3d-hint-done'), 2500);
-  [el, pad, map].forEach((target) => target.addEventListener('pointerdown', learnt, { once: true }));
+  [el, pad, map, bottomBar].forEach((target) => target.addEventListener('pointerdown', learnt, { once: true }));
 
   // ---- resize + render loop ----
   function applyFov() {
@@ -1339,6 +1530,7 @@ export async function initBarScene(container) {
     camera.rotation.set(pitch, yaw, 0);
     turnNotices();
     moveMarker();
+    placePins();
     renderer.render(scene, camera);
     // a phone that can't keep up trades sharpness for smoothness, once
     if (animate && pixelRatio > 1 && raw < 0.5) {
