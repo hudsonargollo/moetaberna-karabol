@@ -11,6 +11,8 @@ export const REST_TURN = -0.26;
 // The API accepts 90 000 characters of data URL; stay well under it.
 const PHOTO_SIDE = 256;
 const PHOTO_MAX_CHARS = 85_000;
+// Twice the size of an option button, for sharp phones.
+const THUMB_SIDE = 160;
 
 export function createStage(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -117,7 +119,22 @@ export function createStage(canvas: HTMLCanvasElement) {
     return url;
   }
 
+  /** A small picture for an option button; `head` frames the face, `body` the clothes. */
+  function portrait(recipe: Recipe, show: 'head' | 'body'): string {
+    set(recipe);
+    pivot.rotation.y = REST_TURN;
+    renderer.setPixelRatio(1);
+    renderer.setSize(THUMB_SIDE, THUMB_SIDE, false);
+    camera.aspect = 1;
+    camera.zoom = show === 'head' ? 1.38 : 1.2;
+    camera.position.y = show === 'head' ? 0.4 : -0.75;
+    camera.updateProjectionMatrix();
+    render();
+    return canvas.toDataURL('image/jpeg', 0.85);
+  }
+
   return {
+    portrait,
     set,
     resize,
     render,

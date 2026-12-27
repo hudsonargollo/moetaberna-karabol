@@ -3,43 +3,65 @@
 import { BACKGROUND, DEFAULT_RECIPE, EYE_COLOR, HAIR_COLOR, OPTIONS, SKIN, toRecipe, type ListKey } from '../avatar/recipe';
 import { createStage, REST_TURN } from '../avatar/stage';
 import { readPhoto, suggestion } from '../avatar/suggest';
-import type { AvatarCategory, AvatarEngine } from './contract';
+import type { AvatarChoice, AvatarEngine, AvatarSection } from './contract';
 
 /** The first suggestion downloads the face models; past this the guest builds by hand. */
 const SUGGEST_TIMEOUT_MS = 45_000;
 
-const list = (id: ListKey, label: string): AvatarCategory => ({ id, label, options: [...OPTIONS[id]] });
-
-const colors = (id: string, label: string, values: string[], names: string[]): AvatarCategory => ({
+/** A choice that offers a few of its options; the rest stay valid for selfie suggestions. */
+const pick = (id: ListKey, label: string, show: 'head' | 'body', offered: string[]): AvatarChoice => ({
   id,
   label,
-  options: values.map((value, i) => ({ id: value, label: names[i], swatch: value })),
+  show,
+  options: OPTIONS[id].map((x) => ({ ...x, extra: !offered.includes(x.id) })),
 });
 
 // names follow the order of the palettes in recipe.ts
-const categories: AvatarCategory[] = [
-  list('hair', 'Pelo'),
-  colors('hairColor', 'Color de pelo', HAIR_COLOR, ['Negro', 'Castaño oscuro', 'Castaño', 'Cobrizo', 'Rubio', 'Platinado', 'Canoso', 'Gris oscuro', 'Rojo', 'Rosado', 'Violeta', 'Celeste']),
-  list('head', 'Cara'),
-  colors('skin', 'Piel', SKIN, ['Tono 1', 'Tono 2', 'Tono 3', 'Tono 4', 'Tono 5', 'Tono 6', 'Tono 7', 'Tono 8']),
-  list('eyes', 'Ojos'),
-  colors('eyeColor', 'Color de ojos', EYE_COLOR, ['Café oscuro', 'Café', 'Verde', 'Azul', 'Gris', 'Negro']),
-  list('brows', 'Cejas'),
-  list('nose', 'Nariz'),
-  list('mouth', 'Boca'),
-  list('beard', 'Barba'),
-  list('glasses', 'Lentes'),
-  list('headgear', 'Sombreros'),
-  list('earrings', 'Aros'),
-  list('piercing', 'Piercing'),
-  list('neck', 'Cuello'),
-  list('paint', 'Pintura'),
-  list('outfit', 'Ropa'),
-  colors('background', 'Fondo', BACKGROUND, ['Rojo sangre', 'Ámbar', 'Morado', 'Azul noche', 'Verde', 'Carbón', 'Amarillo', 'Rosado']),
+const colors = (id: string, label: string, values: string[], names: string[], offered: number[]): AvatarChoice => ({
+  id,
+  label,
+  show: 'color',
+  options: values.map((value, i) => ({ id: value, label: names[i], swatch: value, extra: !offered.includes(i) })),
+});
+
+// Four tabs, two choices each, nothing to scroll sideways.
+const sections: AvatarSection[] = [
+  {
+    id: 'hair',
+    label: 'Pelo',
+    choices: [
+      pick('hair', 'Corte', 'head', ['bald', 'buzz', 'quiff', 'shag', 'long', 'curly', 'mohawk', 'ponytail']),
+      colors('hairColor', 'Color de pelo', HAIR_COLOR, ['Negro', 'Castaño oscuro', 'Castaño', 'Cobrizo', 'Rubio', 'Platinado', 'Canoso', 'Gris oscuro', 'Rojo', 'Rosado', 'Violeta', 'Celeste'], [0, 1, 4, 6, 8, 10]),
+    ],
+  },
+  {
+    id: 'face',
+    label: 'Cara',
+    choices: [
+      colors('skin', 'Tono de piel', SKIN, ['Muy claro', 'Claro', 'Medio claro', 'Medio', 'Moreno', 'Moreno oscuro', 'Oscuro', 'Muy oscuro'], [0, 1, 2, 4, 6, 7]),
+      pick('beard', 'Barba', 'head', ['none', 'stubble', 'mustache', 'full']),
+    ],
+  },
+  {
+    id: 'extras',
+    label: 'Accesorios',
+    choices: [
+      pick('glasses', 'Lentes', 'head', ['none', 'aviator', 'wayfarer', 'round']),
+      pick('headgear', 'En la cabeza', 'head', ['none', 'bandana', 'beanie', 'cap']),
+    ],
+  },
+  {
+    id: 'clothes',
+    label: 'Ropa',
+    choices: [
+      pick('outfit', 'Prenda', 'body', ['tee', 'leather', 'denim', 'flannel']),
+      colors('background', 'Color de fondo', BACKGROUND, ['Rojo sangre', 'Ámbar', 'Morado', 'Azul noche', 'Verde', 'Carbón', 'Amarillo', 'Rosado'], [0, 1, 2, 3, 4, 5]),
+    ],
+  },
 ];
 
 export const engine: AvatarEngine = {
-  categories,
+  sections,
   defaultConfig: () => ({ ...DEFAULT_RECIPE }),
 
   async suggest(photo) {
@@ -52,6 +74,14 @@ export const engine: AvatarEngine = {
     } finally {
       clearTimeout(timer);
     }
+  },
+
+  thumbnails() {
+    const stage = createStage(document.createElement('canvas'));
+    return {
+      picture: (config, show) => stage.portrait(toRecipe(config), show),
+      dispose: () => stage.dispose(),
+    };
   },
 
   mount(canvas, { reducedMotion }) {
