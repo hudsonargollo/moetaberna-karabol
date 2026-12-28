@@ -37,7 +37,6 @@ const CREW_LINES = [
 export function QueueScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [entries, setEntries] = useState<QueueEntry[]>([]);
-  const [nowPlaying, setNowPlaying] = useState<QueueEntry | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lineIdx, setLineIdx] = useState(0);
   const [pose] = useState(pickDuo);
@@ -52,16 +51,28 @@ export function QueueScreen({ route, navigation }: Props) {
     let disposed = false;
     let socket: ReturnType<typeof joinVenue> | null = null;
 
+    // Only the newest answer counts: a slower, older one would put the song
+    // that just started back under SIGUIENTES.
+    let latest = 0;
     function refresh() {
+      const request = ++latest;
       api
         .getQueue(venueId)
-        .then((data) => !disposed && setEntries(data))
+        .then((data) => !disposed && request === latest && setEntries(data))
         .catch(() => !disposed && setError('No se pudo cargar la lista'));
     }
     refresh();
 
     const onNowPlaying = async (entry: QueueEntry) => {
-      setNowPlaying(entry);
+      // The event carries the bare row, without the singer's name, so it only
+      // moves the row we already have; the reload brings anything we lack.
+      setEntries((rows) =>
+        rows.map((row) => {
+          if (row.id === entry.id) return { ...row, status: 'PLAYING' };
+          return row.status === 'PLAYING' ? { ...row, status: 'COMPLETED' } : row;
+        }),
+      );
+      refresh();
       // Same rule as "TU TURNO" on Home: the song belongs to whoever asked for it.
       const user = await authStore.getUser();
       if (!disposed && user && entry.requestedById === user.id) {
@@ -75,16 +86,21 @@ export function QueueScreen({ route, navigation }: Props) {
       if (!token || disposed) return;
       socket = joinVenue(token, venueId);
       socket.on(SocketEvent.QUEUE_STATE, refresh);
+      socket.on(SocketEvent.QUEUE_SKIP, refresh);
       socket.on(SocketEvent.NOW_PLAYING, onNowPlaying);
     });
 
     return () => {
       disposed = true;
       socket?.off(SocketEvent.QUEUE_STATE, refresh);
+      socket?.off(SocketEvent.QUEUE_SKIP, refresh);
       socket?.off(SocketEvent.NOW_PLAYING, onNowPlaying);
     };
   }, [venueId, tableId, navigation]);
 
+  // Read from the list, so it has the singer's name, is there for whoever opens
+  // the screen mid-song and goes away when the song ends.
+  const nowPlaying = entries.find((e) => e.status === 'PLAYING');
   const upcoming = entries.filter((e) => e.status === 'PENDING');
   // The list rows carry the label the bar gave the table; a raw id never belongs
   // on a screen the patron reads.
@@ -122,8 +138,8 @@ export function QueueScreen({ route, navigation }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={styles.nowLabel}>AHORA CANTA</Text>
             <Text style={styles.nowTitle} numberOfLines={2}>
-              {(nowPlaying as any).singerName ? `${(nowPlaying as any).singerName} · ` : ''}
-              {(nowPlaying as any).tableLabel || 'Tu mesa'} — &quot;{cleanSongTitle(nowPlaying.title)}&quot;
+              {nowPlaying.singerName ? `${nowPlaying.singerName} · ` : ''}
+              {nowPlaying.tableLabel || 'Mesa'} — &quot;{cleanSongTitle(nowPlaying.title)}&quot;
             </Text>
             <View style={{ marginTop: spacing.xs }}>
               <EqBars />
