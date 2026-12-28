@@ -1,0 +1,46 @@
+/* Home page: the hero carousel, photos and the way to the bar. */
+.hero-carousel{ position:relative; }
+.slides{ display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none; }
+.slides::-webkit-scrollbar{ display:none; }
+.slides > .slide{ flex:0 0 100%; min-width:0; scroll-snap-align:start; padding:0 0 76px; border-top:0; justify-content:center; }
+.promo{ text-align:center; }
+.promo-inner{ position:relative; z-index:1; display:flex; flex-wrap:wrap-reverse; align-items:center; justify-content:center; gap:32px 64px; width:100%; max-width:1180px; padding:40px 24px; }
+.promo-copy{ display:flex; flex-direction:column; align-items:center; gap:18px; flex:1 1 360px; max-width:560px; }
+.promo-title{ font-size:clamp(2.2rem,5vw,4rem); line-height:1.05; text-transform:uppercase; overflow-wrap:anywhere; }
+.promo-date{ font-family:var(--font-display); font-size:1.2rem; color:var(--gold); }
+.promo-date::first-letter{ text-transform:uppercase; }
+.promo-poster{ max-height:min(62vh, 560px); max-width:min(100%, 420px); width:auto; border:1px solid var(--line-strong); box-shadow:var(--shadow); }
+.promo [hidden]{ display:none; }
+@media (max-width:640px){ .promo-inner{ gap:20px; padding-top:20px; padding-bottom:20px; } .promo-poster{ max-height:36vh; } }
+
+.slide-controls{ position:absolute; z-index:3; left:50%; bottom:16px; transform:translateX(-50%); display:flex; gap:2px; padding:4px; width:max-content; max-width:calc(100% - 12px); background:rgba(13,13,15,0.82); border:1px solid var(--line-strong); }
+.slide-controls button{ display:inline-flex; align-items:center; justify-content:center; min-width:var(--target-min); min-height:var(--target-min); padding:0 10px; background:none; border:0; border-bottom:2px solid transparent; color:var(--ink-soft); font:600 0.8rem var(--font-body); cursor:pointer; }
+.slide-controls button:hover{ color:var(--ink); }
+.slide-controls button:focus-visible{ outline:2px solid var(--gold); outline-offset:-2px; }
+.slide-controls button[aria-current="true"]{ color:var(--gold); border-bottom-color:var(--gold); }
+.slide-controls svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.slide-controls .i-play, .slide-controls [data-paused] .i-pause{ display:none; }
+.slide-controls [data-paused] .i-play{ display:block; }
+@media (max-width:420px){ .slide-controls button{ padding:0 6px; font-size:0.74rem; min-width:40px; } .slide-controls [data-go="prev"], .slide-controls [data-go="next"]{ min-width:44px; } .slide-controls .dot{ min-width:44px; } }
+
+.reserve-band{ display:flex; flex-wrap:wrap; gap:24px; align-items:center; justify-content:space-between; }
+
+.gallery{ list-style:none; margin:28px 0 0; padding:0; display:grid; gap:10px; grid-template-columns:repeat(auto-fill, minmax(min(100%, 160px), 1fr)); }
+.gallery[hidden]{ display:none; }
+.gallery button{ display:block; width:100%; aspect-ratio:1; padding:0; border:1px solid var(--line); background:var(--surface); cursor:pointer; }
+.gallery button:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+.gallery img{ width:100%; height:100%; object-fit:cover; }
+#lightbox{ padding:0; border:1px solid var(--line-strong); background:#000; max-width:94vw; max-height:92vh; }
+#lightbox::backdrop{ background:rgba(6,6,8,0.9); }
+#lightbox img{ max-width:94vw; max-height:90vh; }
+#lightbox form{ position:absolute; top:6px; right:6px; margin:0; }
+#lightbox button{ width:44px; height:44px; background:rgba(0,0,0,0.8); color:#fff; border:1px solid var(--line-strong); cursor:pointer; }
+
+.visit{ display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 360px), 1fr)); gap:40px; align-items:stretch; }
+.visit-copy{ display:flex; flex-direction:column; gap:18px; align-items:flex-start; }
+.visit-copy h2{ font-size:clamp(1.7rem,3.4vw,2.6rem); }
+.visit address{ font-style:normal; line-height:1.6; color:var(--ink-soft); }
+.visit ul{ list-style:none; margin:0; padding:0; line-height:2; color:var(--ink-soft); }
+.visit ul a{ display:inline-block; min-height:44px; line-height:44px; }
+.visit .ctas{ display:flex; flex-wrap:wrap; gap:12px; }
+.map{ width:100%; min-height:360px; height:100%; border:1px solid var(--line-strong); }
