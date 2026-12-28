@@ -12,7 +12,10 @@
 //       └door   3 double sofas (pipe wall)   ═══ bar ══│
 //   x+  └──────────────────────────────────────────────┘
 //
-// Controls: drag to look, tap the floor or the map to walk (WASD / arrows, the
+// A guideline of arrows on the floor runs down the aisles: a tap on or beside it
+// always walks, never books, so moving around can't open a table by mistake.
+//
+// Controls: drag to look, tap the line, the floor or the map to walk (WASD / arrows, the
 // on-screen arrows, or the thumb stick on touch screens), pinch or +/- to zoom,
 // click a table or its number to reserve it. The page keeps scrolling over the
 // canvas; full screen takes every gesture.
@@ -148,6 +151,26 @@ function blocked(x, z) {
   return !insideRoom(x, z) || nearWall(x, z)
     || BLOCKS.some(([a, b, c, d]) => x > a - BODY && x < b + BODY && z > c - BODY && z < d + BODY)
     || ROUNDS.some(([cx, cz, r]) => Math.hypot(x - cx, z - cz) < r);
+}
+
+// ---- the guideline: walkable lines down the aisles, [x, z] points ----
+const GUIDE = [
+  [[-2.3, 6.9], [-2.55, 5.2], [-2.55, 2.4], [-1.5, 0.9], [-1.5, -5.5], [-1.45, -5.8]], // quilted wall side, to the stage
+  [[-2.3, 6.9], [-0.25, 6.7], [-0.25, 1.3], [-1.5, 0.9]],                               // along the bar
+  [[-0.25, 1.3], [1.65, 0.75], [1.65, -5.6]],                                           // between the tables and the sofas
+];
+const GUIDE_REACH = 0.34;                // a tap this close to the line is a step along it
+const GUIDE_STOPS = [[-2.3, 6.9], [-0.25, 4.3], [-2.55, 3.1], [-1.5, 0.9], [-1.5, -2.1], [1.65, -2.5], [-1.45, -5.8]];
+const guideSegments = GUIDE.flatMap((line) => line.slice(1).map((b, i) => [line[i], b]));
+// The closest spot of the guideline to a point on the floor, and how far it is.
+function onGuide(x, z) {
+  let best = { x, z, d: Infinity };
+  guideSegments.forEach(([[ax, az], [bx, bz]]) => {
+    const t = Math.min(1, Math.max(0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+    const px = ax + (bx - ax) * t, pz = az + (bz - az) * t, d = Math.hypot(x - px, z - pz);
+    if (d < best.d) best = { x: px, z: pz, d };
+  });
+  return best;
 }
 
 // ---- path finding: A* on a small floor grid, then pulled straight ----
@@ -952,6 +975,26 @@ export async function initBarScene(container) {
   });
   copies(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: shadeTex, transparent: true, depthWrite: false }), shadows);
 
+  // the guideline painted on the floor: small arrows pointing from the door
+  // inwards, and a ring at each place worth stopping
+  {
+    const flat = (color, opacity) => lit(null, { color, transparent: true, opacity, depthWrite: false });
+    const arrow = new THREE.Shape([[0, 0.085], [0.1, -0.035], [0.1, -0.085], [0, 0.03], [-0.1, -0.085], [-0.1, -0.035]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const spots = [];
+    guideSegments.forEach(([[ax, az], [bx, bz]]) => {
+      const len = Math.hypot(bx - ax, bz - az), n = Math.floor(len / 0.32);
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
+        if (GUIDE_STOPS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 0.24)) continue;
+        // laid flat, the shape's +y looks down -z
+        spots.push([x, 0.022, z, -Math.PI / 2, Math.atan2(ax - bx, az - bz)]);
+      }
+    });
+    copies(new THREE.ShapeGeometry(arrow), flat(0xffd60a, 0.8), spots);
+    copies(new THREE.RingGeometry(0.11, 0.15, 28), flat(0xffd60a, 0.9), GUIDE_STOPS.map(([x, z]) => [x, 0.022, z, -Math.PI / 2]));
+    copies(new THREE.CircleGeometry(0.045, 20), flat(0xffd60a, 0.9), GUIDE_STOPS.map(([x, z]) => [x, 0.022, z, -Math.PI / 2]));
+  }
+
   // ---- "RESERVADO" cards standing on the apartada tables ----
   const reservedFace = (number) => lit(paint(512, 256, (g, w, h) => {
     g.fillStyle = '#d0101c'; g.fillRect(0, 0, w, h);
@@ -1031,6 +1074,18 @@ export async function initBarScene(container) {
   marker.visible = false;
   scene.add(marker);
 
+  // a faint ring under the mouse shows where a click on the guideline would go
+  const ghost = new THREE.Mesh(marker.geometry, lit(null, { color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }));
+  ghost.rotation.x = -Math.PI / 2;
+  ghost.visible = false;
+  scene.add(ghost);
+  function preview(spot) {
+    if (!spot && !ghost.visible) return;
+    ghost.visible = !!spot;
+    if (spot) ghost.position.set(spot.x, 0.026, spot.z);
+    dirty = true;
+  }
+
   function walkTo(to, look) {
     if (reduced.matches) { pos.x = to.x; pos.z = to.z; path = []; } else path = route(pos, { x: to.x, z: to.z });
     arrive = look || null;
@@ -1092,7 +1147,7 @@ export async function initBarScene(container) {
     <h4>Cómo moverse</h4>
     <dl>
       <dt>Arrastrar</dt><dd>mirar alrededor</dd>
-      <dt>Clic en el piso o el plano</dt><dd>caminar hasta ahí</dd>
+      <dt>Clic en la línea, el piso o el plano</dt><dd>caminar hasta ahí</dd>
       <dt>W A S D · ↑ ↓</dt><dd>caminar</dd>
       <dt>← →</dt><dd>girar</dd>
       <dt>+ −</dt><dd>acercar y alejar</dd>
@@ -1256,14 +1311,24 @@ export async function initBarScene(container) {
     camera.updateMatrixWorld();
     ray.setFromCamera(ndc, camera);
   }
+  // Where on the guideline the pointer is, if it is on it at all.
+  function stepAt() {
+    const hit = ray.intersectObject(floor, false)[0];
+    if (!hit) return null;
+    const near = onGuide(hit.point.x, hit.point.z);
+    return near.d <= GUIDE_REACH ? near : null;
+  }
   // Which table is under the pointer. The top or sign actually seen there wins;
-  // failing that (a stool, the legs, a near miss) the table whose middle is
-  // closest to the line of sight. `other` is a table that can't be booked.
+  // then the guideline, which only ever walks; failing that (a stool, the legs, a
+  // near miss) the table whose middle is closest to the line of sight. `other` is
+  // a table that can't be booked, `walk` a spot on the guideline.
   function pick(e) {
     aim(e);
     // the sign of a free table is hidden and must not catch clicks
     const seen = ray.intersectObjects(solids, false).find(({ object }) => object.visible);
     if (seen) return { entry: seen.object.userData.entry || null, other: !seen.object.userData.entry };
+    const walk = stepAt();
+    if (walk) return { entry: null, other: false, walk };
     let entry = null, best = Infinity;
     ray.intersectObjects(targets, false).forEach(({ object }) => {
       const d = ray.ray.distanceToPoint(object.position);
@@ -1288,10 +1353,11 @@ export async function initBarScene(container) {
     const f = fingers.get(e.pointerId);
     if (!f) {
       if (e.pointerType !== 'mouse') return;
-      const next = pick(e).entry;
+      const { entry: next, walk } = pick(e);
       if (next !== hovered) { hovered = next; repaint(); }
-      el.style.cursor = next ? 'pointer' : 'grab';
-      el.title = next ? `${next.table.label}: ${Number(next.table.reservedTonight) > 0 ? 'reservada' : 'libre, clic para reservar'}` : '';
+      el.style.cursor = next || walk ? 'pointer' : 'grab';
+      el.title = next ? `${next.table.label}: ${Number(next.table.reservedTonight) > 0 ? 'reservada' : 'libre, clic para reservar'}` : walk ? 'Caminar hasta aquí' : '';
+      preview(walk);
       return;
     }
     const dx = e.clientX - f.x, dy = e.clientY - f.y;
@@ -1320,8 +1386,10 @@ export async function initBarScene(container) {
     if (e.type !== 'pointerup' || !t || performance.now() - t.t > 700) return;
     el.focus({ preventScroll: true });
     toggle(null);
-    const { entry, other } = pick(e);
+    const { entry, other, walk } = pick(e);
+    preview(null);
     if (entry) { stop(); openReservation(entry.table); return; }
+    if (walk) { goTo({ x: walk.x, z: walk.z }); return; }
     if (other) say('Esta mesa no se reserva en línea. Las reservables tienen un número.');
     aim(e);
     const hit = ray.intersectObject(floor, false)[0];
@@ -1336,6 +1404,7 @@ export async function initBarScene(container) {
     e.preventDefault();
     zoomBy(Math.exp(-e.deltaY * 0.0015));
   }, { passive: false });
+  el.addEventListener('pointerleave', () => preview(null));
   el.addEventListener('pointerup', release);
   el.addEventListener('pointercancel', release);
   // the wheel belongs to the page unless the bar fills the screen (or Ctrl is held)
@@ -1488,6 +1557,14 @@ export async function initBarScene(container) {
     area(2.0, 3.5, -5.49, 0.41, '#5a1d22');
     area(-4.85, -4.2, 1.45, 4.75, '#5a1d22');
     ROUNDS.forEach(([x, z]) => { g.beginPath(); g.arc(mx(x), mz(z), 0.22 * K, 0, 7); g.fillStyle = '#6b5236'; g.fill(); });
+    g.setLineDash([3 * dpr, 2 * dpr]);
+    g.strokeStyle = 'rgba(255,214,10,0.75)'; g.lineWidth = 1.5 * dpr;
+    GUIDE.forEach((line) => {
+      g.beginPath();
+      line.forEach(([x, z], i) => g[i ? 'lineTo' : 'moveTo'](mx(x), mz(z)));
+      g.stroke();
+    });
+    g.setLineDash([]);
     bookable.forEach((entry) => {
       const { x, z } = entry.top.position;
       const taken = Number(entry.table.reservedTonight) > 0;
