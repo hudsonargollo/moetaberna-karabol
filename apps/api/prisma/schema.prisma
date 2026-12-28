@@ -112,6 +112,7 @@ model Venue {
   songs  QueueEntry[]
   reservations Reservation[]
   screenItems ScreenItem[]
+  siteItems    SiteItem[]
   playlists    Playlist[]
   playlistDays PlaylistDay[]
 
@@ -329,4 +330,27 @@ model PlaylistDay {
   playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
 
   @@id([venueId, day])
+}
+
+/// Content of the public website, managed from the panel's Web tab.
+model SiteItem {
+  id        String       @id @default(cuid())
+  venueId   String
+  venue     Venue        @relation(fields: [venueId], references: [id])
+  kind      SiteItemKind
+  day       Int? // PROMO only: 5 = Friday, 6 = Saturday (one promo per day)
+  title     String? // PROMO: band or event name. PHOTO: caption
+  detail    String?
+  eventDate String? // PROMO: YYYY-MM-DD; after that night the home page falls back to a generic slide
+  imageUrl  String? // uploaded picture as a data URL
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([venueId, day])
+  @@index([venueId, kind])
+}
+
+enum SiteItemKind {
+  PROMO
+  PHOTO
 }

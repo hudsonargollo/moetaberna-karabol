@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Moe Taberna Open Mic — rock en vivo, Miér &amp; Jue</title>
-<meta name="description" content="El open mic de Moe Taberna, Santa Cruz. Miércoles y jueves: escaneas el QR de tu mesa, entras con tu nombre y cantas rock — el bar vota en vivo. Sin reguetón." />
+<title>Moe Taberna — rock en vivo en Santa Cruz: open mic y conciertos</title>
+<meta name="description" content="El open mic de Moe Taberna, Santa Cruz. Miércoles y jueves: escaneas el QR de tu mesa, entras con tu nombre y cantas rock — el bar vota en vivo. Viernes y sábado, conciertos. Sin reguetón." />
 <meta property="og:title" content="Moe Taberna Open Mic — rock en vivo, Miér &amp; Jue" />
 <meta property="og:description" content="Escaneas el QR de tu mesa, entras con tu nombre y cantas rock. La lista en vivo y el público vota desde su celular." />
 <meta property="og:image" content="/assets/hero-bar.webp?v=6" />
@@ -18,319 +18,29 @@
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="/tokens.css">
-<style>
-  :root{
-    /* Moe Taberna palette — the bar's real branding: golden graffiti script +
-       hot-magenta rock lasers on near-black. */
-    --bg:var(--color-bg);
-    --surface:var(--color-surface-1);
-    --surface-2:var(--color-surface-2);
-    --ink:var(--color-ink);
-    --ink-soft:var(--color-ink-soft);
-    --ink-faint:var(--color-ink-faint);
-    --gold:var(--color-gold);
-    --gold-ink:var(--color-on-accent);
-    /* legacy alias kept so the shared rules below resolve to brand gold */
-    --lime:var(--color-gold);
-    --lime-ink:var(--color-on-accent);
-    --magenta:var(--color-magenta);
-    --cyan:var(--color-blue);
-    --purple:#b07cff;
-    --line:rgba(255,255,255,0.1);
-    --line-strong:rgba(255,255,255,0.25);
-    --shadow: 0 30px 60px -28px rgba(0,0,0,0.75);
-  }
-  *{ box-sizing:border-box; }
-  html{ scroll-behavior:smooth; }
-  body{ margin:0; background:var(--bg); color:var(--ink); font-family:var(--font-body); -webkit-font-smoothing:antialiased; overflow-x:hidden; }
-  ::selection{ background:var(--gold); color:var(--gold-ink); }
-  img{ max-width:100%; display:block; }
-  a{ color:var(--gold); }
-  .wrap{ max-width:1180px; margin:0 auto; padding:0 6vw; }
-  h1,h2,h3{ margin:0; font-family:var(--font-display); font-weight:800; letter-spacing:-0.02em; text-wrap:balance; }
-  p{ margin:0; }
-
-  @keyframes idleBob{ 0%,100%{ transform:translateY(0); } 50%{ transform:translateY(-10px); } }
-  @keyframes glowPulse{ 0%,100%{ box-shadow:0 0 18px rgba(255,214,10,0.45); } 50%{ box-shadow:0 0 42px rgba(255,214,10,0.85); } }
-  @keyframes eqBar{ 0%,100%{ transform:scaleY(0.3); } 50%{ transform:scaleY(1); } }
-  @keyframes pulse{ 0%,100%{ opacity:1; } 50%{ opacity:0.35; } }
-  @media (prefers-reduced-motion: reduce){
-    *{ animation-duration:0.001ms !important; animation-iteration-count:1 !important; }
-  }
-
-  /* ---- header ---- */
-  header{ position:sticky; top:0; z-index:20; background:color-mix(in srgb, var(--bg) 90%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
-  .nav{ display:flex; align-items:center; justify-content:space-between; gap:24px; padding-top:14px; padding-bottom:14px; }
-  .nav .wordmark{ height:40px; width:auto; }
-  nav.links{ display:flex; gap:28px; }
-  nav.links a{ color:var(--ink-soft); text-decoration:none; font-size:0.9rem; font-weight:600; }
-  nav.links a:hover, nav.links a:focus-visible{ color:var(--ink); }
-  .navlist{ display:flex; align-items:center; gap:28px; }
-  .nav-cta{ display:flex; align-items:center; gap:8px; }
-  .nav-tv{ display:inline-flex; align-items:center; justify-content:center; flex:none; width:var(--target-min); height:var(--target-min); border:1px solid var(--line-strong); border-radius:var(--corner-md, 8px); color:var(--ink); }
-  .nav-tv:hover{ border-color:var(--gold); color:var(--gold); }
-  .nav-tv:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
-  @media (max-width:380px){ .nav{ gap:8px; } .nav-cta .btn-sm{ padding:10px 8px; font-size:0.75rem; letter-spacing:0; } }
-
-  .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; cursor:pointer;
-    font-family:var(--font-display); font-weight:700; font-size:0.92rem; padding:13px 22px; min-height:48px; border:1px solid transparent; border-radius:var(--corner-md); white-space:nowrap; }
-  .btn:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
-  .btn-solid{ background:var(--gold); color:var(--gold-ink); animation:glowPulse 2.8s infinite; }
-  .btn-solid:hover{ background:#e6c200; color:var(--gold-ink); }
-  .btn-ghost{ border-color:var(--color-control-border); color:var(--ink); background:rgba(13,13,15,0.5); }
-  .btn-ghost:hover{ border-color:var(--gold); color:var(--gold); }
-  .btn-sm{ min-height:var(--target-min); padding:10px 18px; font-size:0.85rem; }
-
-  .eyebrow{ font-size:0.78rem; letter-spacing:0.14em; text-transform:uppercase; font-weight:600; padding:6px 14px; border:1px solid var(--line-strong); display:inline-block; }
-
-  /* ---- hero ---- */
-  .hero{ position:relative; display:flex; flex-direction:column; align-items:center; overflow:hidden;
-    background:linear-gradient(180deg, rgba(13,13,15,0.40), rgba(13,13,15,0.60) 55%, rgba(13,13,15,0.88) 85%, var(--bg)), url('/assets/hero-room-blur.webp?v=1') center/cover no-repeat; }
-  .hero-copy{ position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; text-align:center; gap:18px; padding:56px 6vw 40px; width:100%; }
-  .hero-copy .wordmark{ height:min(36vh, 330px); width:auto; max-width:88%; filter:drop-shadow(0 0 42px rgba(255,166,26,0.45)); }
-  .hero-copy .hero-sub{ height:min(13vh, 110px); width:auto; max-width:80%; filter:drop-shadow(0 0 26px rgba(255,214,10,0.35)); }
-  .hero h1{ font-size:clamp(1.9rem,4vw,3.4rem); line-height:1.05; max-width:20ch; }
-  .hero h1 .accent{ color:var(--gold); text-shadow:0 0 30px rgba(255,214,10,0.45); }
-  .hero .lede{ font-size:clamp(0.95rem,1.3vw,1.1rem); color:var(--ink-soft); max-width:54ch; line-height:1.55; text-shadow:0 2px 12px rgba(0,0,0,0.8); }
-  .hero .ctas{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; margin-top:6px; }
-
-  section{ padding:80px 0; border-top:1px solid var(--line); }
-  .kicker{ font-size:0.78rem; letter-spacing:0.14em; text-transform:uppercase; color:var(--ink-faint); margin-bottom:12px; }
-  .section-head h2{ font-size:clamp(1.7rem,3.4vw,2.6rem); max-width:24ch; line-height:1.08; }
-  .section-head p{ margin-top:14px; color:var(--ink-soft); font-size:1rem; line-height:1.6; max-width:48ch; }
-
-  /* ---- how it works ---- */
-  .steps{ display:grid; grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); gap:1px; background:var(--line); border:1px solid var(--line); }
-  .step{ background:var(--surface); padding:28px; display:flex; flex-direction:column; gap:12px; }
-  .step .idx{ font-family:var(--font-display); font-size:2.2rem; font-weight:800; }
-  .step h3{ font-size:1.15rem; }
-  .step p{ color:var(--ink-faint); font-size:0.9rem; line-height:1.55; }
-
-  /* ---- two-col feature layout ---- */
-  .split{ display:grid; grid-template-columns:repeat(auto-fit, minmax(300px,1fr)); gap:48px; align-items:center; }
-  .split-copy{ display:flex; flex-direction:column; gap:20px; align-items:flex-start; }
-  .featlist{ display:flex; flex-direction:column; gap:16px; margin-top:4px; }
-  .featlist .row{ display:flex; gap:14px; }
-  .featlist .arrow{ font-family:var(--font-display); font-weight:800; flex-shrink:0; }
-  .featlist .t{ font-weight:600; font-size:0.95rem; }
-  .featlist .d{ color:var(--ink-faint); font-size:0.88rem; margin-top:2px; line-height:1.5; }
-
-  /* ---- phone mockups ---- */
-  .phones{ display:flex; gap:16px; justify-content:center; align-items:flex-end; }
-  .phone{ flex:1 1 0; min-width:0; max-width:220px; height:460px; background:var(--surface); border:1px solid var(--line-strong); overflow:hidden; display:flex; flex-direction:column; box-shadow:var(--shadow); }
-  .phone .statusbar{ padding:10px 14px 0; display:flex; justify-content:space-between; font-size:9px; color:var(--ink-faint); }
-  .phone-queue .title{ padding:12px 14px 4px; font-weight:700; font-size:15px; }
-  .phone-queue .now{ margin:4px 14px 0; background:var(--surface-2); border:1px solid rgba(62,139,255,0.3); padding:8px; display:flex; gap:8px; align-items:center; }
-  .phone-queue .now img{ width:40px; height:40px; object-fit:cover; }
-  .phone-queue .now .label{ font-size:8px; letter-spacing:0.1em; color:var(--cyan); }
-  .phone-queue .now .name{ font-size:11px; font-weight:700; }
-  .phone-queue .vote-chip{ font-family:var(--font-display); font-weight:800; font-size:9px; color:var(--gold-ink); background:var(--gold); padding:5px 8px; white-space:nowrap; }
-  .phone-queue .rows{ padding:8px 14px; display:flex; flex-direction:column; font-size:10px; }
-  .phone-queue .rows .r{ display:flex; justify-content:space-between; padding:7px 0; border-bottom:1px solid var(--line); }
-  .phone-queue .rows .r:last-child{ border-bottom:none; }
-  .phone-queue .rows .pos{ font-weight:700; margin-right:4px; }
-  .phone-queue .rows .eta{ color:var(--ink-faint); }
-  .phone-queue .cta{ margin:auto 14px 14px; background:var(--gold); color:var(--gold-ink); font-family:var(--font-display); font-weight:700; font-size:10px; text-align:center; padding:10px; }
-  .phone-turn{ align-items:center; background:#000; }
-  .phone-turn .cue{ margin-top:14px; font-family:var(--font-display); font-style:italic; font-size:22px; font-weight:800; color:var(--magenta); text-shadow:0 0 22px rgba(255,92,154,0.65); }
-  .phone-turn img{ width:150px; height:150px; object-fit:cover; margin-top:6px; }
-  .phone-turn .song{ font-size:12px; font-weight:700; margin-top:8px; }
-  .phone-turn .artist{ font-size:9px; color:var(--ink-faint); }
-  .phone-turn .cta{ margin:auto 14px 14px; align-self:stretch; background:var(--gold); color:var(--gold-ink); font-family:var(--font-display); font-weight:800; font-size:11px; text-align:center; padding:11px; }
-
-  /* ---- TV mockup ---- */
-  .tv-wrap{ position:relative; }
-  .tv{ width:100%; aspect-ratio:16/9; background:var(--bg); border:1px solid var(--line-strong); display:flex; overflow:hidden; box-shadow:var(--shadow); }
-  .tv-stage{ flex:1.2; position:relative; }
-  .tv-stage img{ width:100%; height:100%; object-fit:cover; }
-  .tv-stage::after{ content:''; position:absolute; inset:0; background:linear-gradient(180deg, transparent 50%, rgba(13,13,15,0.95)); }
-  .tv-stage .wordmark{ position:absolute; top:6%; left:5%; width:26%; height:auto; z-index:1; }
-  .tv-stage .now{ position:absolute; bottom:8%; left:5%; z-index:1; }
-  .tv-stage .now .label{ font-size:clamp(7px,0.7vw,11px); letter-spacing:0.12em; color:var(--cyan); }
-  .tv-stage .now .name{ font-size:clamp(12px,1.4vw,22px); font-weight:800; font-family:var(--font-display); }
-  .tv-eq{ display:flex; gap:3px; align-items:flex-end; height:14px; margin-top:4px; }
-  .tv-eq span{ width:4px; height:100%; background:var(--gold); animation:eqBar 0.75s infinite; transform-origin:bottom; }
-  .tv-eq span:nth-child(2){ background:var(--magenta); animation-duration:0.85s; }
-  .tv-eq span:nth-child(3){ background:var(--cyan); animation-duration:0.6s; }
-  .tv-votes{ display:flex; align-items:baseline; gap:8px; margin-top:6px; }
-  .tv-votes .avg{ font-family:var(--font-display); font-weight:800; font-size:clamp(12px,1.5vw,24px); color:var(--gold); }
-  .tv-votes .cnt{ font-size:clamp(7px,0.7vw,11px); color:var(--ink-faint); }
-  .tv-list{ flex:1; border-left:1px solid var(--line-strong); padding:4%; display:flex; flex-direction:column; gap:6%; font-size:clamp(7px,0.75vw,12px); }
-  .tv-list .title{ font-weight:700; font-size:clamp(9px,1vw,15px); font-family:var(--font-display); }
-  .tv-list .r{ display:flex; justify-content:space-between; padding:4% 0; border-bottom:1px solid var(--line); }
-  .tv-list .r.next{ background:rgba(255,214,10,0.08); }
-  .tv-list .r .pos{ font-weight:700; }
-  .tv-list .foot{ margin-top:auto; color:var(--ink-faint); }
-  .tv-tag{ position:absolute; bottom:-16px; right:4%; background:var(--gold); color:var(--gold-ink); font-family:var(--font-display); font-weight:800; font-size:0.75rem; padding:8px 14px; }
-
-  /* ---- crew ---- */
-  .crew-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:24px; flex-wrap:wrap; margin-bottom:28px; }
-  .crew-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:12px; }
-  .crew-card{ background:var(--surface); border:1px solid var(--line); overflow:hidden; transition:border-color 0.15s ease; }
-  .crew-card:hover{ border-color:var(--accent, var(--gold)); }
-  .crew-card .ph{ width:100%; aspect-ratio:1; overflow:hidden; background:var(--bg); }
-  .crew-card .ph img{ width:100%; height:100%; object-fit:cover; }
-  .crew-card .meta{ padding:10px 12px; }
-  .crew-card .name{ font-family:var(--font-display); font-weight:700; font-size:0.85rem; color:var(--accent, var(--gold)); }
-  .crew-card .role{ font-size:0.72rem; color:var(--ink-faint); margin-top:2px; }
-  /* ---- pose stage (isolated owner stances) ---- */
-  .pose-stage{ display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px; }
-  .pose-panel{ background:var(--surface); border:1px solid var(--line); padding:18px; display:flex; flex-direction:column; gap:14px; transition:border-color 0.15s ease; }
-  .pose-panel:hover{ border-color:var(--accent, var(--gold)); }
-  .pose-head{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-  .pose-head .name{ font-family:var(--font-display); font-weight:700; color:var(--accent, var(--gold)); font-size:0.95rem; }
-  .pose-head .role{ font-size:0.72rem; color:var(--ink-faint); }
-  .pose-view{ position:relative; height:360px; display:flex; align-items:flex-end; justify-content:center; overflow:hidden;
-    background:radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--accent, var(--gold)) 14%, transparent), transparent 70%); }
-  .pose-view img{ height:100%; width:auto; filter:drop-shadow(0 14px 22px rgba(0,0,0,0.55)); }
-  .pose-thumbs{ display:grid; grid-template-columns:repeat(auto-fill, minmax(48px, 1fr)); gap:6px; }
-  .pose-thumbs button{ border-radius:var(--corner-sm); background:var(--bg); border:1px solid var(--line); cursor:pointer; padding:4px 2px 0; display:flex; align-items:flex-end; justify-content:center; }
-  .pose-thumbs button:focus-visible{ outline:2px solid var(--accent, var(--gold)); outline-offset:2px; }
-  .pose-thumbs button img{ height:58px; width:auto; max-width:100%; object-fit:contain; }
-  .pose-thumbs button[aria-pressed="true"]{ border-color:var(--accent, var(--gold)); box-shadow:0 0 0 1px var(--accent, var(--gold)); }
-  @media (max-width:640px){ .pose-view{ height:300px; } }
-  /* The hosts are the section — let them stand full-height instead of a thumbnail in a card. */
-  @media (min-width:900px){ .pose-view{ height:460px; } .pose-thumbs button img{ height:72px; } }
-
-  /* ---- interactive 3D bar ---- */
-  .bar3d-wrap{ position:relative; }
-  #bar3d{ position:relative; width:100%; height:min(62vh, 560px); min-height:380px; background:#000; border:1px solid var(--line-strong); overflow:hidden; box-shadow:var(--shadow); }
-  #bar3d canvas{ display:block; width:100%; height:100%; }
-  .bar3d-hint{ position:absolute; left:50%; top:62px; transform:translateX(-50%); z-index:2; width:max-content; max-width:calc(100% - 20px); text-align:center; pointer-events:none; background:rgba(13,13,15,0.78); border-radius:999px; color:var(--ink-soft); font-size:0.75rem; padding:6px 14px; transition:opacity .4s; }
-  .bar3d-hint b{ color:var(--gold); }
-  .bar3d-hint-done{ opacity:0; }
-  .bar3d-wrap button{ font:inherit; color:var(--ink); background:none; border:0; cursor:pointer; touch-action:manipulation; -webkit-user-select:none; user-select:none; }
-  .bar3d-wrap button:focus-visible, #bar3d canvas:focus-visible{ outline:2px solid var(--gold); outline-offset:-2px; }
-  .bar3d-wrap [hidden]{ display:none !important; }
-  .bar3d-wrap svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; pointer-events:none; }
-  .b3d-panel{ pointer-events:auto; background:rgba(13,13,15,0.82); backdrop-filter:blur(8px); border:1px solid var(--line-strong); border-radius:14px; padding:4px; }
-  .b3d-top, .b3d-bottom{ position:absolute; left:10px; right:10px; z-index:3; display:flex; justify-content:space-between; gap:8px; pointer-events:none; }
-  .b3d-top{ top:10px; align-items:flex-start; }
-  .b3d-bottom{ bottom:10px; align-items:flex-end; }
-  .b3d-views{ display:flex; gap:2px; min-width:0; overflow-x:auto; scrollbar-width:none; }
-  .b3d-tools{ display:flex; gap:2px; flex:none; }
-  .bar3d-wrap .b3d-views button{ padding:0 14px; min-height:38px; font-size:0.82rem; font-weight:600; border-radius:10px; white-space:nowrap; }
-  .bar3d-wrap .b3d-tools button, .bar3d-wrap .b3d-zoom button, .bar3d-wrap .b3d-move button{ display:grid; place-items:center; width:40px; height:38px; border-radius:10px; }
-  .bar3d-wrap .b3d-panel button:hover{ background:rgba(255,255,255,0.1); color:var(--gold); }
-  .bar3d-wrap .b3d-panel button:active{ background:var(--gold); color:var(--color-on-accent); }
-  .bar3d-wrap .b3d-views button[aria-pressed="true"]{ background:var(--gold); color:var(--color-on-accent); }
-  .bar3d-wrap .b3d-tools button[aria-pressed="true"], .bar3d-wrap .b3d-tools button[aria-expanded="true"]{ color:var(--gold); }
-  .b3d-move{ display:grid; grid-template-columns:repeat(3, 40px); grid-template-areas:"l f r" ". b ."; gap:2px; }
-  .b3d-turn-l{ grid-area:l; } .b3d-fwd{ grid-area:f; } .b3d-turn-r{ grid-area:r; } .b3d-back{ grid-area:b; }
-  .b3d-zoom{ display:flex; flex-direction:column; gap:2px; margin-left:auto; }
-  .bar3d-wrap .b3d-reserve{ pointer-events:auto; position:absolute; left:50%; bottom:0; transform:translateX(-50%); min-height:48px; padding:0 26px; border-radius:999px; background:var(--gold); color:var(--color-on-accent); font-weight:800; white-space:nowrap; box-shadow:0 8px 20px rgba(0,0,0,0.45); }
-  .bar3d-wrap .b3d-reserve:hover{ filter:brightness(1.08); }
-  .b3d-sheet{ position:absolute; z-index:5; background:rgba(13,13,15,0.95); border:1px solid var(--line-strong); border-radius:16px; padding:16px; box-shadow:var(--shadow); max-width:calc(100% - 20px); max-height:calc(100% - 136px); overflow:auto; font-size:0.82rem; color:var(--ink-soft); }
-  .b3d-sheet h4{ margin:0 0 10px; font-size:1rem; color:var(--ink); }
-  .b3d-help{ right:10px; top:62px; width:330px; }
-  .b3d-help dl{ display:grid; grid-template-columns:auto 1fr; gap:8px 14px; margin:0; }
-  .b3d-help dt{ color:var(--gold); font-weight:700; } .b3d-help dd{ margin:0; }
-  .b3d-drawer{ left:50%; bottom:68px; transform:translateX(-50%); width:420px; }
-  .b3d-drawer div{ display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; }
-  .bar3d-wrap .b3d-drawer button{ min-height:44px; border-radius:10px; border:1px solid var(--gold); font-weight:700; }
-  .bar3d-wrap .b3d-drawer button:hover{ background:var(--gold); color:var(--color-on-accent); }
-  .bar3d-wrap .b3d-drawer button.taken{ border-color:#d0101c; background:rgba(208,16,28,0.22); color:var(--ink-faint); text-decoration:line-through; }
-  .b3d-drawer h5{ margin:10px 0 6px; font-size:0.72rem; letter-spacing:0.12em; text-transform:uppercase; }
-  .b3d-drawer p{ margin:12px 0 0; display:flex; align-items:center; gap:6px; }
-  .b3d-drawer p i{ width:10px; height:10px; border-radius:50%; background:var(--gold); }
-  .b3d-drawer p i.taken{ background:#d0101c; margin-left:10px; }
-  .b3d-toast{ position:absolute; left:50%; bottom:70px; transform:translateX(-50%); z-index:4; width:max-content; max-width:calc(100% - 20px); text-align:center; background:rgba(13,13,15,0.92); border:1px solid var(--line-strong); border-radius:12px; padding:8px 14px; font-size:0.8rem; color:var(--ink); pointer-events:none; opacity:0; transition:opacity .25s; }
-  .b3d-toast.on{ opacity:1; }
-  .b3d-pins{ position:absolute; inset:0; z-index:1; overflow:hidden; pointer-events:none; }
-  .bar3d-wrap .b3d-pin{ position:absolute; left:0; top:0; pointer-events:auto; min-width:32px; height:32px; padding:0 6px; border-radius:999px; background:var(--gold); color:var(--color-on-accent); border:2px solid #fff; font-weight:800; font-size:0.85rem; box-shadow:0 3px 10px rgba(0,0,0,0.6); }
-  .bar3d-wrap .b3d-pin.taken{ background:#d0101c; color:#fff; }
-  .bar3d-wrap .b3d-pin.far{ min-width:26px; height:26px; padding:0 4px; font-size:0.74rem; }
-  .b3d-pin::after{ content:''; position:absolute; left:50%; top:100%; width:2px; margin-left:-1px; height:var(--stem, 10px); background:linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.25)); pointer-events:none; }
-  .bar3d-wrap .b3d-pin:hover, .bar3d-wrap .b3d-pin.hot{ filter:brightness(1.2); box-shadow:0 0 0 4px rgba(255,214,10,0.55); }
-  .bar3d-wrap.bar3d-full{ position:fixed; inset:0; z-index:55; background:#000; }
-  .bar3d-wrap.bar3d-full #bar3d{ height:100%; min-height:0; border:0; }
-  .bar3d-map{ position:absolute; right:10px; top:62px; z-index:2; height:min(264px, calc(100% - 180px)); width:auto; cursor:pointer; touch-action:manipulation; }
-  .bar3d-map[hidden]{ display:none; }
-  .bar3d-stick{ display:none; position:absolute; right:12px; bottom:12px; z-index:3; width:96px; height:96px; border-radius:50%; background:rgba(13,13,15,0.55); border:1px solid var(--line-strong); touch-action:none; }
-  .bar3d-stick i{ position:absolute; left:50%; top:50%; width:42px; height:42px; margin:-21px 0 0 -21px; border-radius:50%; background:var(--gold); opacity:0.85; }
-  /* touch: the stick walks and pinching zooms */
-  @media (pointer:coarse){
-    .bar3d-stick{ display:block; }
-    .b3d-move, .b3d-zoom{ display:none !important; }
-    .bar3d-wrap .b3d-reserve{ left:2px; bottom:8px; transform:none; }
-  }
-  @media (max-width:640px){
-    .b3d-top{ left:6px; right:6px; top:6px; gap:4px; flex-direction:column; align-items:stretch; }
-    .b3d-views{ justify-content:space-between; }
-    .b3d-tools{ align-self:flex-end; }
-    .bar3d-wrap .b3d-views button{ padding:0 8px; font-size:0.74rem; }
-    .bar3d-hint{ top:auto; bottom:118px; font-size:0.7rem; border-radius:14px; }
-    .b3d-help{ top:100px; right:6px; }
-    .bar3d-map{ top:104px; right:6px; height:min(197px, calc(100% - 230px)); }
-  }
-  @media (max-width:640px) and (pointer:fine){ .bar3d-wrap .b3d-reserve{ left:auto; right:52px; transform:none; padding:0 16px; } }
-  @media (prefers-reduced-motion:reduce){ .bar3d-hint, .b3d-toast{ transition:none; } }
-  .bar3d-fallback{ display:flex; align-items:center; justify-content:center; height:100%; color:var(--ink-faint); }
-
-  .rsv-overlay{ position:fixed; inset:0; z-index:60; background:rgba(6,6,8,0.78); backdrop-filter:blur(4px); display:flex; align-items:center; justify-content:center; padding:20px; }
-  .rsv-card{ position:relative; width:min(420px, 100%); background:var(--surface); border:1px solid var(--line-strong); padding:28px; display:flex; flex-direction:column; gap:14px; box-shadow:var(--shadow); }
-  .rsv-close{ position:absolute; top:10px; right:10px; background:none; border:none; color:var(--ink-faint); font-size:1rem; cursor:pointer; }
-  .rsv-close:hover{ color:var(--ink); }
-  .rsv-kicker{ font-size:0.7rem; letter-spacing:0.14em; color:var(--magenta); font-weight:600; }
-  .rsv-title{ font-size:1.5rem; color:var(--gold); }
-  .rsv-sub{ color:var(--ink-faint); font-size:0.85rem; }
-  .rsv-form{ display:flex; flex-direction:column; gap:12px; }
-  .rsv-form label{ display:flex; flex-direction:column; gap:6px; font-size:0.78rem; color:var(--ink-soft); font-weight:600; }
-  .rsv-form input, .rsv-form select{ background:var(--surface-2); border:1px solid var(--line-strong); color:var(--ink); padding:11px 12px; font-size:0.92rem; font-family:inherit; }
-  .rsv-form input:focus, .rsv-form select:focus{ outline:2px solid var(--gold); outline-offset:1px; }
-  .rsv-row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .rsv-submit{ margin-top:4px; background:var(--gold); color:var(--gold-ink); border:none; font-family:var(--font-display); font-weight:700; font-size:0.95rem; padding:13px; cursor:pointer; }
-  .rsv-submit:hover{ background:#e6c200; }
-  .rsv-submit:disabled{ opacity:0.6; cursor:default; }
-  .rsv-msg{ font-size:0.85rem; min-height:1.2em; }
-  .rsv-msg.ok{ color:var(--green, #2bd66b); }
-  .rsv-msg.err{ color:var(--magenta); }
-  .rsv-taken{ display:flex; align-items:center; gap:10px; background:var(--surface-2); border:1px solid var(--gold); color:var(--gold); font-family:var(--font-display); font-weight:700; font-size:0.8rem; letter-spacing:0.08em; padding:13px 14px; }
-  .rsv-dot{ width:9px; height:9px; border-radius:50%; background:var(--gold); box-shadow:0 0 10px var(--gold); }
-
-  /* ---- download ---- */
-  .download{ position:relative; text-align:center; display:flex; flex-direction:column; align-items:center; gap:20px; overflow:hidden; }
-  .download-glow{ position:absolute; inset:0; background:radial-gradient(ellipse at 50% 100%, rgba(255,214,10,0.16), transparent 60%); pointer-events:none; }
-  .download > *{ position:relative; }
-  .download h2{ font-size:clamp(2rem,4vw,3.4rem); }
-  .download p{ color:var(--ink-soft); font-size:1.05rem; max-width:42ch; }
-  .download .ctas{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
-
-  footer{ padding:0 0 32px; border-top:1px solid var(--line); }
-  .foot-top{ display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; padding:32px 0; }
-  .foot-top .wordmark{ height:44px; width:auto; }
-  .foot-links{ display:flex; gap:20px; flex-wrap:wrap; font-size:0.8rem; }
-  .foot-links a{ color:var(--ink-faint); text-decoration:none; }
-  .foot-links a:hover{ color:var(--ink); }
-  .foot-bottom{ font-size:0.8rem; color:var(--ink-faint); }
-
-  @media (max-width:820px){
-    nav.links{ display:none; }
-    .phones{ flex-direction:column; align-items:center; }
-    .phone{ max-width:280px; }
-    .split > *:first-child{ order:1; }
-  }
-</style>
+<link rel="stylesheet" href="/site.css?v=1">
+<link rel="stylesheet" href="/home.css?v=1">
 <link rel="stylesheet" href="/grunge.css">
 </head>
 <body>
 
 <header>
-  <div class="nav wrap">
+  <div class="wrap nav">
     <img class="wordmark" src="/assets/logo.webp?v=4" alt="MOE TABERNA" />
-    <div class="navlist">
-      <nav class="links">
-        <a href="/panel">Panel</a>
-      </nav>
-      <div class="nav-cta">
-        <a class="btn btn-solid btn-sm" href="/app">Entrar al Open Mic 🎤</a>
-        <a class="nav-tv" href="/board" aria-label="Tablero TV" title="Tablero TV"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/></svg></a>
-      </div>
+    <div class="nav-cta">
+      <a class="btn btn-ghost btn-sm nav-reserve" href="/reservar">Reservar mesa</a>
+      <a class="btn btn-solid btn-sm" href="/app">Entrar al Open Mic 🎤</a>
+      <a class="nav-icon" href="/board" aria-label="Tablero TV" title="Tablero TV"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/></svg></a>
+      <a class="nav-icon" href="/panel" aria-label="Panel del bar" title="Panel del bar"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></svg></a>
     </div>
   </div>
 </header>
 
-<section class="hero">
+<main>
+
+<div class="hero-carousel" role="region" aria-roledescription="carrusel" aria-label="Lo que pasa en Moe">
+  <div class="slides" id="slides">
+    <div class="hero slide" id="slide-1" role="group" aria-roledescription="diapositiva" aria-label="1 de 3: Open mic">
   <div class="hero-copy">
     <img class="wordmark" src="/assets/wordmark.webp?v=4" alt="Moe Taberna Open Mic" />
     <img class="hero-sub" src="/assets/openmic-night.webp?v=2" alt="Open Mic Night" />
@@ -338,10 +48,51 @@
     <p class="lede">Escanea el QR de tu mesa, entra con tu nombre y sube al mic. El bar vota tu canción en vivo. Nada de reguetón.</p>
     <div class="ctas">
       <a class="btn btn-solid" href="/app">Entrar al Open Mic 🎤</a>
+      <a class="btn btn-ghost" href="/reservar">Reservar mesa</a>
       <a class="btn btn-ghost" href="/board">Ver el tablero →</a>
     </div>
   </div>
-</section>
+</div>
+    <div class="hero slide promo" id="slide-2" role="group" aria-roledescription="diapositiva" aria-label="2 de 3: Viernes de concierto" data-day="5">
+      <div class="promo-inner">
+        <div class="promo-copy">
+          <span class="eyebrow">Viernes de concierto</span>
+          <h2 class="promo-title">Rock en vivo los viernes</h2>
+          <p class="promo-date" hidden></p>
+          <p class="lede promo-detail">Muy pronto anunciamos la banda. Síguenos en Instagram.</p>
+          <div class="ctas">
+            <a class="btn btn-solid" href="/reservar">Reservar mesa</a>
+            <a class="btn btn-ghost" href="https://www.instagram.com/moetaberna.sc/" target="_blank" rel="noreferrer">Ver Instagram</a>
+          </div>
+        </div>
+        <img class="promo-poster" alt="" hidden />
+      </div>
+    </div>
+    <div class="hero slide promo" id="slide-3" role="group" aria-roledescription="diapositiva" aria-label="3 de 3: Sábado de concierto" data-day="6">
+      <div class="promo-inner">
+        <div class="promo-copy">
+          <span class="eyebrow">Sábado de concierto</span>
+          <h2 class="promo-title">Rock en vivo los sábados</h2>
+          <p class="promo-date" hidden></p>
+          <p class="lede promo-detail">Muy pronto anunciamos la banda. Síguenos en Instagram.</p>
+          <div class="ctas">
+            <a class="btn btn-solid" href="/reservar">Reservar mesa</a>
+            <a class="btn btn-ghost" href="https://www.instagram.com/moetaberna.sc/" target="_blank" rel="noreferrer">Ver Instagram</a>
+          </div>
+        </div>
+        <img class="promo-poster" alt="" hidden />
+      </div>
+    </div>
+  </div>
+  <div class="slide-controls">
+    <button type="button" data-go="prev" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+    <button type="button" class="dot" data-slide="0" aria-current="true">Open mic</button>
+    <button type="button" class="dot" data-slide="1">Viernes</button>
+    <button type="button" class="dot" data-slide="2">Sábado</button>
+    <button type="button" data-go="next" aria-label="Siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+    <button type="button" data-go="pause" aria-label="Pausar el carrusel"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg></button>
+  </div>
+</div>
 
 <section id="como-funciona">
   <div class="wrap">
@@ -521,20 +272,52 @@
   </div>
 </section>
 
-<section id="reserva-3d">
-  <div class="wrap">
-    <div class="section-head" style="margin-bottom:26px;">
-      <div class="kicker">RESERVA TU MESA · 3D</div>
-      <h2>Recorre el bar y aparta tu mesa</h2>
-      <p>Toca cualquier mesa para reservarla para la noche de open mic.</p>
+<section id="reservar">
+  <div class="wrap reserve-band">
+    <div class="section-head">
+      <div class="kicker">RESERVAS</div>
+      <h2>Elige tu mesa en el mapa del bar</h2>
+      <p>Recorre Moe en 3D y aparta la mesa para la noche de open mic.</p>
     </div>
-    <div class="bar3d-wrap">
-      <div id="bar3d" role="region" aria-label="Bar Moe Taberna en 3D interactivo"></div>
-      <div class="bar3d-hint"><b>Arrastra</b> para mirar · <b>toca el piso</b> para caminar · <b>toca un número</b> para reservar</div>
-    </div>
+    <a class="btn btn-solid" href="/reservar">Reservar mesa</a>
   </div>
 </section>
-<script type="module" src="/bar3d.js?v=14"></script>
+
+<section id="fotos">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker">FOTOS</div>
+      <h2>Así se vive en Moe</h2>
+      <p id="gallery-empty">Las noches de Moe están en <a href="https://www.instagram.com/moetaberna.sc/" target="_blank" rel="noreferrer">@moetaberna.sc</a>.</p>
+    </div>
+    <ul class="gallery" id="gallery" hidden></ul>
+  </div>
+  <dialog id="lightbox" aria-label="Foto">
+    <form method="dialog"><button aria-label="Cerrar">✕</button></form>
+    <img alt="" />
+  </dialog>
+</section>
+
+<section id="como-llegar">
+  <div class="wrap visit">
+    <div class="visit-copy">
+      <div class="kicker">CÓMO LLEGAR</div>
+      <h2>Estamos en la 21 de Mayo</h2>
+      <address>Calle 21 de Mayo, casi esquina<br />Santa Cruz de la Sierra, Bolivia</address>
+      <ul>
+        <li><b>Miércoles y jueves</b> open mic</li>
+        <li><b>Viernes y sábado</b> conciertos</li>
+        <li><a href="tel:+59168877761">+591 68877761</a></li>
+      </ul>
+      <div class="ctas">
+        <a class="btn btn-solid" href="https://www.google.com/maps/dir/?api=1&destination=-17.7821543,-63.1837543" target="_blank" rel="noreferrer">Cómo llegar</a>
+        <a class="btn btn-ghost" href="https://www.google.com/maps/search/?api=1&query=Moe+Taberna+Pub+Santa+Cruz" target="_blank" rel="noreferrer">Horarios en Google Maps</a>
+      </div>
+    </div>
+    <iframe class="map" title="Mapa de Google: Moe Taberna" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=Moe+Taberna+Pub,+Santa+Cruz+de+la+Sierra&ll=-17.7821543,-63.1837543&z=17&hl=es&output=embed"></iframe>
+  </div>
+</section>
+<script src="/home.js?v=1" defer></script>
 
 <section id="descargar" class="download">
   <div class="download-glow"></div>
@@ -546,12 +329,14 @@
   </div>
 </section>
 
+</main>
+
 <footer>
   <div class="wrap foot-top">
     <img class="wordmark" src="/assets/logo.webp?v=4" alt="MOE TABERNA" />
     <div class="foot-links">
       <a href="https://www.instagram.com/moetaberna.sc/" target="_blank" rel="noreferrer">Instagram</a>
-      <a href="/terms">Términos</a><a href="/privacidad">Privacidad</a>
+      <a href="/reservar">Reservar mesa</a><a href="#como-llegar">Cómo llegar</a><a href="/terms">Términos</a><a href="/privacidad">Privacidad</a>
     </div>
   </div>
   <div class="wrap foot-bottom">© 2026 Moe Taberna · Santa Cruz de la Sierra, Bolivia · Open Mic by Karabol</div>

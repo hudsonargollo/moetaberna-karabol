@@ -16,6 +16,28 @@ function describeError(res: Response, raw: string) {
   return `${res.status} · ${detail.slice(0, 180)}`;
 }
 
+export interface SiteItem {
+  id: string;
+  day: number | null;
+  title: string | null;
+  detail: string | null;
+  eventDate: string | null;
+  /** API path of the picture, or null. */
+  image: string | null;
+}
+
+export interface SiteContent {
+  promos: SiteItem[];
+  photos: SiteItem[];
+}
+
+export interface PromoInput {
+  title: string;
+  detail: string | null;
+  eventDate: string | null;
+  imageUrl?: string | null;
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = localStorage.getItem('token');
   const res = await fetch(`${API_URL}${path}`, {
@@ -375,6 +397,15 @@ export const api = {
     request<void>(`/screen-items/${encodeURIComponent(venueId)}/${encodeURIComponent(itemId)}`, {
       method: 'DELETE',
     }),
+
+  // --- web: the public site's Friday/Saturday promos and photos ---
+  siteContent: (venueId: string) => request<SiteContent>(`/site/${encodeURIComponent(venueId)}/manage`),
+  savePromo: (venueId: string, day: 5 | 6, payload: PromoInput) =>
+    request<SiteItem>(`/site/${encodeURIComponent(venueId)}/promo/${day}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  addSitePhoto: (venueId: string, imageUrl: string) =>
+    request<SiteItem>(`/site/${encodeURIComponent(venueId)}/photos`, { method: 'POST', body: JSON.stringify({ imageUrl }) }),
+  deleteSiteItem: (venueId: string, itemId: string) =>
+    request<void>(`/site/${encodeURIComponent(venueId)}/items/${encodeURIComponent(itemId)}`, { method: 'DELETE' }),
 
   // --- música: what the TV plays between singers. listId: a playlist or 'lineup' ---
   musicOverview: (venueId: string) => request<MusicOverview>(music(venueId)),

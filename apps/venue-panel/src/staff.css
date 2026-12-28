@@ -231,3 +231,13 @@
 .tonight--held { border-color: var(--gold-line); }
 .tonight-held { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; padding: var(--space-3); border-radius: var(--corner-sm); background: var(--gold-wash); }
 .tonight-held p { margin: 0; color: var(--ink); }
+
+/* Web tab: the two concert slides and the site's photos. */
+.app-shell .web-promos { display: grid; gap: 0 var(--space-5); align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); }
+.app-shell .web-poster { display: grid; place-items: center; aspect-ratio: 16 / 9; background: #000; color: var(--color-ink-faint); }
+.app-shell .web-poster img { width: 100%; height: 100%; object-fit: contain; }
+.app-shell .web-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.app-shell .web-gallery { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.app-shell .web-gallery li { position: relative; aspect-ratio: 4 / 3; }
+.app-shell .web-gallery img { width: 100%; height: 100%; object-fit: cover; }
+.app-shell .web-gallery .tab-btn { position: absolute; top: 4px; right: 4px; min-width: 44px; min-height: 44px; justify-content: center; background: rgba(0, 0, 0, 0.8); }
