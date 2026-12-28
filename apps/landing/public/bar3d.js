@@ -32,6 +32,8 @@ const FALLBACK_TABLES = [
   { id: 'local-5', label: 'Mesa 5' }, { id: 'local-6', label: 'Mesa 6' },
   { id: 'local-7', label: 'Mesa 7' }, { id: 'local-8', label: 'Mesa 8' },
   { id: 'local-9', label: 'Barra 1' }, { id: 'local-10', label: 'Barra 2' },
+  ...[9, 10, 11, 12, 13, 14, 15].map((n) => ({ id: `local-m${n}`, label: `Mesa ${n}` })),
+  ...[1, 2, 3, 4, 5].map((n) => ({ id: `local-s${n}`, label: `Sofá ${n}` })),
 ];
 
 // Which table in the drawing carries each reservation number: [x, z].
@@ -60,6 +62,8 @@ const BARRA_STOOLS = { 1: 1, 2: 4 };     // "Barra N" → index into STOOL_Z
 
 // The sofa nook: its back wall, its opening onto the room, and the two side
 // walls, flush against the couch.
+// "Mesa 4" → 4, "Barra 1" → B1, "Sofá 2" → S2
+const codeOf = (label) => (/barra/i.test(label) ? 'B' : /sof/i.test(label) ? 'S' : '') + (String(label).match(/\d+/)?.[0] || '');
 const NOOK = { back: -4.85, front: -3.4, z0: 1.45, z1: 4.75 };
 
 const H = 3.0;
@@ -613,7 +617,6 @@ export async function initBarScene(container) {
   sofa(3.27, NOOK.back + 0.03, 3.1, Math.PI / 2);
   sofa(1.35, NOOK.back + 0.78, NOOK.z0, 0);
   sofa(1.35, NOOK.back + 0.78, NOOK.z1, Math.PI);
-  box(0.66, 0.06, 1.6, M.wood, NOOK.back + 1.05, 0.75, 3.1);
   [2.5, 3.7].forEach((z) => {
     box(0.5, 0.72, 0.07, M.legs, NOOK.back + 1.05, 0.36, z);
     shade(NOOK.back + 1.05, z, 1.2);
@@ -797,7 +800,8 @@ export async function initBarScene(container) {
   const bookable = new Map();          // table id → { table, top }
   const targets = [];                  // generous boxes round each bookable table
   const solids = [];                   // what is really seen: table tops and signs
-  const numberOf = (label, word) => Number((String(label || '').match(new RegExp(`${word}\\s*(\\d+)`, 'i')) || [])[1]);
+  const plain = (label) => String(label || '').normalize('NFD').replace(/\p{M}|\s/gu, '').toLowerCase();
+  const tableNamed = (label) => tables.find((t) => plain(t.label) === plain(label));
 
   const tentMat = (text) => lit(paint(128, 176, (g, w, h) => {
     g.fillStyle = '#eeeae0'; g.fillRect(0, 0, w, h);
@@ -806,12 +810,15 @@ export async function initBarScene(container) {
     g.fillText(text, w / 2, h / 2 + 6);
   }), { side: THREE.DoubleSide, color: 0xdddddd });
 
-  function hitBox(table, w, h, d, x, y, z, top) {
+  // an unseen box that answers for a table: round its top, or over its sofa
+  function hitBox(table, w, h, d, x, y, z, top, ry = 0) {
     const hit = box(w, h, d, M.matte, x, y, z);
+    hit.rotation.y = ry;
     hit.visible = false;                 // only there to be tapped
-    hit.userData.entry = { table, top };
-    bookable.set(table.id, hit.userData.entry);
-    top.userData.entry = hit.userData.entry;
+    const entry = bookable.get(table.id) || { table, top };
+    hit.userData.entry = entry;
+    bookable.set(table.id, entry);
+    top.userData.entry = entry;
     targets.push(hit);
   }
 
@@ -855,28 +862,65 @@ export async function initBarScene(container) {
   };
   const numberCards = new Map();       // table id → the little number card(s)
 
+  // a table of the drawing that takes bookings under `label`: its little number
+  // card and the box that catches taps. Without that table in the system it
+  // stays as furniture.
+  function book(label, top, { w = 0.86, d = 0.86, card: cards = true } = {}) {
+    const table = tableNamed(label);
+    const { x, z } = top.position;
+    const faces = cards ? card(codeOf(label), x + 0.05, z) : [];
+    if (!table) return;
+    numberCards.set(table.id, faces);
+    hitBox(table, w, 0.45, d, x, 0.88, z, top);
+  }
+  // tapping the sofa is tapping its table
+  function bookSofa(label, w, d, x, z, ry = 0) {
+    const table = tableNamed(label);
+    const entry = table && bookable.get(table.id);
+    if (entry) hitBox(table, w, 0.9, d, x, 0.6, z, entry.top, ry);
+  }
+
   Object.entries(TABLE_SPOTS).forEach(([n, [x, z]]) => {
     const big = n < 4;
     const long = n === '7';
     const top = setTable(x, z, 0, long ? LONG : big
       ? { w: 1.05, d: 0.66, wooden: [[-0.25, -0.52], [0.25, -0.52], [-0.25, 0.52], [0.25, 0.52]] }
       : n < 8 ? { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] } : { w: 0.85 });
-    const faces = card(n, x + 0.05, z);
-    const table = tables.find((t) => numberOf(t.label, 'mesa') === Number(n));
-    if (table) numberCards.set(table.id, faces);
-    if (table) hitBox(table, big ? 1.1 : 0.86, 0.45, long ? 1.4 : 0.86, x, 0.88, z, top);
+    book(`Mesa ${n}`, top, { w: big ? 1.1 : 0.86, d: long ? 1.4 : 0.86 });
   });
-  SECOND_ROW.forEach(([x, z]) => setTable(x, z, 0, z === LONG_Z ? LONG : { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] }));
-  BOOTH_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.85 }));
-  SMALL_TABLES.forEach(([x, z]) => setTable(x, z, 0, { w: 0.6, d: 0.6, ottomans: [[0.05, -0.44], [0.4, 0.15]] }));
-  setTable(...CORNER_TABLE, CORNER_TURN, { ottomans: [[-0.45, 0.1], [0.45, -0.1]] });
+  // the second lane, the small tables and the corner one: Mesa 9 to 15
+  SECOND_ROW.forEach(([x, z], i) => {
+    const long = z === LONG_Z;
+    const top = setTable(x, z, 0, long ? LONG : { ottomans: [[-0.46, 0.1], [0.46, -0.1], [0.1, -0.48], [-0.1, 0.48]] });
+    book(`Mesa ${9 + i}`, top, { d: long ? 1.4 : 0.86 });
+  });
+  SMALL_TABLES.forEach(([x, z], i) => {
+    const top = setTable(x, z, 0, { w: 0.6, d: 0.6, ottomans: [[0.05, -0.44], [0.4, 0.15]] });
+    book(`Mesa ${13 + i}`, top, { w: 0.75, d: 0.75 });
+  });
+  book('Mesa 15', setTable(...CORNER_TABLE, CORNER_TURN, { ottomans: [[-0.45, 0.1], [0.45, -0.1]] }), { w: 0.8, d: 0.8 });
+  // the sofas. Sofá 1 and 2: under the Moe sign
   {
     const ry = Math.atan2(SOFA.out[0], SOFA.out[1]);
-    [-0.52, 0.52].forEach((u) => {
+    [-0.52, 0.52].forEach((u, i) => {
       const [x, z] = onSofa(COUCH.mid + u, 0.92);
-      setTable(x, z, ry, { w: 0.66, d: 0.55 });
+      book(`Sofá ${i + 1}`, setTable(x, z, ry, { w: 0.66, d: 0.55 }), { w: 0.8, d: 0.75 });
+      bookSofa(`Sofá ${i + 1}`, COUCH.len / 2, 0.62, ...onSofa(COUCH.mid + Math.sign(u) * COUCH.len / 4, 0.34), ry);
     });
   }
+  // Sofá 3: the nook, round its long table
+  {
+    const top = box(0.66, 0.06, 1.6, M.wood.clone(), NOOK.back + 1.05, 0.75, 3.1);
+    solids.push(top);
+    book('Sofá 3', top, { w: 0.8, d: 1.7 });
+    bookSofa('Sofá 3', 0.65, 3.27, NOOK.back + 0.34, 3.1);
+    [NOOK.z0 + 0.3, NOOK.z1 - 0.3].forEach((z) => bookSofa('Sofá 3', 1.35, 0.6, NOOK.back + 0.78, z));
+  }
+  // Sofá 4 and 5: the double sofas along the pipe wall (Mesa 8 has the third)
+  BOOTH_TABLES.forEach(([x, z], i) => book(`Sofá ${4 + i}`, setTable(x, z, 0, { w: 0.85 })));
+  [['Mesa 8', TABLE_SPOTS[8]], ...BOOTH_TABLES.map((p, i) => [`Sofá ${4 + i}`, p])].forEach(([label, [x, z]]) => {
+    [-0.68, 0.68].forEach((dz) => bookSofa(label, 1.45, 0.5, x + 0.08, z + dz));
+  });
   copies(new THREE.BoxGeometry(0.05, 0.92, 0.045), M.legs, parts.leg);
   copies(new THREE.BoxGeometry(0.045, 0.045, 0.56), M.legs, parts.rail);
   copies(lathe([[0, 0], [0.17, 0], [0.19, 0.03], [0.19, 0.43], [0.16, 0.47], [0, 0.485]]), M.vinyl, parts.ottoman);
@@ -898,7 +942,7 @@ export async function initBarScene(container) {
 
   // the two bookable places at the counter
   Object.entries(BARRA_STOOLS).forEach(([n, i]) => {
-    const table = tables.find((t) => numberOf(t.label, 'barra') === Number(n));
+    const table = tableNamed(`Barra ${n}`);
     if (!table) return;
     const z = STOOL_Z[i];
     const top = box(0.3, 0.012, 0.3, std(0x3a2a18, 0.4), 1.18, 1.142, z);
@@ -1057,13 +1101,22 @@ export async function initBarScene(container) {
   help.hidden = true;
 
   // every bookable table and its state, one click from booking
-  const drawer = make(wrap, 'div', 'b3d-drawer b3d-sheet', '<h4>Elige tu mesa</h4><div></div><p><i></i>Libre <i class="taken"></i>Reservada</p>');
+  const drawer = make(wrap, 'div', 'b3d-drawer b3d-sheet', '<h4>Elige tu mesa</h4><p><i></i>Libre <i class="taken"></i>Reservada</p>');
   drawer.id = 'b3d-drawer';
   drawer.hidden = true;
-  const choices = new Map(tables.filter((t) => bookable.has(t.id)).map((t) => {
-    const entry = bookable.get(t.id);
-    return [t.id, button(drawer.children[1], '', '', escapeHtml(t.label), () => { toggle(null); goToTable(entry); openReservation(entry.table); })];
-  }));
+  const choices = new Map();
+  [['Mesas', /mesa/i], ['Sofás', /sof/i], ['Barra', /barra/i]].forEach(([title, kind]) => {
+    const group = [...bookable.values()].filter((e) => kind.test(e.table.label))
+      .sort((a, b) => a.table.label.localeCompare(b.table.label, 'es', { numeric: true }));
+    if (!group.length) return;
+    const head = document.createElement('h5');
+    head.textContent = title;
+    const grid = document.createElement('div');
+    drawer.insertBefore(head, drawer.lastElementChild);
+    drawer.insertBefore(grid, drawer.lastElementChild);
+    group.forEach((entry) => choices.set(entry.table.id,
+      button(grid, '', '', escapeHtml(entry.table.label), () => { toggle(null); goToTable(entry); openReservation(entry.table); })));
+  });
 
   const bottomBar = make(wrap, 'div', 'b3d-bottom');
   const dpad = make(bottomBar, 'div', 'b3d-move b3d-panel');
@@ -1112,7 +1165,7 @@ export async function initBarScene(container) {
   const pinLayer = make(container, 'div', 'b3d-pins');
   const pins = [...bookable.values()].map((entry) => {
     const label = String(entry.table.label);
-    const node = button(pinLayer, 'b3d-pin', '', (/barra/i.test(label) ? 'B' : '') + (label.match(/\d+/)?.[0] || ''), () => { toggle(null); openReservation(entry.table); });
+    const node = button(pinLayer, 'b3d-pin', '', codeOf(label), () => { toggle(null); openReservation(entry.table); });
     node.addEventListener('pointerenter', () => { hovered = entry; repaint(); });
     node.addEventListener('pointerleave', () => { hovered = null; repaint(); });
     return { entry, node, at: new THREE.Vector3(), far: 0 };
@@ -1159,7 +1212,8 @@ export async function initBarScene(container) {
   function goToTable(entry) {
     const table = entry.top.position;
     const booth = table.x > 2 && table.y < 1;          // reached from the aisle
-    const goal = { x: table.x - (booth ? 1.15 : 0), z: table.z + (booth ? 0 : 1.1) };
+    const nook = table.x < NOOK.front;                 // from the nook's opening
+    const goal = { x: table.x + (booth ? -1.15 : nook ? 1.15 : 0), z: table.z + (booth || nook ? 0 : 1.1) };
     if (table.y > 1) { goal.x = 0.2; goal.z = table.z + 0.5; }
     goTo(goal, { yaw: Math.atan2(goal.x - table.x, goal.z - table.z), pitch: table.y > 1 ? -0.3 : -0.5 });
   }
@@ -1442,7 +1496,7 @@ export async function initBarScene(container) {
       g.fillStyle = taken ? '#fff' : '#17151a';
       g.font = `700 ${8 * dpr}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
       const label = String(entry.table.label);
-      g.fillText((/barra/i.test(label) ? 'B' : '') + (label.match(/\d+/)?.[0] || ''), mx(x), mz(z) + dpr * 0.5);
+      g.fillText(codeOf(label), mx(x), mz(z) + dpr * 0.5);
     });
     mapKey = '';
     dirty = true;
