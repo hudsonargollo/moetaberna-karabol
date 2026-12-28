@@ -978,7 +978,16 @@ export async function initBarScene(container) {
   // the guideline painted on the floor: small arrows pointing from the door
   // inwards, and a ring at each place worth stopping
   {
-    const flat = (color, opacity) => lit(null, { color, transparent: true, opacity, depthWrite: false });
+    // a near-black lane under bright arrows: it stands out from the pale tiles
+    // whatever colour the lights throw on them
+    const dark = lit(null, { color: 0x141018 }), yellow = lit(null, { color: 0xffd60a });
+    const flatAt = (y) => ([x, z]) => [x, y, z, -Math.PI / 2];
+    guideSegments.forEach(([[ax, az], [bx, bz]]) => {
+      const strip = plane(0.3, Math.hypot(bx - ax, bz - az), dark, (ax + bx) / 2, 0.018, (az + bz) / 2);
+      strip.rotation.set(-Math.PI / 2, 0, Math.atan2(bx - ax, bz - az));
+    });
+    // round off the ends and corners of the lane
+    copies(new THREE.CircleGeometry(0.15, 24), dark, GUIDE.flat().map(flatAt(0.018)));
     const arrow = new THREE.Shape([[0, 0.085], [0.1, -0.035], [0.1, -0.085], [0, 0.03], [-0.1, -0.085], [-0.1, -0.035]].map(([x, y]) => new THREE.Vector2(x, y)));
     const spots = [];
     guideSegments.forEach(([[ax, az], [bx, bz]]) => {
@@ -987,12 +996,13 @@ export async function initBarScene(container) {
         const t = (i + 0.5) / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t;
         if (GUIDE_STOPS.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 0.24)) continue;
         // laid flat, the shape's +y looks down -z
-        spots.push([x, 0.022, z, -Math.PI / 2, Math.atan2(ax - bx, az - bz)]);
+        spots.push([x, 0.022, z, -Math.PI / 2, Math.atan2(ax - bx, az - bz), 0, 1.15]);
       }
     });
-    copies(new THREE.ShapeGeometry(arrow), flat(0xffd60a, 0.8), spots);
-    copies(new THREE.RingGeometry(0.11, 0.15, 28), flat(0xffd60a, 0.9), GUIDE_STOPS.map(([x, z]) => [x, 0.022, z, -Math.PI / 2]));
-    copies(new THREE.CircleGeometry(0.045, 20), flat(0xffd60a, 0.9), GUIDE_STOPS.map(([x, z]) => [x, 0.022, z, -Math.PI / 2]));
+    copies(new THREE.ShapeGeometry(arrow), yellow, spots);
+    copies(new THREE.CircleGeometry(0.2, 28), dark, GUIDE_STOPS.map(flatAt(0.02)));
+    copies(new THREE.RingGeometry(0.11, 0.16, 28), yellow, GUIDE_STOPS.map(flatAt(0.022)));
+    copies(new THREE.CircleGeometry(0.055, 20), yellow, GUIDE_STOPS.map(flatAt(0.022)));
   }
 
   // ---- "RESERVADO" cards standing on the apartada tables ----
