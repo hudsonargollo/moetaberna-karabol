@@ -27,7 +27,8 @@ export type RootStackParamList = {
   Splash: undefined;
   Auth: undefined;
   WhatsApp: { isNew?: boolean } | undefined;
-  AvatarPick: undefined;
+  /** `fromProfile`: opened from Perfil, so finishing goes back there. */
+  AvatarPick: { fromProfile?: boolean } | undefined;
   TableJoin: undefined;
   SongPick: { venueId: string; tableId: string; initialMode?: 'solo' | 'duo' | 'battle' };
   Home: { venueId: string; tableId: string };

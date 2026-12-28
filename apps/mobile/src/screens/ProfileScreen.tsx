@@ -1,6 +1,6 @@
 import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -14,6 +14,7 @@ import { BallotBanner } from '../components/BallotBanner';
 import { BottomNav } from '../components/BottomNav';
 import { AvatarBlock } from '../components/AvatarBlock';
 import { karabol } from '../assets/karabol';
+import { loadAvatarEngine } from '../avatar3d/engine';
 import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Profile'>;
@@ -25,6 +26,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Profile'>;
 // profile-update endpoint yet), but genuinely editable.
 export function ProfileScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
+  // short phones give up the photo of the bar so the tab bar stays on screen
+  const short = useWindowDimensions().height < 740;
   const [name, setName] = useState('');
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -41,7 +44,9 @@ export function ProfileScreen({ route, navigation }: Props) {
     authStore.getUser().then((u) => setName(u?.displayName ?? 'Cantante'));
     syncAvatar().then(setPhoto);
     api.getMyStats().then(setStats).catch(() => setStats(null));
-  }, []);
+    // coming back from the avatar builder shows the new face
+    return navigation.addListener('focus', () => void syncAvatar().then(setPhoto));
+  }, [navigation]);
 
   async function choose() {
     if (!canPickPhoto) return;
@@ -72,9 +77,11 @@ export function ProfileScreen({ route, navigation }: Props) {
 
   return (
     <View style={styles.screen} {...surface('wall')}>
-      <View style={styles.banner}>
-        <Image source={karabol.bar} style={styles.bannerImg} resizeMode="cover" />
-      </View>
+      {!short && (
+        <View style={styles.banner}>
+          <Image source={karabol.bar} style={styles.bannerImg} resizeMode="cover" />
+        </View>
+      )}
 
       <View style={styles.header}>
         <View>
@@ -130,6 +137,9 @@ export function ProfileScreen({ route, navigation }: Props) {
           }}
         />
         <Button title="Ver mis premios" variant="ghost" onPress={() => navigation.navigate('Wallet')} />
+        {canPickPhoto && loadAvatarEngine && (
+          <Button title="Crear mi avatar" onPress={() => navigation.navigate('AvatarPick', { fromProfile: true })} />
+        )}
         {canPickPhoto && (
           <Button
             title={busy ? 'GUARDANDO…' : photo ? 'Quitar mi foto' : 'Subir mi foto'}

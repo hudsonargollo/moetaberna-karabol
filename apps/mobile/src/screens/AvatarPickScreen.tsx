@@ -17,16 +17,22 @@ import { colors, spacing, type } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'AvatarPick'>;
 
-// 01d Profile photo — shown once, right after the account is made. The picture
+// 01d Profile photo — shown right after the account is made, and again from
+// Perfil when the guest asks for an avatar. The picture
 // lives on the user row so the TV board can print a face beside the name; a
 // patron who skips it is announced with initials alone.
+function leave({ route, navigation }: Props) {
+  if (route.params?.fromProfile && navigation.canGoBack()) navigation.goBack();
+  else void enterShow(navigation);
+}
+
 export function AvatarPickScreen(props: Props) {
   const [studioFailed, setStudioFailed] = useState(false);
   if (loadAvatarEngine && canPickPhoto && !studioFailed) {
     return (
       <AvatarStudio
         load={loadAvatarEngine}
-        onDone={() => void enterShow(props.navigation)}
+        onDone={() => leave(props)}
         onUnavailable={() => setStudioFailed(true)}
       />
     );
@@ -34,7 +40,7 @@ export function AvatarPickScreen(props: Props) {
   return <PhotoStep {...props} />;
 }
 
-function PhotoStep({ navigation }: Props) {
+function PhotoStep(props: Props) {
   const [name, setName] = useState('');
   const [stored, setStored] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
@@ -68,7 +74,7 @@ function PhotoStep({ navigation }: Props) {
     // the cache stays as the server has it, the board keeps the initials, and
     // Perfil offers the picture again.
     if (photo !== stored) await saveAvatar(photo).catch(() => {});
-    await enterShow(navigation);
+    leave(props);
   }
 
   return (
