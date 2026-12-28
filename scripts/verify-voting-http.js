@@ -46,20 +46,22 @@ async function run() {
   });
 
   const performer = await prisma.user.create({
-    data: { email: `performer-http-${Date.now()}@test.com`, displayName: 'Hudson Live' },
+    data: { email: `performer-http-${Date.now()}@test.com`, displayName: 'Hudson Live', whatsapp: '+59170000001' },
   });
   const voter1 = await prisma.user.create({
-    data: { email: `voter1-http-${Date.now()}@test.com`, displayName: 'Alice Live' },
+    data: { email: `voter1-http-${Date.now()}@test.com`, displayName: 'Alice Live', whatsapp: '+59170000001' },
   });
   const voter2 = await prisma.user.create({
-    data: { email: `voter2-http-${Date.now()}@test.com`, displayName: 'Bob Live' },
+    data: { email: `voter2-http-${Date.now()}@test.com`, displayName: 'Bob Live', whatsapp: '+59170000001' },
   });
   const voter3 = await prisma.user.create({
-    data: { email: `voter3-http-${Date.now()}@test.com`, displayName: 'Carlos Live' },
+    data: { email: `voter3-http-${Date.now()}@test.com`, displayName: 'Carlos Live', whatsapp: '+59170000001' },
   });
 
+  // Singing and voting both need a seat in this bar tonight.
   await prisma.attendance.createMany({
     data: [
+      { userId: performer.id, tableId: table1.id },
       { userId: voter1.id, tableId: table1.id },
       { userId: voter2.id, tableId: table2.id },
       { userId: voter3.id, tableId: table2.id },

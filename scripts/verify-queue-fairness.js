@@ -28,8 +28,10 @@ async function run() {
   });
 
   const patron = await prisma.user.create({
-    data: { email: `patron-f-${Date.now()}@test.com`, displayName: 'Patron Fairness' },
+    data: { email: `patron-f-${Date.now()}@test.com`, displayName: 'Patron Fairness', whatsapp: '+59170000001' },
   });
+  // Singing needs a seat in this bar tonight.
+  await prisma.attendance.create({ data: { userId: patron.id, tableId: table1.id } });
   const patronToken = jwt.sign({ userId: patron.id, role: 'PATRON', venueId: venue.id }, env.jwtSecret);
 
   // 1. Enqueue song A first time -> should succeed (201)
@@ -113,6 +115,7 @@ async function run() {
 
   // Cleanup
   await prisma.queueEntry.deleteMany({ where: { venueId: venue.id } });
+  await prisma.attendance.deleteMany({ where: { userId: patron.id } });
   await prisma.table.deleteMany({ where: { venueId: venue.id } });
   await prisma.user.deleteMany({ where: { id: patron.id } });
   await prisma.venue.delete({ where: { id: venue.id } });
