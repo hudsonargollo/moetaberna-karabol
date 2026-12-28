@@ -31,9 +31,9 @@ const CREW_LINES = [
   'Prepárate, que tu turno se acerca.',
 ];
 
-// 03 La Lista — 3.2/3.3 live queue view. Auto-advances to the performance
-// screen when this table's entry starts playing; calls the patron back to vote
-// the moment a song ends.
+// 03 La Lista — 3.2/3.3 live queue view. Takes the singer (not their whole
+// table) to "¡TE TOCA!" when their song starts playing; calls the patron back to
+// vote the moment a song ends.
 export function QueueScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [entries, setEntries] = useState<QueueEntry[]>([]);
@@ -60,9 +60,11 @@ export function QueueScreen({ route, navigation }: Props) {
     }
     refresh();
 
-    const onNowPlaying = (entry: QueueEntry) => {
+    const onNowPlaying = async (entry: QueueEntry) => {
       setNowPlaying(entry);
-      if (entry.tableId === tableId) {
+      // Same rule as "TU TURNO" on Home: the song belongs to whoever asked for it.
+      const user = await authStore.getUser();
+      if (!disposed && user && entry.requestedById === user.id) {
         navigation.navigate('YourTurn', { queueEntryId: entry.id, venueId, tableId, title: entry.title });
       }
     };
