@@ -81,7 +81,7 @@ export interface AuthUser {
 export interface TableSummary {
   id: string;
   label: string;
-  /** Patrons already checked in at this table since the bar's midnight. */
+  /** Patrons already checked in at this table since the bar's night began. */
   seatedTonight: number;
   /** Holds booked for the upcoming open-mic night (Wed / Thu). */
   reservedTonight: number;
@@ -246,7 +246,8 @@ export const api = {
 
   // The face the TV board prints next to the name. The server keeps it, so a
   // different phone sees the same photo; null clears it back to initials.
-  me: () => request<{ id: string; displayName: string | null; avatar: string | null }>('/users/me'),
+  me: () =>
+    request<{ id: string; displayName: string | null; avatar: string | null; needsWhatsapp?: boolean }>('/users/me'),
   setAvatar: (avatar: string | null) =>
     request<{ ok: boolean; bytes: number }>('/users/me/avatar', { method: 'PATCH', body: JSON.stringify({ avatar }) }),
 

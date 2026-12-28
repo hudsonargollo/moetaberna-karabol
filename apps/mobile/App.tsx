@@ -21,16 +21,15 @@ import { VoteScreen } from './src/screens/VoteScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
 import { colors, fonts } from './src/theme';
 
-// 4.0 Splash -> song first (SongPick) -> table -> account pitch -> the Home/
-// Queue/Battle/Profile tab set -> crowd voting. A QR no longer walks a wizard
-// before it lets anyone pick a song: the song is the front door.
+// Splash -> Auth (Google or guest) -> WhatsApp (accounts) -> TableJoin -> the
+// Home/Queue/Battle/Profile tab set. lib/entry.ts is the one door.
 export type RootStackParamList = {
   Splash: undefined;
   Auth: undefined;
-  WhatsApp: undefined;
+  WhatsApp: { isNew?: boolean } | undefined;
   AvatarPick: undefined;
   TableJoin: undefined;
-  SongPick: { venueId?: string; tableId?: string; initialMode?: 'solo' | 'duo' | 'battle' } | undefined;
+  SongPick: { venueId: string; tableId: string; initialMode?: 'solo' | 'duo' | 'battle' };
   Home: { venueId: string; tableId: string };
   Queue: { venueId: string; tableId: string };
   YourTurn: { queueEntryId: string; venueId: string; tableId: string; title: string };

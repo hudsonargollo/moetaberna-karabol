@@ -7,6 +7,7 @@ import { SocketEvent, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type OpenPerformance, type QueueEntry } from '../lib/api';
 import { authStore } from '../lib/authStore';
+import { needsSeat, withSeat } from '../lib/entry';
 import { ballotStore } from '../lib/ballotStore';
 import { joinVenue } from '../lib/socket';
 import { BottomNav } from '../components/BottomNav';
@@ -73,7 +74,8 @@ export function VoteScreen({ route, navigation }: Props) {
     setSending(value);
     setError(null);
     try {
-      const tally = await api.castVote(open.entry.id, value);
+      const entryId = open.entry.id;
+      const tally = await withSeat(() => api.castVote(entryId, value));
       setOpen({ ...open, tally, myVote: value });
       ballotStore.refresh();
     } catch (err) {
@@ -81,6 +83,10 @@ export function VoteScreen({ route, navigation }: Props) {
       // Both 403s come from the server already phrased for the patron — voting on
       // your own song and not being seated at a table are different problems, and
       // guessing at one of them here sent people to the wrong fix.
+      if (needsSeat(err)) {
+        navigation.replace('TableJoin');
+        return;
+      }
       const detail = msg.replace(/^\d+\s+/, '');
       setError(msg.includes('409') ? 'La votación ya cerró' : msg.includes('403') && detail ? detail : 'No se pudo enviar tu voto');
     } finally {

@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../config/db.js';
 import { redis, RedisKeys } from '../config/redis.js';
 import { requireAuth, requireRole, optionalAuth } from '../middleware/auth.js';
-import { showNight, venueClock } from '../utils/venueClock.js';
+import { showNight, startOfBarNight, venueClock } from '../utils/venueClock.js';
 
 export const tablesRouter = Router();
 
@@ -145,8 +145,7 @@ tablesRouter.post('/join', optionalAuth, async (req, res) => {
 
   // 3.2 Vote Integrity: persist table attendance for today's session.
   if (req.auth) {
-    const startOfToday = new Date();
-    startOfToday.setHours(0, 0, 0, 0);
+    const startOfToday = startOfBarNight();
 
     try {
       const existingAttendance = await prisma.attendance.findFirst({
@@ -193,7 +192,7 @@ tablesRouter.get('/', async (req, res) => {
   const venue = await resolveVenue(parsed.data.venueSlug);
   if (!venue) return res.status(404).json({ error: 'Venue not found' });
 
-  const { day, startOfLocalDay } = venueClock();
+  const { day } = venueClock();
   const night = showNight(day);
 
   const [tables, seated, reserved] = await Promise.all([
@@ -202,10 +201,10 @@ tablesRouter.get('/', async (req, res) => {
       orderBy: { createdAt: 'asc' },
       select: { id: true, label: true },
     }),
-    // Heads actually in the app at that table since the bar's midnight.
+    // Heads actually in the app at that table since the bar's night began.
     prisma.attendance.groupBy({
       by: ['tableId'],
-      where: { table: { venueId: venue.id }, visitDate: { gte: startOfLocalDay } },
+      where: { table: { venueId: venue.id }, visitDate: { gte: startOfBarNight() } },
       _count: { _all: true },
     }),
     // Table holds raised from the 3D scene for this show night.

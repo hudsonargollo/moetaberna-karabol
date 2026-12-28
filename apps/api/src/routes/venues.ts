@@ -10,7 +10,7 @@ import { env } from '../config/env.js';
 import { requireAuth, requireRole } from '../middleware/auth.js';
 import { encryptSecret } from '../utils/crypto.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
-import { nightOf, venueClock } from '../utils/venueClock.js';
+import { nightOf, startOfBarNight } from '../utils/venueClock.js';
 import { LoyverseClient } from '../services/loyverseClient.js';
 import { getIo, venueRoom } from '../sockets/io.js';
 
@@ -106,13 +106,12 @@ venuesRouter.get('/:id', requireAuth, async (req, res) => {
 // Ranking — real, aggregated from Score. `points` is the weighted value (turnout
 // x song variety, see shared/voting.ts), not the raw 0-100 tally, so a singer with
 // three 4★ songs beaten by a full bar outranks one a friend voted 5★.
-// `?scope=tonight` (default) counts since local midnight; `?scope=all` is the
+// `?scope=tonight` (default) counts since the bar's night began; `?scope=all` is the
 // venue's history. No battle wins in here yet: there is no Battle model, so wins
 // and streaks the mockup shows stay off this endpoint rather than being invented.
 venuesRouter.get('/:id/leaderboard', requireAuth, async (req, res) => {
   const scope = req.query.scope === 'all' ? 'all' : 'tonight';
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
+  const startOfToday = startOfBarNight();
 
   const scores = await prisma.score.findMany({
     where: {
@@ -184,7 +183,7 @@ venuesRouter.get('/:id/customers', requireAuth, async (req, res) => {
 
   // "Esta noche" on the bar's clock, not the container's: the API runs UTC, so a
   // set that finishes at 02:00 would otherwise land on the wrong night.
-  const startOfToday = venueClock().startOfLocalDay;
+  const startOfToday = startOfBarNight();
 
   const [users, scores, entries, attendances, voteRows] = await Promise.all([
     prisma.user.findMany({
