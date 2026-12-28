@@ -66,6 +66,11 @@
   nav.links a{ color:var(--ink-soft); text-decoration:none; font-size:0.9rem; font-weight:600; }
   nav.links a:hover, nav.links a:focus-visible{ color:var(--ink); }
   .navlist{ display:flex; align-items:center; gap:28px; }
+  .nav-cta{ display:flex; align-items:center; gap:8px; }
+  .nav-tv{ display:inline-flex; align-items:center; justify-content:center; flex:none; width:var(--target-min); height:var(--target-min); border:1px solid var(--line-strong); border-radius:var(--corner-md, 8px); color:var(--ink); }
+  .nav-tv:hover{ border-color:var(--gold); color:var(--gold); }
+  .nav-tv:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+  @media (max-width:380px){ .nav{ gap:8px; } .nav-cta .btn-sm{ padding:10px 8px; font-size:0.75rem; letter-spacing:0; } }
 
   .btn{ display:inline-flex; align-items:center; justify-content:center; gap:8px; text-decoration:none; cursor:pointer;
     font-family:var(--font-display); font-weight:700; font-size:0.92rem; padding:13px 22px; min-height:48px; border:1px solid transparent; border-radius:var(--corner-md); white-space:nowrap; }
@@ -315,13 +320,12 @@
     <img class="wordmark" src="/assets/logo.webp?v=4" alt="MOE TABERNA" />
     <div class="navlist">
       <nav class="links">
-        <a href="/app">App Cantante</a>
-        <a href="/board">Tablero TV</a>
         <a href="/panel">Panel</a>
-        <a href="#como-funciona">Cómo funciona</a>
-        <a href="#crew">Moe's Motte</a>
       </nav>
-      <a class="btn btn-solid btn-sm" href="/app">Entrar al Open Mic 🎤</a>
+      <div class="nav-cta">
+        <a class="btn btn-solid btn-sm" href="/app">Entrar al Open Mic 🎤</a>
+        <a class="nav-tv" href="/board" aria-label="Tablero TV" title="Tablero TV"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 2-5 5-5-5"/><rect width="20" height="15" x="2" y="7" rx="2"/></svg></a>
+      </div>
     </div>
   </div>
 </header>
