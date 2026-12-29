@@ -1,7 +1,7 @@
-/** Venue prizes: "a free beer at 5 songs". Prize points are separate from the ranking. */
+/** Venue prizes: "a free beer at 10 songs". Prize points are separate from the ranking. */
 export type PrizeGoal = 'SONGS' | 'POINTS';
 
-export const DEFAULT_PRIZE = { name: 'Cerveza gratis', goalType: 'SONGS' as PrizeGoal, goalValue: 5, nightlyLimit: 1 };
+export const DEFAULT_PRIZE = { name: 'Cerveza gratis', goalType: 'SONGS' as PrizeGoal, goalValue: 10, nightlyLimit: 1 };
 
 export interface PrizeActivity {
   songs: number;

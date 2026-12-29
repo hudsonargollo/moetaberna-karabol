@@ -368,7 +368,7 @@ enum SiteItemKind {
   PHOTO
 }
 
-// A prize the venue offers: "a free beer at 5 songs". Progress counts from
+// A prize the venue offers: "a free beer at 10 songs". Progress counts from
 // createdAt, so creating a rule never rewards old history.
 model PrizeRule {
   id           String    @id @default(cuid())
