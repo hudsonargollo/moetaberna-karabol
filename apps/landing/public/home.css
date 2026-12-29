@@ -13,6 +13,11 @@
 .promo [hidden]{ display:none; }
 @media (max-width:640px){ .promo-inner{ gap:20px; padding-top:20px; padding-bottom:20px; } .promo-poster{ max-height:36vh; } }
 
+/* Año Nuevo 2027 (leaves the carousel by itself, see home.js) */
+.nye-copy{ position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; width:100%; max-width:760px; padding:48px 24px; text-align:center; }
+.nye-title{ font-size:clamp(3rem,11vw,7rem); line-height:1; text-transform:uppercase; color:var(--gold); }
+.nye-lineup{ font-family:var(--font-display); font-size:clamp(1.1rem,2.4vw,1.6rem); text-transform:uppercase; }
+
 .slide-controls{ position:absolute; z-index:3; left:50%; bottom:16px; transform:translateX(-50%); display:flex; gap:2px; padding:4px; width:max-content; max-width:calc(100% - 12px); background:rgba(13,13,15,0.82); border:1px solid var(--line-strong); }
 .slide-controls button{ display:inline-flex; align-items:center; justify-content:center; min-width:var(--target-min); min-height:var(--target-min); padding:0 10px; background:none; border:0; border-bottom:2px solid transparent; color:var(--ink-soft); font:600 0.8rem var(--font-body); cursor:pointer; }
 .slide-controls button:hover{ color:var(--ink); }
