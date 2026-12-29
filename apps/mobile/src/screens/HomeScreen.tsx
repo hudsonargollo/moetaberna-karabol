@@ -52,11 +52,12 @@ export function HomeScreen({ route, navigation }: Props) {
   }, []);
 
   useEffect(() => {
-    api
-      .getQueue(venueId)
-      .then((entries) => {
+    // "TU TURNO" is this person's song, not the table's: guests carry a user id
+    // too, so both match on who asked for it. The position is in the whole list.
+    Promise.all([api.getQueue(venueId), authStore.getUser()])
+      .then(([entries, user]) => {
         const pending = entries.filter((e) => e.status === 'PENDING');
-        const idx = pending.findIndex((e) => e.tableId === tableId);
+        const idx = user ? pending.findIndex((e) => e.requestedById === user.id) : -1;
         setMyEntry(idx >= 0 ? { position: idx + 1, entry: pending[idx] } : null);
       })
       .catch(() => setMyEntry(null));

@@ -93,6 +93,8 @@ export interface QueueEntry {
   id: string;
   venueId: string;
   tableId: string;
+  /** Who asked for the song: the user id of an account or of a guest. */
+  requestedById: string;
   youtubeVideoId: string;
   title: string;
   status: 'PENDING' | 'PLAYING' | 'COMPLETED' | 'SKIPPED';
