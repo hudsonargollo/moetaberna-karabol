@@ -113,13 +113,6 @@
   .phone-queue .rows .pos{ font-weight:700; margin-right:4px; }
   .phone-queue .rows .eta{ color:var(--ink-faint); }
   .phone-queue .cta{ margin:auto 14px 14px; background:var(--gold); color:var(--gold-ink); font-family:var(--font-display); font-weight:700; font-size:10px; text-align:center; padding:10px; }
-  .phone-turn{ align-items:center; background:#000; }
-  .phone-turn .cue{ margin-top:14px; font-family:var(--font-display); font-style:italic; font-size:22px; font-weight:800; color:var(--magenta); text-shadow:0 0 22px rgba(255,92,154,0.65); }
-  .phone-turn img{ width:150px; height:150px; object-fit:cover; margin-top:6px; }
-  .phone-turn .song{ font-size:12px; font-weight:700; margin-top:8px; }
-  .phone-turn .artist{ font-size:9px; color:var(--ink-faint); }
-  .phone-turn .cta{ margin:auto 14px 14px; align-self:stretch; background:var(--gold); color:var(--gold-ink); font-family:var(--font-display); font-weight:800; font-size:11px; text-align:center; padding:11px; }
-
   /* ---- TV mockup ---- */
   .tv-wrap{ position:relative; }
   .tv{ width:100%; aspect-ratio:16/9; background:var(--bg); border:1px solid var(--line-strong); display:flex; overflow:hidden; box-shadow:var(--shadow); }
@@ -145,44 +138,6 @@
   .tv-list .foot{ margin-top:auto; color:var(--ink-faint); }
   .tv-tag{ position:absolute; bottom:-16px; right:4%; background:var(--gold); color:var(--gold-ink); font-family:var(--font-display); font-weight:800; font-size:0.75rem; padding:8px 14px; }
 
-  /* ---- crew ---- */
-  .crew-head{ display:flex; justify-content:space-between; align-items:flex-end; gap:24px; flex-wrap:wrap; margin-bottom:28px; }
-  .crew-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(160px,1fr)); gap:12px; }
-  .crew-card{ background:var(--surface); border:1px solid var(--line); overflow:hidden; transition:border-color 0.15s ease; }
-  .crew-card:hover{ border-color:var(--accent, var(--gold)); }
-  .crew-card .ph{ width:100%; aspect-ratio:1; overflow:hidden; background:var(--bg); }
-  .crew-card .ph img{ width:100%; height:100%; object-fit:cover; }
-  .crew-card .meta{ padding:10px 12px; }
-  .crew-card .name{ font-family:var(--font-display); font-weight:700; font-size:0.85rem; color:var(--accent, var(--gold)); }
-  .crew-card .role{ font-size:0.72rem; color:var(--ink-faint); margin-top:2px; }
-  /* ---- pose stage (isolated owner stances) ---- */
-  .pose-stage{ display:grid; grid-template-columns:repeat(auto-fit, minmax(320px, 1fr)); gap:20px; }
-  .pose-panel{ background:var(--surface); border:1px solid var(--line); padding:18px; display:flex; flex-direction:column; gap:14px; transition:border-color 0.15s ease; }
-  .pose-panel:hover{ border-color:var(--accent, var(--gold)); }
-  .pose-head{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; flex-wrap:wrap; }
-  .pose-head .name{ font-family:var(--font-display); font-weight:700; color:var(--accent, var(--gold)); font-size:0.95rem; }
-  .pose-head .role{ font-size:0.72rem; color:var(--ink-faint); }
-  .pose-view{ position:relative; height:360px; display:flex; align-items:flex-end; justify-content:center; overflow:hidden;
-    background:radial-gradient(ellipse at 50% 100%, color-mix(in srgb, var(--accent, var(--gold)) 14%, transparent), transparent 70%); }
-  .pose-view img{ height:100%; width:auto; filter:drop-shadow(0 14px 22px rgba(0,0,0,0.55)); }
-  .pose-thumbs{ display:grid; grid-template-columns:repeat(auto-fill, minmax(48px, 1fr)); gap:6px; }
-  .pose-thumbs button{ border-radius:var(--corner-sm); background:var(--bg); border:1px solid var(--line); cursor:pointer; padding:4px 2px 0; display:flex; align-items:flex-end; justify-content:center; }
-  .pose-thumbs button:focus-visible{ outline:2px solid var(--accent, var(--gold)); outline-offset:2px; }
-  .pose-thumbs button img{ height:58px; width:auto; max-width:100%; object-fit:contain; }
-  .pose-thumbs button[aria-pressed="true"]{ border-color:var(--accent, var(--gold)); box-shadow:0 0 0 1px var(--accent, var(--gold)); }
-  @media (max-width:640px){ .pose-view{ height:300px; } }
-  /* The hosts are the section — let them stand full-height instead of a thumbnail in a card. */
-  @media (min-width:900px){ .pose-view{ height:460px; } .pose-thumbs button img{ height:72px; } }
-
-  /* ---- interactive 3D bar ---- */
-  /* ---- download ---- */
-  .download{ position:relative; text-align:center; display:flex; flex-direction:column; align-items:center; gap:20px; overflow:hidden; }
-  .download-glow{ position:absolute; inset:0; background:radial-gradient(ellipse at 50% 100%, rgba(255,214,10,0.16), transparent 60%); pointer-events:none; }
-  .download > *{ position:relative; }
-  .download h2{ font-size:clamp(2rem,4vw,3.4rem); }
-  .download p{ color:var(--ink-soft); font-size:1.05rem; max-width:42ch; }
-  .download .ctas{ display:flex; gap:12px; flex-wrap:wrap; justify-content:center; }
-
   footer{ padding:0 0 32px; border-top:1px solid var(--line); }
   .foot-top{ display:flex; justify-content:space-between; align-items:center; gap:20px; flex-wrap:wrap; padding:32px 0; }
   .foot-top .wordmark{ height:44px; width:auto; }
@@ -191,9 +146,7 @@
   .foot-links a:hover{ color:var(--ink); }
   .foot-bottom{ font-size:0.8rem; color:var(--ink-faint); }
 
-  @media (max-width:820px){
+  @media (max-width:920px){
     nav.links{ display:none; }
-    .phones{ flex-direction:column; align-items:center; }
     .phone{ max-width:280px; }
-    .split > *:first-child{ order:1; }
   }
