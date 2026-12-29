@@ -87,6 +87,43 @@ expire();
 mark(0);
 setPaused(paused);
 
+// Karaoke slider: tabs, arrows and swipe move the same track.
+const ktrack = document.getElementById('ktrack');
+const ktabs = [...document.querySelectorAll('.ktabs [role="tab"]')];
+const [kprev, knext] = document.querySelectorAll('.knav button');
+let kat = 0;
+function kmark(i) {
+  kat = i;
+  ktabs.forEach((tab, n) => { tab.setAttribute('aria-selected', String(n === i)); tab.tabIndex = n === i ? 0 : -1; });
+  [...ktrack.children].forEach((slide, n) => { slide.inert = n !== i; });
+  kprev.disabled = i === 0;
+  knext.disabled = i === ktabs.length - 1;
+  const strip = ktabs[i].parentElement;
+  strip.scrollTo({ left: ktabs[i].offsetLeft - ktabs[0].offsetLeft - 16 });
+}
+function kshow(i) {
+  const next = Math.max(0, Math.min(ktabs.length - 1, i));
+  kmark(next);
+  ktrack.scrollTo({ left: next * ktrack.clientWidth, behavior: still.matches ? 'auto' : 'smooth' });
+}
+ktabs.forEach((tab, i) => tab.addEventListener('click', () => kshow(i)));
+document.querySelector('.ktabs').addEventListener('keydown', (e) => {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  kshow(kat + step);
+  ktabs[kat].focus({ preventScroll: true });
+});
+kprev.addEventListener('click', () => kshow(kat - 1));
+knext.addEventListener('click', () => kshow(kat + 1));
+let ksettle;
+ktrack.addEventListener('scroll', () => {
+  clearTimeout(ksettle);
+  ksettle = setTimeout(() => kmark(Math.round(ktrack.scrollLeft / ktrack.clientWidth)), 120);
+}, { passive: true });
+window.addEventListener('resize', () => { ktrack.scrollLeft = kat * ktrack.clientWidth; });
+kmark(0);
+
 const dateText = (date) =>
   new Date(`${date}T12:00:00`).toLocaleDateString('es-BO', { weekday: 'long', day: 'numeric', month: 'long' });
 
