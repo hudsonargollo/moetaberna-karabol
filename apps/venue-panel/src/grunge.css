@@ -91,7 +91,7 @@ body:not(:has(.board-video))::after {
 .app-shell .topbar { background: rgba(12, 10, 9, 0.94); border-bottom: 1px solid var(--edge); }
 .app-shell .card { background-color: var(--panel); border: 1px solid var(--edge); box-shadow: var(--elevation-1); }
 .app-shell .card.is-live { border-color: var(--gold-line); }
-.app-shell .btn, .app-shell .tab-btn, .board-fallback-actions button, .board-sound-btn {
+.app-shell .btn, .app-shell .tab-btn, .board-fallback-actions button {
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: 0.04em;
