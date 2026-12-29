@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { cleanSongTitle, singerInitials } from '@karaokebo/shared';
 import logo from '../assets/logo.webp';
@@ -113,6 +113,41 @@ function safeParse(raw: string) {
   }
 }
 
+/**
+ * A player that never starts (the TV was busy, autoplay was lost) is told to
+ * play, then reloaded once, then given up on. `id` is null while there is
+ * nothing to watch; `attempt` changes when the player is mounted again.
+ */
+function useStartWatch(
+  id: string | null,
+  attempt: number,
+  frame: RefObject<HTMLIFrameElement | null>,
+  played: WeakSet<object>,
+  reload: () => void,
+  giveUp: () => void,
+) {
+  const reloaded = useRef<string | null>(null);
+  const actions = useRef({ reload, giveUp });
+  actions.current = { reload, giveUp };
+
+  useEffect(() => {
+    if (!id) return;
+    let seconds = 0;
+    const timer = setInterval(() => {
+      const win = frame.current?.contentWindow;
+      if (win && played.has(win)) return clearInterval(timer);
+      seconds += 1;
+      if (seconds === 4 || seconds === 8) ytCommand(win, 'playVideo');
+      if (seconds < 15) return;
+      clearInterval(timer);
+      if (reloaded.current === id) return actions.current.giveUp();
+      reloaded.current = id;
+      actions.current.reload();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [id, attempt]);
+}
+
 /** What the cards call the seat a song came from — never the raw table id. */
 function seatOf(e: { tableLabel?: string }): string {
   return e.tableLabel || 'Mesa';
@@ -140,6 +175,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const [videoAlive, setVideoAlive] = useState(false);
   const [videoStalled, setVideoStalled] = useState(false);
   const [videoAttempt, setVideoAttempt] = useState(0);
+  // The player is there but the song never began, even after a reload.
+  const [notStarted, setNotStarted] = useState(false);
   // Tonight's pair shot of the crew, stepped once per page load.
   const [duoPose] = useState(pickDuo);
 
@@ -203,6 +240,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // The song has ended (or been cut just before its end): gate board-advance so
   // YouTube's ENDED + the early cut can't both fire it for the same song.
   const songEndedRef = useRef<boolean>(false);
+  // Players that have reached "playing" at least once.
+  const [played] = useState(() => new WeakSet<object>());
 
   useEffect(() => {
     let cancelled = false;
@@ -577,6 +616,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   useEffect(() => {
     function onMessage(ev: MessageEvent) {
       if (ev.origin !== YT_ORIGIN || typeof ev.data !== 'string') return;
+      const heard = safeParse(ev.data);
+      if (ev.source && (heard?.info?.playerState === 1 || (heard?.event === 'onStateChange' && heard.info === 1))) {
+        played.add(ev.source);
+        if (ev.source === playerRef.current?.contentWindow) setNotStarted(false);
+      }
       // Both players speak through the same window listener. A between-song track
       // ending is not a performance ending — left unfiltered it would advance the
       // queue and cut the voting window short. The idle rotation just steps to
@@ -645,6 +689,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   useEffect(() => {
     setVideoAlive(false);
     setVideoStalled(false);
+    setNotStarted(false);
   }, [nowPlaying?.id, nowPlaying?.youtubeVideoId, videoAttempt]);
 
   useEffect(() => {
@@ -752,6 +797,34 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     setBreakTime({ current: 0, duration: 0 });
   }, [breakVideo?.youtubeVideoId, breakVideo?.trackId, interludeNonce]);
 
+  useStartWatch(
+    nowPlaying && !showSplash && !playbackError ? `${nowPlaying.id}_${nowPlaying.youtubeVideoId}` : null,
+    videoAttempt,
+    playerRef,
+    played,
+    () => setVideoAttempt((n) => n + 1),
+    () => setNotStarted(true),
+  );
+  useStartWatch(
+    breakVideo ? (breakVideo.trackId ?? breakVideo.youtubeVideoId) : null,
+    interludeNonce,
+    interludePlayerRef,
+    played,
+    () => setInterludeNonce((n) => n + 1),
+    () => endSong(true),
+  );
+  // MOE TV's own video on the big screen: if it won't start, take the next one.
+  const nextClip = () => (restingRef.current ? endClip() : setIdleIndex((i) => i + 1));
+  const clipShowing = !nowPlaying && !inviting && !(breakMode && !resting) && idleMode;
+  useStartWatch(
+    clipShowing && idleVideo?.youtubeVideoId ? `${idleIndex}_${idleVideo.youtubeVideoId}` : null,
+    0,
+    idlePlayerRef,
+    played,
+    nextClip,
+    nextClip,
+  );
+
   // Never wait for ever on a player that says nothing.
   useEffect(() => {
     if (!resting || idleVideos.length === 0) return;
@@ -800,7 +873,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // Never two copies of one player: off air between singers it has the big screen.
   const docked = !offAir || resting;
   const song = breakPlayer || (songFile ? uploaded(songFile, 'board-dock-file', () => endSong(false)) : null);
-  const spot = <PromoSpot qr={activeQr} karaoke={!billboard} />;
+  // Until the bar says what plays between songs, assume something will.
+  const spot = <PromoSpot qr={activeQr} karaoke={!billboard} still={Boolean(song) || interlude === undefined} />;
 
   return (
     <div className="board">
@@ -995,7 +1069,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             />
           )}
 
-          {nowPlaying && videoStalled && !videoAlive && !playbackError && (
+          {nowPlaying && ((videoStalled && !videoAlive) || notStarted) && !playbackError && (
             <div className="board-playback-error" role="alert">
               <strong>El video no carga</strong>
               <span>
