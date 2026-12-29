@@ -143,7 +143,10 @@ export function App() {
           <div className="page-note">Cargando la sede…</div>
         )
       ) : (
-        <RedeemPage />
+        <RedeemPage
+          venueId={activeVenueId}
+          canEdit={claims?.role === 'VENUE_ADMIN' || isSuperAdmin}
+        />
       )}
       </main>
     </div>

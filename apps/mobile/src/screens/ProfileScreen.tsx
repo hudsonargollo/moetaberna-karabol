@@ -136,7 +136,7 @@ export function ProfileScreen({ route, navigation }: Props) {
             }
           }}
         />
-        <Button title="Ver mis premios" variant="ghost" onPress={() => navigation.navigate('Wallet')} />
+        <Button title="Ver mis premios" variant="ghost" onPress={() => navigation.navigate('Wallet', { venueId })} />
         {canPickPhoto && loadAvatarEngine && (
           <Button title="Crear mi avatar" onPress={() => navigation.navigate('AvatarPick', { fromProfile: true })} />
         )}

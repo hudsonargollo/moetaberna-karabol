@@ -11,6 +11,7 @@ import {
 import { prisma } from '../config/db.js';
 import { getIo, venueRoom } from '../sockets/io.js';
 import { issueRewardForScore } from './rewardEngine.js';
+import { awardPrizesQuietly } from './prizes.js';
 import { startOfBarNight } from '../utils/venueClock.js';
 import { NO_TABLE_MESSAGE, NO_WHATSAPP_MESSAGE, isGuest, isSeatedTonight, missingWhatsapp } from './patron.js';
 
@@ -77,6 +78,8 @@ export async function castVote(queueEntryId: string, voterId: string, value: num
     update: { value },
   });
 
+  await awardPrizesQuietly(voterId, entry.venueId);
+
   const tally = await getTally(queueEntryId);
   getIo().to(venueRoom(entry.venueId)).emit(SocketEvent.VOTE_UPDATE, { queueEntryId, tally });
   return tally;
@@ -120,6 +123,8 @@ export async function scheduleVoteClose(queueEntryId: string): Promise<Date> {
   getIo()
     .to(venueRoom(entry.venueId))
     .emit(SocketEvent.VOTE_OPEN, { queueEntryId, entry, closesAt });
+  // Every finish path comes through here, so this is where the singer's song counts.
+  if (entry.requestedById) await awardPrizesQuietly(entry.requestedById, entry.venueId);
 
   const timer = setTimeout(() => {
     finalizeVotes(queueEntryId).catch((err) => console.error('[voting] finalize failed', queueEntryId, err));

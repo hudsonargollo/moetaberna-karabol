@@ -1,5 +1,5 @@
 import { API_URL } from './config';
-import type { VoteTally } from '@karaokebo/shared';
+import type { PrizeGoal, VoteTally } from '@karaokebo/shared';
 
 /** Turns an api failure into one readable line — the staff endpoints answer
  *  with `{ error: '…' }`, but a proxy hiccup answers with a whole HTML page. */
@@ -61,6 +61,32 @@ export interface RewardRedemption {
   redeemedAt: string | null;
   posDiscountId: string | null;
   user: { displayName: string | null };
+}
+
+export type Redemption = (RewardRedemption & { kind: 'discount' }) | PrizeRedemption;
+
+export interface PrizeRedemption {
+  kind: 'prize';
+  id: string;
+  qrCode: string;
+  prizeName: string;
+  redeemedAt: string | null;
+  user: { displayName: string | null };
+}
+
+export interface PrizeRule {
+  id: string;
+  name: string;
+  goalType: PrizeGoal;
+  goalValue: number;
+  nightlyLimit: number;
+  active: boolean;
+}
+
+export interface PrizeSettings {
+  pointsPerSong: number;
+  pointsPerVote: number;
+  prizeMinSongSeconds: number;
 }
 
 export interface Venue {
@@ -355,8 +381,18 @@ export const api = {
     payload: { queueEntryId: string; tableId?: string; userId?: string; singerName?: string },
   ) => request<ManagedEntry>(`/queue/${venueId}/assign`, { method: 'POST', body: JSON.stringify(payload) }),
 
-  verifyReward: (qrCode: string) => request<RewardRedemption>(`/wallet/verify/${qrCode}`),
-  redeemReward: (qrCode: string) => request<RewardRedemption>(`/wallet/redeem/${qrCode}`, { method: 'POST' }),
+  verifyReward: (qrCode: string) => request<Redemption>(`/wallet/verify/${encodeURIComponent(qrCode)}`),
+  redeemReward: (qrCode: string) => request<Redemption>(`/wallet/redeem/${encodeURIComponent(qrCode)}`, { method: 'POST' }),
+
+  // --- premios: what singing earns, edited by the venue ---
+  prizeRules: (venueId: string) =>
+    request<{ settings: PrizeSettings; rules: PrizeRule[] }>(`/prizes/venue/${encodeURIComponent(venueId)}`),
+  createPrizeRule: (venueId: string, payload: Omit<PrizeRule, 'id'>) =>
+    request<PrizeRule>(`/prizes/venue/${encodeURIComponent(venueId)}/rules`, { method: 'POST', body: JSON.stringify(payload) }),
+  updatePrizeRule: (ruleId: string, payload: Partial<Omit<PrizeRule, 'id' | 'goalType'>>) =>
+    request<PrizeRule>(`/prizes/rules/${encodeURIComponent(ruleId)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  savePrizeSettings: (venueId: string, payload: PrizeSettings) =>
+    request<PrizeSettings>(`/prizes/venue/${encodeURIComponent(venueId)}/settings`, { method: 'PATCH', body: JSON.stringify(payload) }),
   updateVenueRewardRules: (venueId: string, rules: any) =>
     request<Venue>(`/venues/${venueId}/reward-rules`, { method: 'PATCH', body: JSON.stringify(rules) }),
 

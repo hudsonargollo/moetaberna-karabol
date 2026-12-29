@@ -1,3 +1,4 @@
+import type { PrizeProgress } from '@karaokebo/shared';
 import type { VoteTally } from '@karaokebo/shared';
 import { API_URL } from './config';
 import { authStore } from './authStore';
@@ -68,6 +69,22 @@ export interface WalletItem {
   qrImageDataUrl: string;
   redeemedAt: string | null;
   createdAt: string;
+}
+
+export interface PrizeClaimItem {
+  id: string;
+  prizeName: string;
+  qrCode: string;
+  qrImageDataUrl: string;
+  redeemedAt: string | null;
+  createdAt: string;
+}
+
+export interface PrizeWallet {
+  /** Guests see the goal but cannot collect it. */
+  needsAccount: boolean;
+  progress: PrizeProgress[];
+  claims: PrizeClaimItem[];
 }
 
 export interface AuthUser {
@@ -243,6 +260,8 @@ export const api = {
     request<VoteTally>(`/performances/${queueEntryId}/vote`, { method: 'POST', body: JSON.stringify({ value }) }),
 
   getWallet: () => request<WalletItem[]>('/wallet'),
+  getPrizes: (venueId?: string) =>
+    request<PrizeWallet>(`/wallet/prizes${venueId ? `?venueId=${encodeURIComponent(venueId)}` : ''}`),
 
   getMyStats: () => request<UserStats>('/users/me/stats'),
 

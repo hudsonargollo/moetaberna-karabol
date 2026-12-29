@@ -40,7 +40,7 @@ export type RootStackParamList = {
   Vote: { venueId: string; tableId: string };
   Winner: { venueId: string; tableId: string; winnerLabel: string; votePink: number; voteLime: number };
   Leaderboard: { venueId: string; tableId: string };
-  Wallet: undefined;
+  Wallet: { venueId?: string } | undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
