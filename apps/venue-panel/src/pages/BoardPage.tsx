@@ -665,6 +665,20 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     }
   }
 
+  // A browser only lets a page make noise after someone touches it, so until then
+  // an invisible layer covers the TV and takes the first click, tap or key.
+  useEffect(() => {
+    if (soundOn) return;
+    function onKey() {
+      // Esc and the like don't count as a touch: keep waiting for one that does.
+      const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+      if (activation && !activation.hasBeenActive) return;
+      enableSound();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [soundOn]);
+
   function onInterludeLoad() {
     const win = interludePlayerRef.current?.contentWindow;
     win?.postMessage(JSON.stringify({ event: 'listening', id: 'interlude' }), YT_ORIGIN);
@@ -790,6 +804,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
   return (
     <div className="board">
+      {!soundOn && <div className="board-sound-layer" onClick={enableSound} aria-label="Activar el sonido" role="button" />}
       <div className="board-stage">
         {/* Title card: CARD_SECONDS on the song that is about to start */}
         {showSplash && splashSong && (
@@ -978,12 +993,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   : null
               }
             />
-          )}
-
-          {(nowPlaying || breakMode || idleMode || inviting) && !soundOn && !playbackError && (
-            <button className={`board-sound-btn${breakMode && !offAir ? ' board-sound-btn--break' : ''}`} onClick={enableSound}>
-              🔊 Toca para activar el sonido
-            </button>
           )}
 
           {nowPlaying && videoStalled && !videoAlive && !playbackError && (

@@ -896,22 +896,11 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 48px); }
   filter: brightness(0.7);
 }
 
-.board-sound-btn {
-  position: absolute;
-  bottom: 68px;
-  right: 20px;
-  z-index: 25;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1rem;
-  color: var(--lime-ink);
-  background: var(--lime);
-  border: none;
-  border-radius: 999px;
-  padding: 12px 24px;
-  cursor: pointer;
-  box-shadow: 0 4px 20px color-mix(in srgb, var(--gold) 40%, transparent);
-  animation: splashBounce 1s infinite alternate;
+.board-sound-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Hero card: the title card held CARD_SECONDS long before each song */
@@ -2094,9 +2083,6 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 48px); }
 .board-crew { flex: none; display: flex; align-items: flex-end; justify-content: center; height: 65vh; margin-top: 8px; transition: height var(--duration-slow) var(--ease-enter); }
 .board-queue-sidebar:has(.board-banner :is(.brk-poster, .brk-concert)) .board-crew { height: 56vh; }
 .board-crew-duo { flex: none; height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.7)); }
-
-/* In the break the sound button sits in the header beside the logo, clear of the cards. */
-.board-sound-btn.board-sound-btn--break { top: 1.1rem; bottom: auto; left: 1.25rem; right: auto; z-index: 46; }
 
 @keyframes boardMessagePop {
   from { opacity: 0; transform: translateY(14px) scale(0.97); }
