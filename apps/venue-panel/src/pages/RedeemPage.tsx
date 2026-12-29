@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Search } from 'lucide-react';
-import { api, type RewardRedemption } from '../lib/api';
+import { api, type Redemption, type RewardRedemption } from '../lib/api';
+import { PrizeRules } from './PrizeRules';
 
 const TIER_LABEL: Record<RewardRedemption['tier'], string> = {
   GOLD: 'Oro',
@@ -10,9 +11,9 @@ const TIER_LABEL: Record<RewardRedemption['tier'], string> = {
 
 // 3.5 QR Redemption — bartender types/scans the patron's code, sees the tier
 // + matching POS discount to apply in Loyverse, then marks it redeemed.
-export function RedeemPage() {
+export function RedeemPage({ venueId, canEdit }: { venueId: string; canEdit: boolean }) {
   const [qrCode, setQrCode] = useState('');
-  const [redemption, setRedemption] = useState<RewardRedemption | null>(null);
+  const [redemption, setRedemption] = useState<Redemption | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   async function lookup() {
@@ -29,8 +30,10 @@ export function RedeemPage() {
     if (!redemption) return;
     try {
       setRedemption(await api.redeemReward(redemption.qrCode));
-    } catch {
-      setError('No se pudo canjear — puede que ya esté usado');
+    } catch (err) {
+      // The server says why ("ya canjeó uno hoy"); the status code in front is for us, not the bartender.
+      const why = err instanceof Error ? err.message.replace(/^\d+ · /, '') : '';
+      setError(why && why !== 'Already redeemed' ? why : 'No se pudo canjear — puede que ya esté usado');
     }
   }
 
@@ -68,16 +71,25 @@ export function RedeemPage() {
       {redemption && (
         <div className="card redeem-result">
           <strong style={{ fontSize: '1.25rem' }}>{redemption.user.displayName ?? 'Cliente'}</strong>
-          <span className="redeem-percent">{redemption.discountPercent}%</span>
-          <span className={`pill ${redemption.tier.toLowerCase()}`}>{TIER_LABEL[redemption.tier]}</span>
-          {redemption.posDiscountId ? (
-            <p style={{ color: 'var(--ink-soft)', marginTop: 16 }}>
-              Aplica el descuento de Loyverse id: <code style={{ fontFamily: 'var(--font-mono)' }}>{redemption.posDiscountId}</code>
-            </p>
+          {redemption.kind === 'prize' ? (
+            <>
+              <span className="redeem-prize">{redemption.prizeName}</span>
+              <p style={{ color: 'var(--ink-soft)', marginTop: 16 }}>Premio de la casa: entrégalo y márcalo canjeado.</p>
+            </>
           ) : (
-            <p style={{ color: 'var(--ink-soft)', marginTop: 16 }}>
-              Sin descuento del POS — aplica {redemption.discountPercent}% a mano.
-            </p>
+            <>
+              <span className="redeem-percent">{redemption.discountPercent}%</span>
+              <span className={`pill ${redemption.tier.toLowerCase()}`}>{TIER_LABEL[redemption.tier]}</span>
+              {redemption.posDiscountId ? (
+                <p style={{ color: 'var(--ink-soft)', marginTop: 16 }}>
+                  Aplica el descuento de Loyverse id: <code style={{ fontFamily: 'var(--font-mono)' }}>{redemption.posDiscountId}</code>
+                </p>
+              ) : (
+                <p style={{ color: 'var(--ink-soft)', marginTop: 16 }}>
+                  Sin descuento del POS — aplica {redemption.discountPercent}% a mano.
+                </p>
+              )}
+            </>
           )}
           {redemption.redeemedAt ? (
             <p className="msg-success">Ya canjeado el {new Date(redemption.redeemedAt).toLocaleString('es-BO')}</p>
@@ -89,6 +101,8 @@ export function RedeemPage() {
         </div>
       )}
       </div>
+
+      {venueId && <PrizeRules key={venueId} venueId={venueId} canEdit={canEdit} />}
     </div>
   );
 }
