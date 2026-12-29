@@ -19,8 +19,9 @@
 <noscript><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
 <link rel="stylesheet" href="/tokens.css">
 <link rel="stylesheet" href="/site.css?v=1">
-<link rel="stylesheet" href="/home.css?v=1">
+<link rel="stylesheet" href="/home.css?v=3">
 <link rel="stylesheet" href="/grunge.css">
+<link rel="stylesheet" href="/nye.css?v=1">
 </head>
 <body>
 
@@ -40,7 +41,31 @@
 
 <div class="hero-carousel" role="region" aria-roledescription="carrusel" aria-label="Lo que pasa en Moe">
   <div class="slides" id="slides">
-    <div class="hero slide" id="slide-1" role="group" aria-roledescription="diapositiva" aria-label="1 de 3: Open mic">
+    <div class="hero slide nye" id="slide-nye" role="group" aria-roledescription="diapositiva" aria-label="1 de 4: Año Nuevo" data-until="2027-01-01T06:00:00-04:00">
+      <div class="nye-sky" aria-hidden="true"><i></i><i></i></div>
+      <div class="nye-inner">
+        <div class="nye-copy">
+          <p class="eyebrow">Fiesta de Año Nuevo en Moe</p>
+          <h2>Año Nuevo 2027</h2>
+          <p class="nye-date">Jue 31 dic <span>Puertas 8 PM</span></p>
+          <ul class="nye-lineup"><li>Samuel Vargas</li><li>Rodrigo Ramos</li></ul>
+          <div class="nye-brands">
+            <img src="/assets/nye/blackout.webp" alt="Black Out SC" width="631" height="241">
+            <span>En vivo</span>
+          </div>
+          <p class="nye-extras">Cotillón · Brindis · Decoración</p>
+          <div class="ctas"><a class="btn btn-solid" href="/reservar">Reservar mesa</a></div>
+        </div>
+        <div class="nye-stage" role="img" aria-label="Año Nuevo 2027: dos cantantes entre globos dorados y copas de champán">
+          <p class="nye-word">Año Nuevo</p>
+          <img class="nye-singers" src="/assets/nye/singers.webp" alt="" width="960" height="932">
+          <img class="nye-glass l" src="/assets/nye/glass-left.webp" alt="" width="400" height="836">
+          <img class="nye-glass r" src="/assets/nye/glass-right.webp" alt="" width="412" height="880">
+          <img class="nye-year" src="/assets/nye/balloons.webp" alt="" width="802" height="372">
+        </div>
+      </div>
+    </div>
+    <div class="hero slide" id="slide-1" role="group" aria-roledescription="diapositiva" aria-label="2 de 4: Open mic">
   <div class="hero-copy">
     <img class="wordmark" src="/assets/wordmark.webp?v=4" alt="Moe Taberna Open Mic" />
     <img class="hero-sub" src="/assets/openmic-night.webp?v=2" alt="Open Mic Night" />
@@ -53,7 +78,7 @@
     </div>
   </div>
 </div>
-    <div class="hero slide promo" id="slide-2" role="group" aria-roledescription="diapositiva" aria-label="2 de 3: Viernes de concierto" data-day="5">
+    <div class="hero slide promo" id="slide-2" role="group" aria-roledescription="diapositiva" aria-label="3 de 4: Viernes de concierto" data-day="5">
       <div class="promo-inner">
         <div class="promo-copy">
           <span class="eyebrow">Viernes de concierto</span>
@@ -68,7 +93,7 @@
         <img class="promo-poster" alt="" hidden />
       </div>
     </div>
-    <div class="hero slide promo" id="slide-3" role="group" aria-roledescription="diapositiva" aria-label="3 de 3: Sábado de concierto" data-day="6">
+    <div class="hero slide promo" id="slide-3" role="group" aria-roledescription="diapositiva" aria-label="4 de 4: Sábado de concierto" data-day="6">
       <div class="promo-inner">
         <div class="promo-copy">
           <span class="eyebrow">Sábado de concierto</span>
@@ -86,9 +111,10 @@
   </div>
   <div class="slide-controls">
     <button type="button" data-go="prev" aria-label="Anterior"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
-    <button type="button" class="dot" data-slide="0" aria-current="true">Open mic</button>
-    <button type="button" class="dot" data-slide="1">Viernes</button>
-    <button type="button" class="dot" data-slide="2">Sábado</button>
+    <button type="button" class="dot" data-for="slide-nye" aria-current="true">Año Nuevo</button>
+    <button type="button" class="dot" data-for="slide-1">Open mic</button>
+    <button type="button" class="dot" data-for="slide-2">Viernes</button>
+    <button type="button" class="dot" data-for="slide-3">Sábado</button>
     <button type="button" data-go="next" aria-label="Siguiente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
     <button type="button" data-go="pause" aria-label="Pausar el carrusel"><svg class="i-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 4 13 8-13 8z"/></svg></button>
   </div>
@@ -317,7 +343,7 @@
     <iframe class="map" title="Mapa de Google: Moe Taberna" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=Moe+Taberna+Pub,+Santa+Cruz+de+la+Sierra&ll=-17.7821543,-63.1837543&z=17&hl=es&output=embed"></iframe>
   </div>
 </section>
-<script src="/home.js?v=1" defer></script>
+<script src="/home.js?v=2" defer></script>
 
 <section id="descargar" class="download">
   <div class="download-glow"></div>

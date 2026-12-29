@@ -2,11 +2,32 @@
 const track = document.getElementById('slides');
 const slides = [...track.children];
 const dots = [...document.querySelectorAll('.slide-controls .dot')];
+const carousel = track.parentElement;
 const pause = document.querySelector('[data-go="pause"]');
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 let current = 0;
 let paused = still.matches;
 let held = false; // pointer or focus is on the carousel
+
+// A dated slide (data-until) leaves with its dot once that moment passes.
+// Returns whether any did, after renumbering what is left.
+function expire() {
+  const over = slides.filter((slide) => Date.now() >= Date.parse(slide.dataset.until));
+  for (const slide of over) {
+    const i = slides.indexOf(slide);
+    slide.remove();
+    dots[i].remove();
+    slides.splice(i, 1);
+    dots.splice(i, 1);
+    if (i < current || current === slides.length) current -= 1;
+  }
+  if (over.length) {
+    slides.forEach((slide, n) => {
+      slide.setAttribute('aria-label', slide.getAttribute('aria-label').replace(/^\d+ de \d+/, `${n + 1} de ${slides.length}`));
+    });
+  }
+  return over.length > 0;
+}
 
 // Only the slide on screen can be reached by keyboard and screen reader.
 function mark(i) {
@@ -28,9 +49,14 @@ function setPaused(on) {
 document.querySelector('.slide-controls').addEventListener('click', (e) => {
   const button = e.target.closest('button');
   if (!button) return;
-  if (button === pause) return setPaused(!paused);
+  if (button === pause) {
+    setPaused(!paused);
+    // The button also freezes a slide's own animation; merely picking a slide does not.
+    carousel.toggleAttribute('data-still', paused);
+    return;
+  }
   setPaused(true); // whoever picks a slide gets to read it
-  if (button.dataset.slide) show(Number(button.dataset.slide));
+  if (button.dataset.for) show(dots.indexOf(button));
   else show(current + (button.dataset.go === 'next' ? 1 : -1));
 });
 
@@ -43,16 +69,21 @@ track.addEventListener('scroll', () => {
 track.addEventListener('touchstart', () => setPaused(true), { passive: true });
 window.addEventListener('resize', () => { track.scrollLeft = current * track.clientWidth; });
 
-const hero = track.parentElement;
-hero.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') held = true; });
-hero.addEventListener('pointerleave', () => { held = false; });
-hero.addEventListener('focusin', () => { held = true; });
-hero.addEventListener('focusout', () => { held = false; });
+carousel.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') held = true; });
+carousel.addEventListener('pointerleave', () => { held = false; });
+carousel.addEventListener('focusin', () => { held = true; });
+carousel.addEventListener('focusout', () => { held = false; });
 setInterval(() => {
+  // a page left open overnight drops the slide too
+  if (expire()) {
+    mark(current);
+    track.scrollLeft = current * track.clientWidth;
+  }
   // not while someone is reading further down the page
-  if (!paused && !held && !document.hidden && hero.getBoundingClientRect().bottom > 200) show(current + 1);
+  if (!paused && !held && !document.hidden && carousel.getBoundingClientRect().bottom > 200) show(current + 1);
 }, 7000);
 
+expire();
 mark(0);
 setPaused(paused);
 
