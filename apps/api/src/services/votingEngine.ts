@@ -11,6 +11,8 @@ import {
 import { prisma } from '../config/db.js';
 import { getIo, venueRoom } from '../sockets/io.js';
 import { issueRewardForScore } from './rewardEngine.js';
+import { startOfBarNight } from '../utils/venueClock.js';
+import { NO_TABLE_MESSAGE, NO_WHATSAPP_MESSAGE, isGuest, isSeatedTonight, missingWhatsapp } from './patron.js';
 
 /**
  * 3.4 Peer Voting — replaces the DSP scoring pipeline (see shared/voting.ts
@@ -61,18 +63,11 @@ export async function castVote(queueEntryId: string, voterId: string, value: num
   }
 
   // 3.2 Vote Integrity: verify voter has active table attendance at this venue tonight
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
-
-  const attendance = await prisma.attendance.findFirst({
-    where: {
-      userId: voterId,
-      visitDate: { gte: startOfToday },
-      table: { venueId: entry.venueId },
-    },
-  });
-  if (!attendance) {
-    throw new VoteError('Debes unirte a una mesa en este bar para poder votar', 403);
+  const voter = await prisma.user.findUnique({ where: { id: voterId }, select: { email: true, whatsapp: true } });
+  if (!voter) throw new VoteError('Sesión expirada — vuelve a entrar', 401);
+  if (missingWhatsapp(voter)) throw new VoteError(NO_WHATSAPP_MESSAGE, 403);
+  if (!(await isSeatedTonight(voterId, entry.venueId))) {
+    throw new VoteError(NO_TABLE_MESSAGE, 403);
   }
 
   // Re-voting overwrites: people change their mind at the last chorus.
@@ -144,8 +139,7 @@ async function rankPoints(
   tally: VoteTally,
 ): Promise<number> {
   if (!entry.requestedById) return 0;
-  const nightStart = new Date(entry.completedAt ?? Date.now());
-  nightStart.setHours(0, 0, 0, 0);
+  const nightStart = startOfBarNight(entry.completedAt ?? new Date());
 
   const prior = await prisma.queueEntry.findMany({
     where: {
@@ -175,7 +169,7 @@ async function rankPoints(
 export async function finalizeVotes(queueEntryId: string) {
   const entry = await prisma.queueEntry.findUnique({
     where: { id: queueEntryId },
-    include: { score: { select: { id: true } } },
+    include: { score: { select: { id: true } }, requestedBy: { select: { email: true, phone: true } } },
   });
   if (!entry || entry.score || entry.status !== 'COMPLETED') return null;
 
@@ -190,7 +184,7 @@ export async function finalizeVotes(queueEntryId: string) {
   // A guest performance gets no Score row: ranking points and rewards belong to
   // accounts, and that is exactly what the account pitch sells. The room still
   // sees the final tally.
-  if (!entry.requestedById) {
+  if (!entry.requestedById || !entry.requestedBy || isGuest(entry.requestedBy)) {
     room.emit(SocketEvent.VOTE_FINAL, { queueEntryId, tally, reward: null });
     return null;
   }

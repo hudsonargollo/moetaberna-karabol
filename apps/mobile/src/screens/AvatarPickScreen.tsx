@@ -5,6 +5,7 @@ import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { authStore } from '../lib/authStore';
+import { enterShow } from '../lib/entry';
 import { canPickPhoto, pickPhoto, saveAvatar, syncAvatar } from '../lib/avatar';
 import { singerInitials } from '@karaokebo/shared';
 import { AvatarBlock } from '../components/AvatarBlock';
@@ -25,7 +26,7 @@ export function AvatarPickScreen(props: Props) {
     return (
       <AvatarStudio
         load={loadAvatarEngine}
-        onDone={() => props.navigation.replace('SongPick')}
+        onDone={() => void enterShow(props.navigation)}
         onUnavailable={() => setStudioFailed(true)}
       />
     );
@@ -67,7 +68,7 @@ function PhotoStep({ navigation }: Props) {
     // the cache stays as the server has it, the board keeps the initials, and
     // Perfil offers the picture again.
     if (photo !== stored) await saveAvatar(photo).catch(() => {});
-    navigation.replace('SongPick');
+    await enterShow(navigation);
   }
 
   return (

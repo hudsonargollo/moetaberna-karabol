@@ -14,6 +14,7 @@ import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke, isBa
 import { currentInterlude } from '../services/interlude.js';
 import { screenModeFor, setScreenMode } from '../services/screenMode.js';
 import { boardTrack, currentTrack, lineupForTonight } from '../services/music.js';
+import { NO_TABLE_QUEUE_MESSAGE, NO_WHATSAPP_MESSAGE, isSeatedTonight, missingWhatsapp } from '../services/patron.js';
 import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose } from '../services/votingEngine.js';
 import { showNight, venueClock } from '../utils/venueClock.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
@@ -154,12 +155,11 @@ const requestSchema = z.object({
 // matching or battle-round pairing behind it yet, it's stored and shown on
 // the queue/TV board so that feature can build on top of real data later.
 //
-// 4.0 Guest-first: the song comes before the account. Anyone may queue —
-// an authenticated patron is tenant-scoped to their own venue, a guest names
-// the venue in the body and carries a guestName until they join.
+// Nobody asks for a song without a session and a seat: a patron (guests
+// included) must have joined a table of this bar tonight. Staff are exempt.
 queueRouter.post(
   '/',
-  optionalAuth,
+  requireAuth,
   async (req, res) => {
     const parsed = requestSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
@@ -169,35 +169,24 @@ queueRouter.post(
     // the request body (mobile posts to /queue, no URL venue param). A PATRON
     // is not bound to a venue in the JWT — the bar travels with the request,
     // from the QR they scanned — so the body venue IS their claim. Venue staff
-    // act only on their own bar; SUPER_ADMIN may act on any tenant; a guest
-    // names the bar in the body and carries a guestName until they join.
+    // act only on their own bar; SUPER_ADMIN may act on any tenant.
+    const auth = req.auth!;
     let venueId: string;
-    if (req.auth) {
-      if (req.auth.role !== 'SUPER_ADMIN') {
-        const bodyVenue = (await prisma.venue.findFirst({
-          where: { OR: [{ id: rawVenueId }, { slug: rawVenueId.toLowerCase().trim() }] },
-          select: { id: true },
-        }))?.id;
-        if (!bodyVenue) {
-          return res.status(404).json({ error: 'Bar no encontrado.' });
-        }
-        const own = req.auth.venueId;
-        if (own && own !== bodyVenue) {
-          return res.status(403).json({ error: 'No puedes pedir canciones en otro bar.' });
-        }
-        venueId = own ?? bodyVenue;
-      } else {
-        const resolved = await prisma.venue.findFirst({ where: { id: rawVenueId } });
-        if (!resolved) {
-          return res.status(404).json({ error: 'Bar no encontrado.' });
-        }
-        venueId = resolved.id;
-      }
-    } else {
-      const resolved = await prisma.venue.findFirst({
+    if (auth.role !== 'SUPER_ADMIN') {
+      const bodyVenue = (await prisma.venue.findFirst({
         where: { OR: [{ id: rawVenueId }, { slug: rawVenueId.toLowerCase().trim() }] },
         select: { id: true },
-      });
+      }))?.id;
+      if (!bodyVenue) {
+        return res.status(404).json({ error: 'Bar no encontrado.' });
+      }
+      const own = auth.venueId;
+      if (own && own !== bodyVenue) {
+        return res.status(403).json({ error: 'No puedes pedir canciones en otro bar.' });
+      }
+      venueId = own ?? bodyVenue;
+    } else {
+      const resolved = await prisma.venue.findFirst({ where: { id: rawVenueId } });
       if (!resolved) {
         return res.status(404).json({ error: 'Bar no encontrado.' });
       }
@@ -216,19 +205,28 @@ queueRouter.post(
           ],
         },
       });
-      if (!targetTable) {
-        targetTable = await prisma.table.findFirst({ where: { venueId } });
-      }
     }
-    if (!targetTable) {
+    if (!targetTable || targetTable.venueId !== venueId) {
       return res.status(404).json({ error: 'Mesa no encontrada. Por favor reingresa a tu mesa.' });
     }
     const tableId = targetTable.id;
 
+    const requester = await prisma.user.findUnique({
+      where: { id: auth.userId },
+      select: { id: true, email: true, whatsapp: true },
+    });
+    if (!requester) return res.status(401).json({ error: 'Sesión expirada — vuelve a entrar' });
+    if (auth.role === 'PATRON') {
+      if (missingWhatsapp(requester)) return res.status(403).json({ error: NO_WHATSAPP_MESSAGE, reason: 'whatsapp' });
+      if (!(await isSeatedTonight(auth.userId, venueId))) {
+        return res.status(403).json({ error: NO_TABLE_QUEUE_MESSAGE, reason: 'table' });
+      }
+    }
+
     // If singer specified a custom name upon joining list, save to their user profile
-    if (req.auth && singerName && singerName.trim()) {
+    if (singerName && singerName.trim()) {
       await prisma.user.update({
-        where: { id: req.auth.userId },
+        where: { id: auth.userId },
         data: { displayName: singerName.trim() },
       }).catch(() => {});
     }
@@ -261,18 +259,11 @@ queueRouter.post(
 
     const cleanedTitle = cleanSongTitle(title);
     const position = await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
-    // A valid token whose user row was deleted (purged QA accounts) must not
-    // crash the queue: the FK on requestedById would reject the create and,
-    // uncaught in an async handler, leave the request hanging.
-    const requestedById = req.auth?.userId
-      ? (await prisma.user.findUnique({ where: { id: req.auth.userId }, select: { id: true } }).catch(() => null))?.id
-      : undefined;
     const entry = await prisma.queueEntry.create({
       data: {
         venueId,
         tableId,
-        requestedById,
-        guestName: req.auth ? undefined : singerName?.trim() || null,
+        requestedById: requester.id,
         youtubeVideoId,
         title: cleanedTitle,
         mode,

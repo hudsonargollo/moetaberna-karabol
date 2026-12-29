@@ -6,6 +6,7 @@ import wordmarkHero from '../assets/wordmark.webp';
 import elianaPose from '../assets/crew/eliana-02.webp';
 import elpirataPose from '../assets/crew/elpirata-04.webp';
 
+import { AutoScrollRows } from '../components/AutoScrollRows';
 import { BreakPlayer } from '../components/BreakPlayer';
 import { BreakScreen, type ScreenSliderItem } from '../components/BreakScreen';
 import { OffAirBanner } from '../components/OffAirBanner';
@@ -1081,7 +1082,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
             {error && <div className="msg-error" style={{ fontSize: '0.8rem', padding: '6px 8px' }}>{error}</div>}
 
-            <div className="board-rows">
+            <AutoScrollRows>
               {upcoming.length === 0 ? (
                 <div className="board-empty-lista">
                   <img src={duoPose} alt="Moe's Motte" className="board-empty-duo" />
@@ -1114,7 +1115,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   </div>
                 ))
               )}
-            </div>
+            </AutoScrollRows>
           </>
         )}
 

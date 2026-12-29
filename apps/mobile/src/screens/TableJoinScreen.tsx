@@ -1,7 +1,7 @@
 import { surface } from '../lib/webStyles';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Text, TextInput } from '../components/Text';
+import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import jsQR from 'jsqr';
@@ -20,7 +20,7 @@ import { colors, spacing, radius } from '../theme';
 type Props = NativeStackScreenProps<RootStackParamList, 'TableJoin'>;
 
 /** One owner greets you, then you take one path. Never both at once. */
-type Step = 'welcome' | 'pick' | 'scan' | 'seating' | 'name';
+type Step = 'welcome' | 'pick' | 'scan' | 'seating';
 
 type Credentials = { qrToken: string } | { tableId: string } | { pin: string };
 
@@ -71,7 +71,6 @@ const WELCOME_LINE: Record<string, string> = {
 const PICK_LINE = '¿Ya está tu gente?';
 const SCAN_LINE = 'Apunta al QR de tu mesa, del TV o del cartel.';
 const SEATING_LINE = 'Un momento, te estamos sentando…';
-const NAME_LINE = 'Puedes cambiarlo cuando quieras.';
 
 // A printed table QR encodes https://moe.clubemkt.digital/join?slug=<venueSlug>&qr=<qrToken>
 // (see POST /venues/:id/tables on the API) — parsed by hand rather than via
@@ -196,14 +195,11 @@ function nightLabel(night: string): string {
  *             counter so the room sees them in turn) asks how they want to join;
  *   pick / scan — only the path they chose;
  *   seating — the seat the link or the tap named, taken.
- * The account gate in front of this wizard (AuthScreen) already owns the name, so
- * this screen never asks for it again; the name step survives only as the fallback
- * for a phone that somehow reached here without an account.
+ * The name and account come from AuthScreen; this screen only seats people.
  * A table QR arrives with its seat already chosen, so it opens on the join.
  */
 export function TableJoinScreen({ navigation }: Props) {
   const [arrival] = useState(readArrival);
-  const [gate, setGate] = useState<'checking' | 'gated' | 'ask'>('checking');
   const [step, setStep] = useState<Step>(
     arrival.kind === 'manual' ? 'welcome' : arrival.kind === 'picker' ? 'pick' : 'seating',
   );
@@ -214,16 +210,12 @@ export function TableJoinScreen({ navigation }: Props) {
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const scannedRef = useRef(false);
-  const [name, setName] = useState('');
-  const [storedName, setStoredName] = useState<string | null>(null);
   // A QR that points somewhere other than the table this phone already owns for
   // tonight is a change of plans, so it gets asked for rather than taken.
   const [moveAsk, setMoveAsk] = useState<{ target: { tableId: string; label: string }; current: string } | null>(null);
   const moveAnswerRef = useRef<((value: 'go' | 'stay') => void) | null>(null);
   // Where the patron is about to be sat, held until the name step confirms it.
   const pendingRef = useRef<Credentials | null>(arrival.credentials);
-  // Which rung the name step hands them back to; null when a QR linked them in.
-  const fromRef = useRef<'pick' | 'scan' | null>(null);
 
   const [tables, setTables] = useState<TableSummary[] | null>(null);
   const [night, setNight] = useState<string>('');
@@ -285,34 +277,22 @@ export function TableJoinScreen({ navigation }: Props) {
     }
   }
 
-  // The account in front of this screen already carries the name, so the phone
-  // that walks in holding one never gets asked again — and the seat the link
-  // brought is taken as soon as the gate is known.
+  // Nobody is seated without a session: lib/entry sends people here already
+  // signed in (account or guest), and anyone else goes back to the front door.
+  // The seat a QR or PIN named is taken as soon as that is known.
   useEffect(() => {
     let alive = true;
-    Promise.all([authStore.getToken(), authStore.getUser()])
-      .then(([token, u]) => {
-        if (!alive) return;
-        if (!token || !u?.displayName) {
-          setGate('ask');
-          // A QR named the seat but nobody is signed in: the name step is the
-          // only way left to make an account.
-          if (arrival.kind === 'seat') setStep('name');
-          return;
-        }
-        setGate('gated');
-        setStoredName(u.displayName);
-        setName(u.displayName);
-        const credentials = pendingRef.current;
-        if (!credentials) return;
-        pendingRef.current = null;
-        void proceed(credentials);
-      })
-      .catch(() => {
-        if (!alive) return;
-        setGate('ask');
-        if (arrival.kind === 'seat') setStep('name');
-      });
+    authStore.getToken().then((token) => {
+      if (!alive) return;
+      if (!token) {
+        navigation.replace('Auth');
+        return;
+      }
+      const credentials = pendingRef.current;
+      if (!credentials) return;
+      pendingRef.current = null;
+      void proceed(credentials);
+    });
     return () => {
       alive = false;
     };
@@ -340,53 +320,6 @@ export function TableJoinScreen({ navigation }: Props) {
       alive = false;
     };
   }, []);
-
-  // Only the fallback path reaches this: a phone that got here without the
-  // account gate, where the name typed now IS the account.
-  async function confirmName() {
-    const clean = name.trim();
-    if (submitting) return;
-    if (!clean) {
-      setError('Escribe tu nombre para entrar');
-      return;
-    }
-    setError(null);
-    setSubmitting(true);
-    try {
-      if (storedName && clean === storedName) {
-        // Returning phone, same name: keep the account, call nothing.
-      } else if (storedName) {
-        try {
-          const { user } = await api.rename(clean);
-          await authStore.setUser(user);
-          setStoredName(user.displayName ?? clean);
-        } catch (err: any) {
-          if (!String(err?.message).startsWith('401')) throw err;
-          // The stored token outlived its user row, so there is nothing to rename.
-          const { token, user } = await api.quickJoin(clean);
-          await authStore.setToken(token);
-          await authStore.setUser(user);
-          setStoredName(user.displayName);
-        }
-      } else {
-        const { token, user } = await api.quickJoin(clean);
-        await authStore.setToken(token);
-        await authStore.setUser(user);
-        setStoredName(user.displayName);
-      }
-    } catch {
-      setSubmitting(false);
-      setError('No pudimos guardar tu nombre. Revisa el internet e inténtalo otra vez.');
-      return;
-    }
-    setSubmitting(false);
-    const credentials = pendingRef.current;
-    if (!credentials) {
-      setStep('pick');
-      return;
-    }
-    await proceed(credentials);
-  }
 
   /**
    * The way out of the wizard: take the seat the link or the tap named, after
@@ -431,25 +364,16 @@ export function TableJoinScreen({ navigation }: Props) {
     resolve?.(value);
   }
 
-  function askName(credentials: Credentials, from: 'pick' | 'scan') {
-    pendingRef.current = credentials;
-    fromRef.current = from;
+  function take(credentials: Credentials) {
     setError(null);
-    // Past the gate the account and its name already exist, so the seat is taken
-    // straight away — the name step is only for a phone that skipped the gate.
-    if (gate !== 'ask') {
-      pendingRef.current = null;
-      setStep('seating');
-      void proceed(credentials);
-      return;
-    }
-    setStep('name');
+    setStep('seating');
+    void proceed(credentials);
   }
 
   function pickTable(t: TableSummary) {
     if (submitting) return;
     setPickedId(t.id);
-    askName({ tableId: t.id }, 'pick');
+    take({ tableId: t.id });
   }
 
   function handleRawScan(rawData: string) {
@@ -458,7 +382,7 @@ export function TableJoinScreen({ navigation }: Props) {
     if (parsed) {
       scannedRef.current = true;
       slugRef.current = parsed.slug;
-      askName({ qrToken: parsed.qr }, 'scan');
+      take({ qrToken: parsed.qr });
       return;
     }
     if (rawData.includes('slug=')) {
@@ -468,8 +392,8 @@ export function TableJoinScreen({ navigation }: Props) {
       if (!slugMatch) return;
       scannedRef.current = true;
       slugRef.current = decodeURIComponent(slugMatch);
-      if (qrMatch) askName({ qrToken: decodeURIComponent(qrMatch) }, 'scan');
-      else if (pinMatch) askName({ pin: decodeURIComponent(pinMatch) }, 'scan');
+      if (qrMatch) take({ qrToken: decodeURIComponent(qrMatch) });
+      else if (pinMatch) take({ pin: decodeURIComponent(pinMatch) });
       else {
         if (!tables) loadTables(slugRef.current);
         setStep('pick');
@@ -477,7 +401,7 @@ export function TableJoinScreen({ navigation }: Props) {
       return;
     }
     scannedRef.current = true;
-    askName({ qrToken: rawData }, 'scan');
+    take({ qrToken: rawData });
   }
 
   function onScan(result: BarcodeScanningResult) {
@@ -491,26 +415,14 @@ export function TableJoinScreen({ navigation }: Props) {
     scannedRef.current = false;
   }
 
-  function backFromName() {
-    setError(null);
-    setPickedId(null);
-    pendingRef.current = null;
-    scannedRef.current = false;
-    setStep(fromRef.current === 'scan' ? 'scan' : 'pick');
-  }
-
   const canUseNativeCamera = Platform.OS !== 'web' && permission?.granted;
   const list = tables ?? [];
-  // The wizard is three rungs when the patron chooses everything, two when the TV
-  // board's QR already named the bar, one when a printed QR brought them to a
-  // seat. The gate in front of it owns the name, so that rung only counts for a
-  // phone that arrived without an account.
-  const asksName = gate === 'ask';
-  const total =
-    arrival.kind === 'manual' ? (asksName ? 3 : 2) : arrival.kind === 'picker' ? (asksName ? 2 : 1) : 1;
+  // Two rungs when the patron chooses everything, one when a QR already named
+  // the bar or the seat.
+  const total = arrival.kind === 'manual' ? 2 : 1;
   const firstStep: Step =
-    arrival.kind === 'manual' ? 'welcome' : arrival.kind === 'picker' ? 'pick' : asksName ? 'name' : 'seating';
-  const stepNo = step === 'welcome' ? 1 : step === 'name' || step === 'seating' ? total : arrival.kind === 'manual' ? 2 : 1;
+    arrival.kind === 'manual' ? 'welcome' : arrival.kind === 'picker' ? 'pick' : 'seating';
+  const stepNo = step === 'welcome' ? 1 : total;
   const seatLabel = pickedId ? list.find((t) => t.id === pickedId)?.label ?? null : null;
   const poses = POSES[host.id] ?? [];
   const hostPose = poses.length ? poses[pose % poses.length] : host.img;
@@ -526,7 +438,7 @@ export function TableJoinScreen({ navigation }: Props) {
       >
         <View style={styles.rail}>
           {step !== firstStep ? (
-            <Pressable accessibilityRole="button" onPress={step === 'name' ? backFromName : backToWelcome} style={styles.backHit}>
+            <Pressable accessibilityRole="button" onPress={backToWelcome} style={styles.backHit}>
               <Text style={styles.backText}>← VOLVER</Text>
             </Pressable>
           ) : (
@@ -705,7 +617,7 @@ export function TableJoinScreen({ navigation }: Props) {
         {step === 'seating' && (
           <>
             <Text style={styles.title} {...surface('title')}>
-              {storedName ? `${storedName},\nesto es todo.` : 'Ya casi\nestás dentro.'}
+              {'Ya casi\nestás dentro.'}
             </Text>
             <View style={styles.seatCard}>
               <Text style={styles.seatCardLabel}>{seatLabel ? `TU MESA · ${seatLabel}` : 'TE ESTAMOS SENTANDO'}</Text>
@@ -713,42 +625,6 @@ export function TableJoinScreen({ navigation }: Props) {
                 {error ? 'Miramos una cosa con la mesa y entramos.' : 'Un segundo, estamos tomando tu sitio en la lista del bar.'}
               </Text>
             </View>
-          </>
-        )}
-
-        {step === 'name' && (
-          <>
-            <Text style={styles.title} {...surface('title')}>¿Cómo te{'\n'}llamas?</Text>
-            <Text style={styles.sub}>
-              Es el nombre que aparece en la pantalla del bar cuando subes a cantar.
-            </Text>
-
-            <TextInput
-              style={styles.nameInput}
-              value={name}
-              onChangeText={setName}
-              placeholder="Tu nombre"
-              placeholderTextColor={colors.inkFaint}
-              maxLength={40}
-              autoCapitalize="words"
-              autoCorrect={false}
-              returnKeyType="done"
-              enablesReturnKeyAutomatically
-              onSubmitEditing={confirmName}
-            />
-
-            {storedName ? (
-              <Text style={styles.hint}>Volviste como {storedName}: tu cuenta y tus puntos siguen ahí.</Text>
-            ) : null}
-
-            {seatLabel && <Text style={styles.seatLine}>Te sentamos en {seatLabel}</Text>}
-
-            <Button
-              title={submitting ? 'ENTRANDO…' : 'ENTRAR AL SHOW'}
-              onPress={confirmName}
-              disabled={submitting || !name.trim() || Boolean(moveAsk)}
-              loading={submitting}
-            />
           </>
         )}
 
@@ -765,7 +641,7 @@ export function TableJoinScreen({ navigation }: Props) {
             />
             <TypedBubble
               accent={colors.cyan}
-              text={step === 'pick' ? PICK_LINE : step === 'scan' ? SCAN_LINE : step === 'seating' ? SEATING_LINE : NAME_LINE}
+              text={step === 'pick' ? PICK_LINE : step === 'scan' ? SCAN_LINE : SEATING_LINE}
               style={styles.welcomeBubble}
             />
           </View>
@@ -807,17 +683,6 @@ const styles = StyleSheet.create({
   choiceTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
   choiceSub: { color: colors.inkSoft, fontSize: 12 },
   hint: { color: colors.inkFaint, fontSize: 12, flex: 1 },
-  nameInput: {
-    borderRadius: radius.sm,
-    backgroundColor: colors.surface2,
-    color: colors.ink,
-    borderWidth: 1,
-    borderColor: colors.gold,
-    paddingVertical: 14,
-    paddingHorizontal: 14,
-    fontSize: 20,
-    fontWeight: '700',
-  },
   seatLine: { color: colors.gold, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 },
   seatCard: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.surface, padding: spacing.lg, gap: 6 },
   seatCardLabel: { color: colors.gold, fontSize: 12, fontWeight: '800', letterSpacing: 1.2 },

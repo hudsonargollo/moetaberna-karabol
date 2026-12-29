@@ -10,7 +10,11 @@ const ENTRY_KEY = 'karaokebo:entry';
 // entry carries it, and this is what greets them when they land on Home.
 const GUEST_KEY = 'karaokebo:guest';
 
-export type StoredTable = { venueId: string; tableId: string; label: string };
+export type StoredTable = { venueId: string; tableId: string; label: string; night?: string };
+
+// The bar's night turns over at 06:00 La Paz (UTC-4), the same line the server
+// draws, so yesterday's seat never passes for tonight's.
+const barNight = () => new Date(Date.now() - 10 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
 export const authStore = {
   getToken: () => AsyncStorage.getItem(TOKEN_KEY),
@@ -27,14 +31,14 @@ export const authStore = {
   getAvatar: () => AsyncStorage.getItem(AVATAR_KEY),
   setAvatar: (avatar: string | null) =>
     avatar === null ? AsyncStorage.removeItem(AVATAR_KEY) : AsyncStorage.setItem(AVATAR_KEY, avatar),
-  // A table is this person's seat for the whole night, and until now it lived
-  // only in navigation params — so a reload walked them back through the wizard
-  // to ask for another song. On the phone, the seat survives the reload.
+  // A table is this person's seat for the whole night. It survives a reload, and
+  // expires with the night.
   getTable: async (): Promise<StoredTable | null> => {
     const raw = await AsyncStorage.getItem(TABLE_KEY);
-    return raw ? (JSON.parse(raw) as StoredTable) : null;
+    const table = raw ? (JSON.parse(raw) as StoredTable) : null;
+    return table?.night === barNight() ? table : null;
   },
-  setTable: (table: StoredTable) => AsyncStorage.setItem(TABLE_KEY, JSON.stringify(table)),
+  setTable: (table: StoredTable) => AsyncStorage.setItem(TABLE_KEY, JSON.stringify({ ...table, night: barNight() })),
   clearTable: () => AsyncStorage.removeItem(TABLE_KEY),
   // A table QR seats the patron with ?slug=…/?qr=…, but a Google round trip comes back
   // on the fixed redirect URI and cannot carry them. The arrival is held here until the
