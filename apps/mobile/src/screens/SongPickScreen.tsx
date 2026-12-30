@@ -91,8 +91,8 @@ export function SongPickScreen({ route, navigation }: Props) {
   }, [venueId, together, step]);
   const partner = people?.find((p) => p.userId === partnerId) ?? null;
 
-  // Search as they type: the query is the only source of results, so a patron
-  // who asks for a song we never listed still gets YouTube's answer.
+  // While they type, only saved songs answer. YouTube is asked when they submit
+  // or tap the button, which is how a song we never listed is found.
   useEffect(() => {
     const q = query.trim();
     if (q.length < 2) {
@@ -105,7 +105,7 @@ export function SongPickScreen({ route, navigation }: Props) {
     setLiveSearching(true);
     const timer = setTimeout(() => {
       api
-        .searchYoutube(q)
+        .suggestSongs(q)
         .then((list) => {
           if (mine === searchSeq.current) setLive(list ?? []);
         })
@@ -145,8 +145,8 @@ export function SongPickScreen({ route, navigation }: Props) {
     setStatus(null);
     try {
       setVideos(await api.searchYoutube(title));
-    } catch {
-      setStatus('Búsqueda falló');
+    } catch (err) {
+      setStatus(err instanceof Error && err.message ? err.message : 'Búsqueda falló');
     } finally {
       setSearching(false);
     }
@@ -303,7 +303,7 @@ export function SongPickScreen({ route, navigation }: Props) {
             </View>
             {typing && (
               <Button
-                title={liveSearching ? 'BUSCANDO…' : 'VER TODAS LAS VERSIONES'}
+                title="BUSCAR EN YOUTUBE"
                 onPress={() => query.trim() && chooseTitle(query.trim())}
               />
             )}
@@ -328,7 +328,7 @@ export function SongPickScreen({ route, navigation }: Props) {
                     <Text style={styles.searchingText}>Buscando versiones…</Text>
                   </View>
                 ) : (
-                  <Text style={styles.empty}>{isBannedMusic(query) ? BANNED_MUSIC_MESSAGE : 'Sin resultados — prueba con el artista y el título.'}</Text>
+                  <Text style={styles.empty}>{isBannedMusic(query) ? BANNED_MUSIC_MESSAGE : 'Toca BUSCAR EN YOUTUBE para encontrarla.'}</Text>
                 )
               ) : (
                 (live ?? []).map((item, i) => (

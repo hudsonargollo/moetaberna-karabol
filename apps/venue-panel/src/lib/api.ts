@@ -348,6 +348,7 @@ export const api = {
   manageQueue: (venueId: string) =>
     request<{ entries: ManagedEntry[]; tables: ManagedTable[]; singers: ManagedSinger[] }>(`/queue/${venueId}/manage`),
   searchSongs: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}`),
+  suggestSongs: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}&suggest=1`),
   addSong: (
     venueId: string,
     payload: {

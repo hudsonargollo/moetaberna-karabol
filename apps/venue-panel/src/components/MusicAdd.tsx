@@ -5,7 +5,7 @@ import { api, type NewTrack, type YoutubeResult } from '../lib/api';
 const isLink = (text: string) => /youtu\.?be|^(PL|OLAK5uy_)[\w-]{10,}$/.test(text);
 
 /**
- * One box to add break music: type to search songs, or paste a YouTube link
+ * One box to add break music: write a song and press Enter, or paste a YouTube link
  * (a whole playlist comes in at once). `onAdd` resolves to whether it worked.
  */
 export function MusicAdd({
@@ -26,29 +26,28 @@ export function MusicAdd({
   const text = query.trim();
   const link = isLink(text);
 
+  // Words changed: what was found no longer answers them.
   useEffect(() => {
+    seq.current += 1;
+    setResults([]);
+    setStatus('idle');
+  }, [venueId, text]);
+
+  // Asked for, never while typing: YouTube allows few searches a day.
+  function search() {
     const mine = ++seq.current;
-    if (text.length < 2 || link) {
-      setResults([]);
-      setStatus('idle');
-      return;
-    }
     setStatus('searching');
-    // Each search costs YouTube quota, so wait for a real pause in typing.
-    const timer = setTimeout(() => {
-      api
-        .searchMusic(venueId, text)
-        .then((list) => {
-          if (mine !== seq.current) return;
-          setResults(list ?? []);
-          setStatus(list?.length ? 'idle' : 'empty');
-        })
-        .catch(() => {
-          if (mine === seq.current) setStatus('error');
-        });
-    }, 600);
-    return () => clearTimeout(timer);
-  }, [venueId, text, link]);
+    api
+      .searchMusic(venueId, text)
+      .then((list) => {
+        if (mine !== seq.current) return;
+        setResults(list ?? []);
+        setStatus(list?.length ? 'idle' : 'empty');
+      })
+      .catch(() => {
+        if (mine === seq.current) setStatus('error');
+      });
+  }
 
   async function add(track: NewTrack) {
     if (await onAdd(track)) setQuery('');
@@ -56,7 +55,9 @@ export function MusicAdd({
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (link && !busy) void add({ link: text });
+    if (link) {
+      if (!busy) void add({ link: text });
+    } else if (text.length >= 2) search();
   }
 
   return (
@@ -74,6 +75,7 @@ export function MusicAdd({
             {busy ? 'Añadiendo…' : `Añadir ${target}`}
           </button>
         )}
+        {!link && text.length >= 2 && <button className="btn">Buscar en YouTube</button>}
       </form>
 
       {status === 'searching' && <p className="empty-state">Buscando…</p>}
