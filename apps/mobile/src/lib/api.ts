@@ -257,6 +257,8 @@ export const api = {
     ),
 
   searchYoutube: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}`),
+  /** While typing: saved songs only, so a half-written word never spends a YouTube search. */
+  suggestSongs: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}&suggest=1`),
 
   queueSong: (payload: { venueId: string; tableId: string; youtubeVideoId: string; title: string; singerName?: string; mode: PerformanceMode }) =>
     request<QueueEntry>('/queue', { method: 'POST', body: JSON.stringify(payload) }),

@@ -30,10 +30,9 @@ export function videoIdFromText(input: string): string | null {
 }
 
 /**
- * YouTube search box for the staff queue editor. Typing looks for karaoke
- * versions; pasting a link skips the search and takes that video. The api
- * already falls back to the local catalog when YouTube's quota is spent, so a
- * result list always appears unless the query is empty.
+ * YouTube search box for the staff queue editor. Typing looks through saved
+ * songs; Enter or the button asks YouTube, which allows few searches a day.
+ * Pasting a link skips the search and takes that video.
  */
 export function SongSearch({
   onPick,
@@ -69,7 +68,7 @@ export function SongSearch({
     setStatus('searching');
     const timer = setTimeout(() => {
       api
-        .searchSongs(q)
+        .suggestSongs(q)
         .then((list) => {
           if (mine !== seq.current) return;
           setResults(list ?? []);
@@ -87,7 +86,21 @@ export function SongSearch({
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (pastedId) onPick({ youtubeVideoId: pastedId, title: '' });
+    if (pastedId) return onPick({ youtubeVideoId: pastedId, title: '' });
+    const q = query.trim();
+    if (q.length < 2) return;
+    const mine = ++seq.current;
+    setStatus('searching');
+    api
+      .searchSongs(q)
+      .then((list) => {
+        if (mine !== seq.current) return;
+        setResults(list ?? []);
+        setStatus(list?.length ? 'idle' : 'empty');
+      })
+      .catch(() => {
+        if (mine === seq.current) setStatus('error');
+      });
   }
 
   return (
@@ -106,11 +119,12 @@ export function SongSearch({
             Usar este video
           </button>
         )}
+        {!pastedId && query.trim().length >= 2 && <button className="btn">Buscar en YouTube</button>}
       </form>
 
       {status === 'searching' && <p className="empty-state">Buscando…</p>}
       {status === 'error' && <p className="msg-error" style={{ marginBottom: 0 }}>No se pudo buscar. Revisa el enlace o intenta con otro nombre.</p>}
-      {status === 'empty' && <p className="empty-state">Sin resultados — prueba con el nombre en inglés o el artista.</p>}
+      {status === 'empty' && <p className="empty-state">Sin resultados guardados. Toca «Buscar en YouTube».</p>}
 
       {results.length > 0 && (
         <ul className="song-results">
