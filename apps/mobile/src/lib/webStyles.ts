@@ -15,7 +15,12 @@ const room = typeof asset === 'string' ? asset : asset?.uri;
 export function installWebStyles() {
   const style = document.createElement('style');
   style.textContent = `
-    html, body, #root { height: 100%; }
+    /* The page never moves or bounces: only the lists inside it scroll. */
+    html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+    body { position: fixed; inset: 0; width: 100%; touch-action: pan-x pan-y; -webkit-tap-highlight-color: transparent; }
+    #root { height: 100%; height: 100dvh; padding-top: env(safe-area-inset-top); box-sizing: border-box; background: #0c0a09; }
+    /* Under 16px, iOS zooms into a field on focus and stays there. */
+    @media (pointer: coarse) { input, textarea { font-size: 16px !important; } }
     body { font-synthesis-weight: none; }
     :where(:focus-visible) { outline: 2px solid #ffb81c; outline-offset: 2px; }
     body::after { content: ''; position: fixed; inset: 0; z-index: 2147483000; pointer-events: none;

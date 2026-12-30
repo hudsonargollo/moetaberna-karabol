@@ -298,6 +298,11 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
 
   const ballotTally = ballot?.tally ?? null;
   const ballotBinMax = ballotTally ? Math.max(1, ...ballotTally.distribution) : 1;
+  // A battle is a pick between two singers: vote 1 is who asked, 2 the rival.
+  const ballotSides =
+    ballot?.entry.mode === 'BATTLE' && ballot.entry.partnerName
+      ? [ballot.entry.requestedBy?.displayName || ballot.entry.guestName || 'Cantante', ballot.entry.partnerName]
+      : null;
   const ballotSeconds = ballot?.entry.votingClosesAt
     ? Math.max(0, Math.round((new Date(ballot.entry.votingClosesAt).getTime() - now) / 1000))
     : 0;
@@ -419,12 +424,12 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
             <div className="queue-playing-main">
               <p className="queue-playing-title">{ballot.entry.title}</p>
               <p className="queue-playing-meta">
-                <Mic aria-hidden="true" /> {ballot.entry.requestedBy?.displayName || ballot.entry.guestName || 'Cantante'} · {label(ballot.entry)}
+                <Mic aria-hidden="true" /> {ballotSides?.join(' vs ') ?? (ballot.entry.requestedBy?.displayName || ballot.entry.guestName || 'Cantante')} · {label(ballot.entry)}
               </p>
             </div>
             <span className={`ballot-clock ${ballotSeconds <= 10 ? 'urgent' : ''}`}>{ballotSeconds}s</span>
             <span className="score-num">
-              {ballotTally?.averageVote != null ? `★ ${ballotTally.averageVote.toFixed(1)}` : '★ —'}
+              {ballotSides ? '⚔️' : ballotTally?.averageVote != null ? `★ ${ballotTally.averageVote.toFixed(1)}` : '★ —'}
               <small style={{ marginLeft: 8, opacity: 0.6 }}>
                 {ballotTally?.voteCount ?? 0} {ballotTally?.voteCount === 1 ? 'voto' : 'votos'}
               </small>
@@ -432,7 +437,10 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
           </div>
 
           <div className="ballot-bars">
-            {[...VOTE_OPTIONS].reverse().map((option) => {
+            {(ballotSides
+              ? ballotSides.map((name, i) => ({ value: i + 1, emoji: '🎤', label: name }))
+              : [...VOTE_OPTIONS].reverse()
+            ).map((option) => {
               const count = ballotTally?.distribution[option.value - 1] ?? 0;
               return (
                 <div className="ballot-bar" key={option.value}>

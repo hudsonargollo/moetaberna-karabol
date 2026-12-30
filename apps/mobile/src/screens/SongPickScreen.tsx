@@ -4,9 +4,12 @@ import { ActivityIndicator, FlatList, Image, Platform, Pressable, ScrollView, St
 import { Button } from '../components/Button';
 import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { BANNED_MUSIC_MESSAGE, cleanSongTitle, isBannedMusic } from '@karaokebo/shared';
+import { BANNED_MUSIC_MESSAGE, cleanSongTitle, isBannedMusic, singerInitials } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
-import { api, type PerformanceMode, type PopularSong, type YoutubeResult } from '../lib/api';
+import { api, type PerformanceMode, type Person, type PopularSong, type YoutubeResult } from '../lib/api';
+import { ballotStore } from '../lib/ballotStore';
+import { notify } from '../lib/toasts';
+import { AvatarBlock } from '../components/AvatarBlock';
 import { authStore } from '../lib/authStore';
 import { needsSeat, withSeat } from '../lib/entry';
 import { VENUE_SLUG } from '../lib/config';
@@ -65,6 +68,28 @@ export function SongPickScreen({ route, navigation }: Props) {
       alive = false;
     };
   }, []);
+
+  // A duet or a battle needs a second real person: who is in the bar tonight.
+  const [people, setPeople] = useState<Person[] | null>(null);
+  const [partnerId, setPartnerId] = useState<string | null>(null);
+  const together = mode !== 'solo';
+  useEffect(() => {
+    if (!venueId || !together || step !== 'confirm') return;
+    let alive = true;
+    const load = () =>
+      api
+        .getPeople(venueId)
+        .then((list) => alive && setPeople(list))
+        .catch(() => alive && setPeople([]));
+    load();
+    // Someone who scans the QR right now shows up without leaving the screen.
+    const timer = setInterval(load, 8000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [venueId, together, step]);
+  const partner = people?.find((p) => p.userId === partnerId) ?? null;
 
   // Search as they type: the query is the only source of results, so a patron
   // who asks for a song we never listed still gets YouTube's answer.
@@ -155,9 +180,33 @@ export function SongPickScreen({ route, navigation }: Props) {
       setStatus('Falta tu nombre');
       return;
     }
+    if (together && !partner) {
+      setStatus(mode === 'duo' ? 'Elige con quién cantas' : 'Elige a quién retas');
+      return;
+    }
     setBusy(true);
     setStatus(null);
     try {
+      if (partner && together) {
+        // Nothing joins the list until the other person says yes on their phone.
+        await withSeat(() =>
+          api.invite({
+            venueId,
+            tableId,
+            toId: partner.userId,
+            mode: mode === 'duo' ? 'DUO' : 'BATTLE',
+            youtubeVideoId: picked.youtubeVideoId,
+            title: cleanSongTitle(picked.title),
+            singerName: clean,
+          }),
+        );
+        const me = await authStore.getUser();
+        if (me) await authStore.setUser({ ...me, displayName: clean });
+        notify({ title: `Invitación enviada a ${partner.name}`, body: 'Tiene 3 minutos para aceptar en su celular', tone: 'cyan' });
+        ballotStore.refresh();
+        navigation.replace('Battle', { venueId, tableId });
+        return;
+      }
       await withSeat(() =>
         api.queueSong({
           venueId,
@@ -420,9 +469,46 @@ export function SongPickScreen({ route, navigation }: Props) {
             })}
           </View>
 
-          {status && <Text style={styles.status}>{status}</Text>}
+          {together && (
+            <>
+              <Text style={styles.modeLabel}>{mode === 'duo' ? '¿CON QUIÉN CANTAS?' : '¿A QUIÉN RETAS?'}</Text>
+              <View style={styles.people} accessibilityRole="radiogroup">
+                {people === null ? (
+                  <ActivityIndicator color={colors.lime} />
+                ) : people.length === 0 ? (
+                  <Text style={styles.peopleEmpty}>Todavía no hay nadie más en el show. Pídele que escanee el QR y aparecerá aquí.</Text>
+                ) : (
+                  people.map((p) => {
+                    const chosen = p.userId === partnerId;
+                    return (
+                      <Pressable
+                        key={p.userId}
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: chosen }}
+                        aria-checked={chosen}
+                        style={[styles.person, chosen && styles.personChosen]}
+                        onPress={() => {
+                          setPartnerId(p.userId);
+                          setStatus(null);
+                        }}
+                      >
+                        <AvatarBlock photo={p.avatar} label={singerInitials(p.name)} size={40} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.personName} numberOfLines={1}>{p.name}</Text>
+                          <Text style={styles.personTable}>{p.tableLabel}{p.online ? ' · en línea' : ''}</Text>
+                        </View>
+                        <Text style={styles.personMark}>{chosen ? '●' : '○'}</Text>
+                      </Pressable>
+                    );
+                  })
+                )}
+              </View>
+            </>
+          )}
+
+          {status && <Text style={styles.status} accessibilityLiveRegion="polite">{status}</Text>}
           <Button
-            title={busy ? 'UN MOMENTO…' : 'AÑADIR A LA LISTA 🎤'}
+            title={busy ? 'UN MOMENTO…' : together ? 'ENVIAR INVITACIÓN' : 'AÑADIR A LA LISTA 🎤'}
             onPress={queueSong}
             disabled={busy}
             style={styles.confirmBtn}
@@ -521,6 +607,13 @@ const styles = StyleSheet.create({
   modeBtnText: { fontSize: 12, fontWeight: '700' },
   status: { color: colors.lime, fontSize: 13, paddingHorizontal: spacing.xl, marginTop: spacing.sm },
   confirmBtn: { marginHorizontal: spacing.xl, marginTop: spacing.md },
+  people: { marginHorizontal: spacing.xl, marginTop: spacing.sm, gap: spacing.sm },
+  peopleEmpty: { color: colors.inkSoft, fontSize: 14, lineHeight: 20 },
+  person: { minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.lineStrong, backgroundColor: colors.surface2 },
+  personChosen: { borderColor: colors.lime, borderWidth: 2 },
+  personName: { color: colors.ink, fontSize: 15, fontWeight: '700' },
+  personTable: { color: colors.inkSoft, fontSize: 12 },
+  personMark: { color: colors.lime, fontSize: 18, paddingRight: spacing.sm },
 
 
 });

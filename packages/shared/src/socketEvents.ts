@@ -22,6 +22,8 @@ export const SocketEvent = {
   VOTE_OPEN: 'vote:open',
 
   // Rewards
+  /** To one person's phones: an invite arrived or changed. */
+  INVITE: 'invite',
   REWARD_ISSUED: 'reward:issued',
 } as const;
 

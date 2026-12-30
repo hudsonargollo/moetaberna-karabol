@@ -128,6 +128,31 @@ export interface QueueEntry {
   /** The open ballot endpoint carries the singer here instead of `singerName`. */
   requestedBy?: { displayName: string | null; avatar?: string | null } | null;
   votingClosesAt?: string | null;
+  /** The second singer of a duet or battle. */
+  partnerId?: string | null;
+  partnerName?: string | null;
+  /** On the open ballot: whoever asked for the song, without the partner. */
+  leadName?: string;
+}
+
+/** Someone in the bar tonight who can be asked to sing. */
+export interface Person {
+  userId: string;
+  name: string;
+  avatar: string | null;
+  tableLabel: string;
+  online: boolean;
+}
+
+export interface Invite {
+  id: string;
+  mode: 'DUO' | 'BATTLE';
+  title: string;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'EXPIRED';
+  /** True when it waits for this patron's answer. */
+  incoming: boolean;
+  name: string;
+  expiresAt: string;
 }
 
 export interface OpenPerformance {
@@ -252,6 +277,14 @@ export const api = {
     request<{ completed: QueueEntry; next: QueueEntry | null }>(`/queue/${venueId}/finish/${queueEntryId}`, {
       method: 'POST',
     }),
+
+  // Duets and battles
+  getPeople: (venueId: string) => request<Person[]>(`/invites/people/${venueId}`),
+  getInvites: (venueId: string) => request<Invite[]>(`/invites/mine/${venueId}`),
+  invite: (payload: { venueId: string; tableId: string; toId: string; mode: 'DUO' | 'BATTLE'; youtubeVideoId: string; title: string; singerName?: string }) =>
+    request<{ id: string }>('/invites', { method: 'POST', body: JSON.stringify(payload) }),
+  acceptInvite: (id: string) => request<QueueEntry>(`/invites/${id}/accept`, { method: 'POST' }),
+  declineInvite: (id: string) => request<void>(`/invites/${id}/decline`, { method: 'POST' }),
 
   // 3.4 Peer voting
   getOpenPerformance: (venueId: string) => request<OpenPerformance>(`/performances/venue/${venueId}/open`),

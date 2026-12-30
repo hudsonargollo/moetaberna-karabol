@@ -173,8 +173,13 @@ model QueueEntry {
   // after which the tally is frozen into a Score. Persisted (not Redis) so a
   // restart can still close windows it missed.
   votingClosesAt DateTime?
+  // Set once the ballot has been counted, so it is counted only once.
+  votesFinalizedAt DateTime?
+  // The second singer of a duet or battle, once they accepted the invite.
+  partnerId      String?
+  partnerName    String?
 
-  score Score?
+  scores Score[]
   votes PerformanceVote[]
 
   @@index([venueId, status])
@@ -183,7 +188,7 @@ model QueueEntry {
 
 model Score {
   id            String     @id @default(cuid())
-  queueEntryId  String     @unique
+  queueEntryId  String
   queueEntry    QueueEntry @relation(fields: [queueEntryId], references: [id])
   userId        String
   user          User       @relation(fields: [userId], references: [id])
@@ -201,6 +206,7 @@ model Score {
 
   rewardRedemption RewardRedemption?
 
+  @@unique([queueEntryId, userId])
   @@index([userId])
 }
 
@@ -406,4 +412,29 @@ model PrizeClaim {
 
   @@unique([ruleId, userId, seq])
   @@index([userId])
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+/// "Sing with me" / "I challenge you": the song joins the list only once accepted.
+model SingInvite {
+  id             String          @id @default(cuid())
+  venueId        String
+  tableId        String
+  fromId         String
+  toId           String
+  mode           PerformanceMode
+  youtubeVideoId String
+  title          String
+  status         InviteStatus    @default(PENDING)
+  createdAt      DateTime        @default(now())
+  expiresAt      DateTime
+
+  @@index([toId, status])
+  @@index([fromId, status])
 }

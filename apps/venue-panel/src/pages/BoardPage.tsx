@@ -50,6 +50,8 @@ interface BoardVoting {
   singerAvatar?: string | null;
   closesAt: string | null;
   tally: { value: number; voteCount: number; averageVote: number | null; distribution: number[] };
+  /** A battle's two singers: vote 1 is the first, vote 2 the second. */
+  sides?: string[];
 }
 
 interface BoardData {
@@ -1104,6 +1106,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                       distribution: tally?.distribution ?? [],
                       voteCount: tally?.voteCount ?? 0,
                       averageVote: tally?.averageVote ?? null,
+                      sides: voting.sides,
                     }
                   : null
               }

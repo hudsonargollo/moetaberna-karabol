@@ -19,7 +19,7 @@ export async function prizeActivity(
 ): Promise<PrizeActivity> {
   const [entries, votes, seats] = await Promise.all([
     prisma.queueEntry.findMany({
-      where: { requestedById: userId, venueId, status: 'COMPLETED', completedAt: { gte: from } },
+      where: { OR: [{ requestedById: userId }, { partnerId: userId }], venueId, status: 'COMPLETED', completedAt: { gte: from } },
       select: { startedAt: true, completedAt: true },
     }),
     prisma.performanceVote.findMany({

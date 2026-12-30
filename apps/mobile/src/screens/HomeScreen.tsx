@@ -12,6 +12,7 @@ import { ballotStore } from '../lib/ballotStore';
 import { syncAvatar } from '../lib/avatar';
 import { TonightNotice, useNoKaraokeTonight } from '../components/TonightNotice';
 import { BallotBanner } from '../components/BallotBanner';
+import { InstallCard } from '../components/InstallCard';
 import { BottomNav } from '../components/BottomNav';
 import { AvatarBlock } from '../components/AvatarBlock';
 import { PrizeMeter } from '../components/PrizeMeter';
@@ -59,7 +60,7 @@ export function HomeScreen({ route, navigation }: Props) {
     Promise.all([api.getQueue(venueId), authStore.getUser()])
       .then(([entries, user]) => {
         const pending = entries.filter((e) => e.status === 'PENDING');
-        const idx = user ? pending.findIndex((e) => e.requestedById === user.id) : -1;
+        const idx = user ? pending.findIndex((e) => e.requestedById === user.id || e.partnerId === user.id) : -1;
         setMyEntry(idx >= 0 ? { position: idx + 1, entry: pending[idx] } : null);
       })
       .catch(() => setMyEntry(null));
@@ -92,7 +93,7 @@ export function HomeScreen({ route, navigation }: Props) {
   const ready = prizes?.claims.find((c) => !c.redeemedAt);
   const next = prizes?.progress[0];
 
-  function openPicker(startMode: 'solo' | 'duo' = 'solo') {
+  function openPicker(startMode: 'solo' | 'duo' | 'battle' = 'solo') {
     navigation.navigate('SongPick', { venueId, tableId, initialMode: startMode });
   }
 
@@ -126,6 +127,8 @@ export function HomeScreen({ route, navigation }: Props) {
       </View>
 
       <TonightNotice off={noKaraoke} />
+
+      <InstallCard />
 
       {(ready || next) && (
         <Pressable
@@ -170,7 +173,7 @@ export function HomeScreen({ route, navigation }: Props) {
       </Pressable>
 
       <View style={styles.dualRow}>
-        <Button title="⚔ RETAR A BATTLE" variant="ghost" tone={colors.magenta} onPress={() => navigation.navigate('Battle', { venueId, tableId })} style={styles.dualBtn} />
+        <Button title="⚔ RETAR A BATTLE" variant="ghost" tone={colors.magenta} onPress={() => openPicker('battle')} style={styles.dualBtn} />
         <Button title="👥 PEDIR DÚO" variant="ghost" tone={colors.purple} onPress={() => openPicker('duo')} style={styles.dualBtn} />
       </View>
 

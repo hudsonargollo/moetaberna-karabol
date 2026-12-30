@@ -384,14 +384,14 @@ venuesRouter.get('/:id/customers/:userId', requireAuth, async (req, res) => {
       orderBy: { visitDate: 'asc' },
     }),
     prisma.queueEntry.findMany({
-      where: { venueId: venue.id, requestedById: userId },
+      where: { venueId: venue.id, OR: [{ requestedById: userId }, { partnerId: userId }] },
       select: {
         id: true,
         title: true,
         status: true,
         mode: true,
         createdAt: true,
-        score: { select: { value: true, points: true, averageVote: true, voteCount: true, tier: true } },
+        scores: { where: { userId }, select: { value: true, points: true, averageVote: true, voteCount: true, tier: true } },
         _count: { select: { votes: true } },
       },
       orderBy: { createdAt: 'desc' },
@@ -424,7 +424,7 @@ venuesRouter.get('/:id/customers/:userId', requireAuth, async (req, res) => {
   let points = 0;
   let best: { points: number; title: string } | null = null;
   for (const e of entries) {
-    const scored = e.score;
+    const scored = e.scores[0];
     if (!scored) continue;
     points += scored.points;
     if (scored.averageVote !== null) {
@@ -444,7 +444,7 @@ venuesRouter.get('/:id/customers/:userId', requireAuth, async (req, res) => {
       mode: e.mode,
       createdAt: e.createdAt,
       votes: e._count.votes,
-      score: e.score,
+      score: e.scores[0] ?? null,
     })),
     votesCast,
     rewards,

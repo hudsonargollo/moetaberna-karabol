@@ -35,6 +35,8 @@ interface Props {
     distribution: number[];
     voteCount: number;
     averageVote: number | null;
+    /** Set for a battle: the room picks a winner instead of rating. */
+    sides?: string[];
   } | null;
   next: { who: ReactNode; title: string } | null;
   /** The muted invitation spot with the join QR. */
@@ -72,6 +74,7 @@ export function BreakScreen(props: Props) {
   }, [turn, holdSeconds, messages.length === 0]);
 
   const biggestBin = vote ? Math.max(1, ...vote.distribution) : 1;
+  const sides = vote?.sides;
 
   return (
     <div className="brk">
@@ -98,11 +101,14 @@ export function BreakScreen(props: Props) {
           </div>
         ) : vote ? (
           <div key="vote" className="brk-slide">
-            <h2 className="brk-title">Vota lo que acabas de oír</h2>
+            <h2 className="brk-title">{sides ? '⚔️ ¿Quién gana?' : 'Vota lo que acabas de oír'}</h2>
             <div className="brk-who">{vote.who}</div>
             <div className="brk-song">{cleanSongTitle(vote.title)}</div>
             <div className="brk-options">
-              {[...VOTE_OPTIONS].reverse().map((option) => {
+              {(sides
+                ? sides.map((name, i) => ({ value: i + 1, emoji: '🎤', label: name }))
+                : [...VOTE_OPTIONS].reverse()
+              ).map((option) => {
                 const count = vote.distribution[option.value - 1] ?? 0;
                 return (
                   <div className="brk-opt" key={option.value}>
@@ -129,9 +135,11 @@ export function BreakScreen(props: Props) {
       {vote && (
         <div className="brk-vote">
           <div>
-            <strong className="brk-score">
-              {vote.averageVote != null ? `★ ${vote.averageVote.toFixed(1)}` : '★ —'}
-            </strong>
+            {!sides && (
+              <strong className="brk-score">
+                {vote.averageVote != null ? `★ ${vote.averageVote.toFixed(1)}` : '★ —'}
+              </strong>
+            )}
             <span className="brk-votes">
               {vote.voteCount} {vote.voteCount === 1 ? 'voto' : 'votos'}
             </span>
