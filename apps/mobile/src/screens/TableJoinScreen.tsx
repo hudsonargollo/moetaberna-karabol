@@ -1,6 +1,6 @@
 import { surface } from '../lib/webStyles';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
@@ -45,6 +45,8 @@ function readArrival(): Arrival {
 }
 
 const CORNER = 34;
+// Height of floor under the welcome host's feet.
+const FLOOR = 28;
 
 // The web scanner renders a raw <video> inside the RN frame View (which becomes
 // a div), so absolute fill + cover has to be plain CSS rather than a RN style.
@@ -61,11 +63,6 @@ const CAM_STYLE = {
 const POSES: Record<string, number[]> = {
   eliana: karabol.crew.eliana,
   elpirata: karabol.crew.elpirata,
-};
-
-const WELCOME_LINE: Record<string, string> = {
-  eliana: '¡Bienvenidos a Open Mic Night! Aquí el bar vota tu canción.',
-  elpirata: '¡Bienvenido a Moe! Arrancamos la noche.',
 };
 
 const PICK_LINE = '¿Ya está tu gente?';
@@ -205,6 +202,9 @@ export function TableJoinScreen({ navigation }: Props) {
   );
   const [host, setHost] = useState<CrewMember>(pickHost);
   const [pose, setPose] = useState(0);
+  // The room left for the welcome host, measured so they stand as tall as fits.
+  const [stageHeight, setStageHeight] = useState(0);
+  const { width: windowWidth } = useWindowDimensions();
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [pickedId, setPickedId] = useState<string | null>(null);
@@ -428,11 +428,13 @@ export function TableJoinScreen({ navigation }: Props) {
   const hostPose = poses.length ? poses[pose % poses.length] : host.img;
   const aspects = karabol.crewAspect[host.id] ?? [];
   const hostAspect = aspects[pose % (aspects.length || 1)] ?? host.aspect;
+  // Limited by width too: a cutout letterboxed in a narrow box would leave the floor.
+  const hostSize = Math.floor(Math.min(stageHeight - FLOOR, (windowWidth - spacing.xl * 2) / hostAspect, 760));
 
   return (
     <Screen>
       <ScrollView
-        contentContainerStyle={styles.body}
+        contentContainerStyle={[styles.body, step === 'welcome' && styles.bodyWelcome]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
@@ -471,21 +473,24 @@ export function TableJoinScreen({ navigation }: Props) {
 
         {step === 'welcome' && (
           <>
-            <View style={styles.hostWrap}>
-              <MascotBlock
-                label={host.name}
-                accent={host.accent}
-                variant="figure"
-                size={268}
-                aspect={hostAspect}
-                source={hostPose}
-                onTap={() => setPose((p) => p + 1)}
-              />
-              <TypedBubble
-                accent={host.accent}
-                text={WELCOME_LINE[host.id] ?? WELCOME_LINE.eliana}
-                style={styles.welcomeBubble}
-              />
+            <View style={styles.stage} onLayout={(e) => setStageHeight(e.nativeEvent.layout.height)}>
+              {/* Out of flow, so the host never feeds back into the height just measured. */}
+              <View style={styles.stageFill}>
+                <View style={styles.floorGlow} />
+                <View style={styles.floorShadow} />
+                {hostSize > 0 && (
+                  <MascotBlock
+                    label={host.name}
+                    accent={host.accent}
+                    variant="figure"
+                    still
+                    size={hostSize}
+                    aspect={hostAspect}
+                    source={hostPose}
+                    onTap={() => setPose((p) => p + 1)}
+                  />
+                )}
+              </View>
             </View>
 
             <Text style={styles.question}>¿Cómo te sumas?</Text>
@@ -498,24 +503,14 @@ export function TableJoinScreen({ navigation }: Props) {
                 }}
                 style={({ pressed }) => [styles.choice, styles.choicePick, pressed && styles.choicePressed]}
               >
-                <View style={[styles.choiceFlag, { backgroundColor: colors.gold }]} />
-                <Text style={styles.choiceTitle}>ELEGIR MESA</Text>
-                <Text style={styles.choiceSub}>
-                  {loadingList
-                    ? 'Buscando las mesas…'
-                    : list.length
-                      ? `${list.length} ${list.length === 1 ? 'mesa' : 'mesas'} en la lista — toca la tuya`
-                      : 'Toca tu mesa en la lista'}
-                </Text>
+                <Text style={[styles.choiceTitle, styles.choiceTitlePick]}>ELEGIR MESA</Text>
               </Pressable>
 
               <Pressable accessibilityRole="button"
                 onPress={() => setStep('scan')}
                 style={({ pressed }) => [styles.choice, styles.choiceScan, pressed && styles.choicePressed]}
               >
-                <View style={[styles.choiceFlag, { backgroundColor: colors.cyan }]} />
                 <Text style={styles.choiceTitle}>ESCANEAR QR</Text>
-                <Text style={styles.choiceSub}>Mesa, TV o cartel</Text>
               </Pressable>
             </View>
           </>
@@ -634,7 +629,8 @@ export function TableJoinScreen({ navigation }: Props) {
               label={host.name}
               accent={host.accent}
               variant="figure"
-              size={196}
+              still
+              size={240}
               aspect={hostAspect}
               source={hostPose}
               onTap={() => setPose((p) => p + 1)}
@@ -665,23 +661,47 @@ const styles = StyleSheet.create({
   sub: { color: colors.inkFaint, fontSize: 13, marginTop: -spacing.sm },
   hostWrap: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.sm },
   welcomeBubble: { maxWidth: 250 },
-  question: { color: colors.ink, fontSize: 16, fontWeight: '800' },
-  choices: { gap: spacing.sm },
+  question: { color: colors.ink, fontSize: 24, fontWeight: '800', textAlign: 'center' },
+  choices: { gap: spacing.md },
+  bodyWelcome: { flexGrow: 1, gap: spacing.md, paddingBottom: 0 },
+  stage: { flexGrow: 1, minHeight: 240 },
+  stageFill: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: FLOOR },
+  // The pool of light and the contact shadow the host stands in.
+  floorGlow: {
+    position: 'absolute',
+    bottom: 0,
+    width: 300,
+    height: FLOOR * 2,
+    borderRadius: 999,
+    ...(Platform.OS === 'web'
+      ? ({ backgroundImage: 'radial-gradient(closest-side, rgba(255,184,28,0.34), rgba(255,184,28,0))' } as object)
+      : { backgroundColor: 'rgba(255,184,28,0.1)' }),
+  },
+  floorShadow: {
+    position: 'absolute',
+    bottom: FLOOR - 9,
+    width: 150,
+    height: 18,
+    borderRadius: 999,
+    ...(Platform.OS === 'web'
+      ? ({ backgroundImage: 'radial-gradient(closest-side, rgba(0,0,0,0.9), rgba(0,0,0,0))' } as object)
+      : { backgroundColor: 'rgba(0,0,0,0.5)' }),
+  },
   choice: {
     borderRadius: radius.lg,
-    borderWidth: 1,
+    borderWidth: 2,
     borderColor: colors.lineStrong,
     backgroundColor: colors.surface,
-    paddingVertical: spacing.lg,
+    minHeight: 68,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.lg,
-    gap: 4,
   },
-  choicePick: { borderColor: colors.gold },
+  choicePick: { borderColor: colors.gold, backgroundColor: colors.gold },
   choiceScan: { borderColor: colors.cyan },
-  choicePressed: { opacity: 0.75, backgroundColor: colors.surface2 },
-  choiceFlag: { width: 26, height: 4, marginBottom: 4 },
-  choiceTitle: { color: colors.ink, fontSize: 16, fontWeight: '800', letterSpacing: 0.5 },
-  choiceSub: { color: colors.inkSoft, fontSize: 12 },
+  choicePressed: { opacity: 0.75 },
+  choiceTitle: { color: colors.ink, fontSize: 20, fontWeight: '800', letterSpacing: 1 },
+  choiceTitlePick: { color: colors.bg },
   hint: { color: colors.inkFaint, fontSize: 12, flex: 1 },
   seatLine: { color: colors.gold, fontSize: 13, fontWeight: '800', letterSpacing: 0.5 },
   seatCard: { borderRadius: radius.lg, borderWidth: 1, borderColor: colors.gold, backgroundColor: colors.surface, padding: spacing.lg, gap: 6 },

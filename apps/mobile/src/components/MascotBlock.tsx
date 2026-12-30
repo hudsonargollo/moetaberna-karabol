@@ -19,19 +19,21 @@ type Props = {
   variant?: 'tile' | 'figure';
   /** width ÷ height of `source` — required for `figure` to reserve the right column. */
   aspect?: number;
+  /** No idle bob, for a host standing on a floor. */
+  still?: boolean;
 };
 
 // Moe's Motte mascot art (falls back to a lettered placeholder box if no
 // `source` is given). Idle-bobs continuously; tapping fires a quick pop +
 // the caller's onTap (used to cycle "poses").
-export function MascotBlock({ label, accent, size = 96, source, onTap, style, variant = 'tile', aspect = 0.45 }: Props) {
+export function MascotBlock({ label, accent, size = 96, source, onTap, style, variant = 'tile', aspect = 0.45, still = false }: Props) {
   const bob = useRef(new Animated.Value(0)).current;
   const pop = useRef(new Animated.Value(1)).current;
 
   const reduced = useReducedMotion();
 
   useEffect(() => {
-    if (reduced) {
+    if (reduced || still) {
       bob.setValue(0);
       return;
     }
@@ -43,7 +45,7 @@ export function MascotBlock({ label, accent, size = 96, source, onTap, style, va
     );
     loop.start();
     return () => loop.stop();
-  }, [bob, reduced]);
+  }, [bob, reduced, still]);
 
   function handlePress() {
     Animated.sequence([
