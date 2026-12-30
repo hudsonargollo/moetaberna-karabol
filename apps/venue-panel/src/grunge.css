@@ -66,18 +66,10 @@ body:not(:has(.board-video))::after {
 .board-banner-slide { padding: 0 1rem; }
 .brk-cover { box-sizing: border-box; border: 1px solid var(--edge); }
 
-.board-queue-sidebar .board-row,
 .brk-stage, .brk-player, .brk-vote {
   background: var(--panel);
   border: 1px solid var(--edge);
 }
-.board-queue-sidebar .board-row { clip-path: var(--cut); }
-.board-queue-sidebar .board-row.rank-1 { background: var(--amber-fill); border-color: transparent; box-shadow: none; }
-.board-queue-sidebar .board-row.rank-1 :is(.board-row-name, .board-row-name *, .board-row-song, .board-row-eta, .rank-num, .rank-next-label) {
-  color: var(--color-on-accent);
-  text-shadow: none;
-}
-.board-queue-sidebar .board-row.rank-1 .table-chip { background: transparent; border-color: currentColor; }
 .brk, .board-splash, .board-idle-splash {
   background: linear-gradient(rgba(12, 10, 9, 0.74), rgba(12, 10, 9, 0.86)), url('./assets/hero-room-blur.webp') center/cover;
 }

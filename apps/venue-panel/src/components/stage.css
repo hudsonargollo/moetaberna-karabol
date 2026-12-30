@@ -1,0 +1,97 @@
+/* ---- the column leaves while someone sings ---- */
+.board .board-queue-sidebar {
+  --side: clamp(280px, 28vw, 26rem);
+  width: var(--side);
+  transition: margin-right var(--duration-stage) var(--ease-enter), visibility 0s;
+}
+.board.board--singing .board-queue-sidebar {
+  margin-right: calc(-1 * var(--side));
+  visibility: hidden;
+  box-shadow: none;
+  transition: margin-right var(--duration-stage) var(--ease-enter), visibility 0s var(--duration-stage);
+}
+
+/* ---- the bar under the video ---- */
+.stage-bar {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 5rem;
+  z-index: 30;
+  display: none;
+  align-items: center;
+  gap: 1rem;
+  padding: 0 1rem;
+  background: var(--bg);
+  border-top: 1px solid var(--gold-line);
+}
+.board-video-wrap:has(> .board-video) > .stage-bar { display: flex; }
+.stage-now { flex: none; display: flex; align-items: center; gap: 0.75rem; min-width: 0; max-width: min(32%, 26rem); }
+.stage-now:only-child { max-width: 100%; }
+.stage-now div { display: flex; flex-direction: column; min-width: 0; }
+.stage-now strong, .stage-now span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage-now strong { font: 800 1.25rem/1.3 var(--font-display); color: var(--gold); }
+.stage-now div > span { font-size: 1rem; line-height: 1.35; color: var(--ink); }
+.stage-lane { flex: 1; min-width: 0; align-self: stretch; overflow: hidden; border-left: 1px solid var(--gold-line); }
+.stage-track { display: flex; align-items: center; gap: 0.75rem; width: max-content; height: 100%; padding-inline: 0.75rem; will-change: transform; }
+.stage-free { font: 700 1.25rem var(--font-display); color: var(--ink); white-space: nowrap; }
+
+/* ---- a waiting song ---- */
+.qcard {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.45rem 0.9rem;
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: var(--corner-lg);
+}
+.qcard-face { position: relative; flex: none; }
+.qcard-face .board-face { display: flex; }
+.qcard-turn {
+  position: absolute;
+  right: -0.4rem;
+  bottom: -0.4rem;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  display: grid;
+  place-items: center;
+  font: 800 1rem/1 var(--font-display);
+  color: var(--color-on-accent);
+  background: var(--gold);
+  border: 2px solid var(--bg);
+  border-radius: var(--corner-full);
+}
+.qcard-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0; }
+.qcard-singer { font: 800 1.25rem/1.2 var(--font-display); color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.qcard-song { font-size: 1rem; line-height: 1.25; color: var(--ink-soft); overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.qcard-meta { display: flex; align-items: center; gap: 0.75rem; font: 600 1rem/1.25 var(--font-display); color: var(--ink-faint); white-space: nowrap; }
+.qcard-mode { color: var(--cyan); }
+.qcard-eta { margin-left: auto; color: var(--gold); font-variant-numeric: tabular-nums; }
+
+.qcard--next { background: var(--amber-fill); border-color: transparent; }
+.qcard--next :is(.qcard-singer, .qcard-song, .qcard-meta, .qcard-meta span) { color: var(--color-on-accent); }
+.qcard--next .qcard-turn { background: var(--color-on-accent); color: var(--gold); border-color: var(--gold); }
+.qcard--next .board-face { border-color: var(--color-on-accent); }
+.qcard--next .board-face--empty { background: var(--color-on-accent); color: var(--gold); }
+
+/* In the bar: two lines, one card after another. */
+.stage-track .qcard { width: 21rem; height: 4.2rem; box-sizing: border-box; padding: 0 0.75rem; display: flex; }
+.stage-track .qcard-text { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.6rem; }
+.stage-track .qcard-singer { grid-area: 1 / 1; }
+.stage-track .qcard-meta { grid-area: 1 / 2; margin: 0; align-self: center; }
+.stage-track .qcard-eta { display: none; }
+.stage-track .qcard-song { grid-area: 2 / 1 / 3 / 3; -webkit-line-clamp: 1; }
+
+/* The player docked in the column, or a short TV: shorter cards. */
+.board-queue-sidebar:has(.board-dock) .qcard { padding: 0.4rem 0.75rem; }
+.board-queue-sidebar:has(.board-dock) .qcard-song { -webkit-line-clamp: 1; }
+@media (max-height: 800px) {
+  .board-queue-sidebar .qcard { padding: 0.35rem 0.6rem; gap: 0.75rem; }
+  .board-queue-sidebar .qcard-song { -webkit-line-clamp: 1; }
+  .board-queue-sidebar:has(.board-dock) .qcard-meta { display: none; }
+}
+@media (max-width: 700px) {
+  .stage-lane { display: none; }
+  .stage-now { max-width: 100%; }
+}
