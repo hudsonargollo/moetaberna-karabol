@@ -7,7 +7,13 @@ import { Platform } from 'react-native';
 import registerRootComponent from 'expo/build/launch/registerRootComponent';
 import App from './App';
 import { installWebStyles } from './src/lib/webStyles';
+import { installPwa } from './src/lib/pwa';
+import { watchInstall } from './src/lib/install';
 
-if (Platform.OS === 'web') installWebStyles();
+if (Platform.OS === 'web') {
+  installWebStyles();
+  installPwa();
+  watchInstall();
+}
 
 registerRootComponent(App);

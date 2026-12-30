@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import jwt from 'jsonwebtoken';
-import { BANNED_MUSIC_MESSAGE, SocketEvent, cleanSongTitle, isBannedMusic } from '@karaokebo/shared';
+import { BANNED_MUSIC_MESSAGE, SocketEvent, cleanSongTitle, isBannedMusic, isBattle, stageName } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middleware/tenant.js';
 import { tenantRedis } from '../services/tenantRedis.js';
@@ -15,7 +15,7 @@ import { currentInterlude } from '../services/interlude.js';
 import { screenModeFor, setScreenMode } from '../services/screenMode.js';
 import { boardTrack, currentTrack, lineupForTonight } from '../services/music.js';
 import { NO_TABLE_QUEUE_MESSAGE, NO_WHATSAPP_MESSAGE, isSeatedTonight, missingWhatsapp } from '../services/patron.js';
-import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose } from '../services/votingEngine.js';
+import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose, withStageName } from '../services/votingEngine.js';
 import { showNight, venueClock } from '../utils/venueClock.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
 import { getIo, venueRoom } from '../sockets/io.js';
@@ -96,7 +96,7 @@ async function closeStalePlaying(venueId: string) {
  * `auto` marks an advance nobody pressed a button for (every `holdForVotes` one
  * is). On a billboard night those leave the list alone.
  */
-async function advanceVenue(
+export async function advanceVenue(
   venueId: string,
   engine = new QueueEngine(venueId),
   opts: { holdForVotes?: boolean; auto?: boolean } = {},
@@ -105,7 +105,7 @@ async function advanceVenue(
   await finalizeDueVotes(venueId); // cheap insurance in case a close timer was lost
   if (opts.holdForVotes) {
     const held = await prisma.queueEntry.findFirst({
-      where: { venueId, status: 'COMPLETED', score: null, votingClosesAt: { gt: new Date() } },
+      where: { venueId, status: 'COMPLETED', votesFinalizedAt: null, votingClosesAt: { gt: new Date() } },
       select: { id: true },
     });
     if (held) return null;
@@ -231,67 +231,71 @@ queueRouter.post(
       }).catch(() => {});
     }
 
-    // Anti-monopoly song cooldown check: prevent the same videoId from being queued within 30 minutes
-    const cooldownKey = `venue:${venueId}:cooldown:${youtubeVideoId}`;
-    const inCooldown = await cache(venueId).get(cooldownKey);
-    if (inCooldown) {
-      return res.status(422).json({ error: 'Esta canción ya fue pedida recientemente en el bar. Elige otra versión o espera un momento.' });
-    }
+    const refused = await songRefusal(venueId, youtubeVideoId, title);
+    if (refused) return res.status(422).json(refused);
 
-    // The TV board plays the official embed, so a video that refuses embedding
-    // (or is region-locked here) would be dead air on stage. Verified now, not
-    // just at search time, since search results are cached for hours. If
-    // YouTube itself is down we fail open — blocking the whole queue over a
-    // verification outage is worse than the rare dud.
-    try {
-      const verdict = (await checkPlayability([youtubeVideoId]))[youtubeVideoId];
-      if (!verdict.playable) {
-        return res.status(422).json({ error: PLAYABILITY_MESSAGE[verdict.reason], reason: verdict.reason });
-      }
-    } catch (err) {
-      if (!(err instanceof YoutubeUnavailableError)) throw err;
-      console.warn('[queue] could not verify playability, allowing', youtubeVideoId, err.message);
-    }
-
-    if (await isBannedVideo(youtubeVideoId, title)) {
-      return res.status(422).json({ error: BANNED_MUSIC_MESSAGE, reason: 'genre' });
-    }
-
-    const cleanedTitle = cleanSongTitle(title);
-    const position = await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
-    const entry = await prisma.queueEntry.create({
-      data: {
-        venueId,
-        tableId,
-        requestedById: requester.id,
-        youtubeVideoId,
-        title: cleanedTitle,
-        mode,
-        position,
-      },
-    });
-
-    const engine = new QueueEngine(venueId);
-    await engine.enqueue(tableId, entry.id);
-    await cache(venueId).set(cooldownKey, '1', 'EX', 1800); // 30 minutes cooldown
-    getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { added: entry });
-
-    // Mobile-driven: nobody needs to be at the venue-panel for the first song
-    // of the night — if no table is currently playing, kick off the density
-    // rotation right away instead of waiting for staff to hit "Play next". A
-    // ballot still open from the last song holds the stage, though.
-    const alreadyPlaying = await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' } });
-    if (!alreadyPlaying) await advanceVenue(venueId, engine, { holdForVotes: true });
-
+    const entry = await addToQueue({ venueId, tableId, requestedById: requester.id, youtubeVideoId, title, mode });
     return res.status(201).json(entry);
   },
 );
 
-function attachEtas<T extends { status: string; title?: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null; avatar?: string | null } | null; guestName?: string | null; singerName?: string }>(entries: T[]) {
+/** Why this song cannot join the list right now, or null when it can. */
+export async function songRefusal(venueId: string, youtubeVideoId: string, title: string) {
+  // Anti-monopoly cooldown: the same video is not queued twice within 30 minutes.
+  if (await cache(venueId).get(`venue:${venueId}:cooldown:${youtubeVideoId}`)) {
+    return { error: 'Esta canción ya fue pedida recientemente en el bar. Elige otra versión o espera un momento.' };
+  }
+
+  // The TV board plays the official embed, so a video that refuses embedding
+  // (or is region-locked here) would be dead air on stage. Verified now, not
+  // just at search time, since search results are cached for hours. If
+  // YouTube itself is down we fail open — blocking the whole queue over a
+  // verification outage is worse than the rare dud.
+  try {
+    const verdict = (await checkPlayability([youtubeVideoId]))[youtubeVideoId];
+    if (!verdict.playable) return { error: PLAYABILITY_MESSAGE[verdict.reason], reason: verdict.reason };
+  } catch (err) {
+    if (!(err instanceof YoutubeUnavailableError)) throw err;
+    console.warn('[queue] could not verify playability, allowing', youtubeVideoId, err.message);
+  }
+
+  if (await isBannedVideo(youtubeVideoId, title)) return { error: BANNED_MUSIC_MESSAGE, reason: 'genre' };
+  return null;
+}
+
+export async function addToQueue(song: {
+  venueId: string;
+  tableId: string;
+  requestedById: string;
+  youtubeVideoId: string;
+  title: string;
+  mode: 'SOLO' | 'DUO' | 'BATTLE';
+  partnerId?: string;
+  partnerName?: string;
+}) {
+  const { venueId, tableId } = song;
+  const position = await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
+  const entry = await prisma.queueEntry.create({
+    data: { ...song, title: cleanSongTitle(song.title), position },
+  });
+
+  const engine = new QueueEngine(venueId);
+  await engine.enqueue(tableId, entry.id);
+  await cache(venueId).set(`venue:${venueId}:cooldown:${song.youtubeVideoId}`, '1', 'EX', 1800);
+  getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { added: entry });
+
+  // Nobody needs to be at the panel for the first song of the night: if nothing
+  // is playing, the rotation starts right away. A ballot still open holds it.
+  const alreadyPlaying = await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' } });
+  if (!alreadyPlaying) await advanceVenue(venueId, engine, { holdForVotes: true });
+  return entry;
+}
+
+function attachEtas<T extends { status: string; title?: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null; avatar?: string | null } | null; guestName?: string | null; singerName?: string; partnerName?: string | null; mode?: string }>(entries: T[]) {
   let pendingIdx = 0;
   return entries.map((e) => {
     const tableLabel = e.tableLabel || e.table?.label || 'Mesa Desconocida';
-    const singerName = e.singerName || e.requestedBy?.displayName || e.guestName || 'Cantante';
+    const singerName = stageName(e.singerName || e.requestedBy?.displayName || e.guestName || 'Cantante', e.partnerName, e.mode ?? 'SOLO');
     // Flat next to singerName because that is how every board card already reads the
     // singer; null means the patron never uploaded a photo, so the board shows initials.
     const singerAvatar = e.requestedBy?.avatar ?? null;
@@ -450,7 +454,9 @@ queueRouter.get(
           title: open.title,
           tableId: open.tableId,
           tableLabel: (open as any).table?.label || 'Mesa Desconocida',
-          singerName: (open as any).requestedBy?.displayName || (open as any).guestName || 'Cantante',
+          singerName: withStageName(open).singerName,
+          // A battle ballot has two sides; everything else leaves this out.
+          sides: isBattle(open) ? [withStageName(open).leadName, open.partnerName] : undefined,
           singerAvatar: (open as any).requestedBy?.avatar ?? null,
           closesAt: open.votingClosesAt,
           tally: await getTally(open.id),
@@ -542,7 +548,9 @@ queueRouter.get(
           title: open.title,
           tableId: open.tableId,
           tableLabel: (open as any).table?.label || 'Mesa Desconocida',
-          singerName: (open as any).requestedBy?.displayName || (open as any).guestName || 'Cantante',
+          singerName: withStageName(open).singerName,
+          // A battle ballot has two sides; everything else leaves this out.
+          sides: isBattle(open) ? [withStageName(open).leadName, open.partnerName] : undefined,
           singerAvatar: (open as any).requestedBy?.avatar ?? null,
           closesAt: open.votingClosesAt,
           tally: await getTally(open.id),
@@ -748,7 +756,7 @@ queueRouter.post(
     const entry = await prisma.queueEntry.findUnique({ where: { id: queueEntryId } });
 
     if (!entry || entry.venueId !== venueId) return res.status(404).json({ error: 'Queue entry not found' });
-    if (entry.requestedById !== req.auth!.userId) return res.status(403).json({ error: 'Not your performance' });
+    if (entry.requestedById !== req.auth!.userId && entry.partnerId !== req.auth!.userId) return res.status(403).json({ error: 'Not your performance' });
     if (entry.status !== 'PLAYING') return res.status(400).json({ error: 'This entry is not currently playing' });
 
     const completed = await prisma.queueEntry.update({
@@ -1078,6 +1086,7 @@ queueRouter.patch('/:tenantId/entries/:queueEntryId', ...staffQueueScope, async 
   if (isBannedMusic(parsed.data.title)) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
   if (parsed.data.title) data.title = cleanSongTitle(parsed.data.title);
   if (parsed.data.mode) data.mode = parsed.data.mode;
+  if (parsed.data.mode === 'SOLO') Object.assign(data, { partnerId: null, partnerName: null });
 
   if (parsed.data.video) {
     const youtubeVideoId = extractVideoId(parsed.data.video);

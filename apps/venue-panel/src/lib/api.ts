@@ -150,6 +150,7 @@ export interface BallotEntry {
   requestedById: string | null;
   requestedBy?: { displayName: string | null } | null;
   guestName?: string | null;
+  partnerName?: string | null;
   mode: 'SOLO' | 'DUO' | 'BATTLE';
   status: string;
   votingClosesAt?: string | null;

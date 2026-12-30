@@ -1,8 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { createNavigationContainerRef, DarkTheme, NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ballotStore } from './src/lib/ballotStore';
+import { Overlays } from './src/components/Overlays';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { WhatsAppScreen } from './src/screens/WhatsAppScreen';
@@ -13,7 +14,6 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { QueueScreen } from './src/screens/QueueScreen';
 import { YourTurnScreen } from './src/screens/YourTurnScreen';
 import { BattleScreen } from './src/screens/BattleScreen';
-import { WinnerScreen } from './src/screens/WinnerScreen';
 import { LeaderboardScreen } from './src/screens/LeaderboardScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { PerformanceScreen } from './src/screens/PerformanceScreen';
@@ -38,7 +38,6 @@ export type RootStackParamList = {
   Profile: { venueId: string; tableId: string };
   Performance: { queueEntryId: string; venueId: string; tableId: string };
   Vote: { venueId: string; tableId: string };
-  Winner: { venueId: string; tableId: string; winnerLabel: string; votePink: number; voteLime: number };
   Leaderboard: { venueId: string; tableId: string };
   Wallet: { venueId?: string } | undefined;
 };
@@ -48,8 +47,6 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 // The ballot opens itself, and the store that notices it has no screen of its
 // own to navigate from.
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
-
-const TAB_ROUTES = new Set(['Home', 'Queue', 'Battle', 'Profile']);
 
 const karabolTheme: Theme = {
   ...DarkTheme,
@@ -64,21 +61,25 @@ const karabolTheme: Theme = {
 };
 
 export default function App() {
-  // A ballot may only open itself while the patron is parked on one of the four
-  // tabs. On stage, mid song-picker, in the join wizard or already voting, the
-  // jump would interrupt something.
+  // The screen on top, so the pop-ups don't cover the one that already asks.
+  const [route, setRoute] = useState<string | undefined>();
+  const track = () => setRoute(navigationRef.getCurrentRoute()?.name);
+
+  // One watch for the whole app: ballot, invites and turns reach every screen.
   useEffect(() => {
-    ballotStore.setNavigator(({ venueId, tableId }) => {
-      if (!navigationRef.isReady()) return;
-      const current = navigationRef.getCurrentRoute()?.name;
-      if (current && TAB_ROUTES.has(current)) navigationRef.navigate('Vote', { venueId, tableId });
+    ballotStore.start({
+      myTurn: (entry) => {
+        if (!navigationRef.isReady()) return;
+        const { venueId, tableId, id: queueEntryId, title } = entry;
+        navigationRef.navigate('YourTurn', { queueEntryId, venueId, tableId, title });
+      },
     });
   }, []);
 
   return (
     <View style={styles.webBackdrop}>
       <View style={styles.phoneFrame}>
-        <NavigationContainer ref={navigationRef} theme={karabolTheme}>
+        <NavigationContainer ref={navigationRef} theme={karabolTheme} onReady={track} onStateChange={track}>
           <Stack.Navigator
             initialRouteName="Splash"
             screenOptions={{
@@ -102,11 +103,11 @@ export default function App() {
             <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Performance" component={PerformanceScreen} options={{ title: '¡Te toca!' }} />
             <Stack.Screen name="Vote" component={VoteScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="Winner" component={WinnerScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: 'Ranking' }} />
             <Stack.Screen name="Wallet" component={WalletScreen} options={{ title: 'Mis premios' }} />
           </Stack.Navigator>
         </NavigationContainer>
+        <Overlays route={route} />
       </View>
     </View>
   );

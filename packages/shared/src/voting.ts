@@ -111,3 +111,19 @@ export function varietyFactor(distinctSongsBefore: number): number {
 export function songPoints(score: number, voteCount: number, distinctSongsBefore: number): number {
   return Math.round(score * turnoutWeight(voteCount) * varietyFactor(distinctSongsBefore));
 }
+
+/** How long an invite to a duet or battle waits for an answer. */
+export const INVITE_SECONDS = 180;
+
+/** A battle ballot picks a singer instead of an emoji: 1 is who asked for the song, 2 the rival. */
+export const BATTLE_LEAD = 1;
+export const BATTLE_RIVAL = 2;
+
+/** Only a song with a second singer on it is a real battle; a bare label still votes with emojis. */
+export const isBattle = (entry: { mode: string; partnerId?: string | null }) => entry.mode === 'BATTLE' && !!entry.partnerId;
+
+/** What the screens call the act: "Ana y Beto", "Ana vs Beto" or just "Ana". */
+export function stageName(lead: string, partner: string | null | undefined, mode: string): string {
+  if (!partner) return lead;
+  return `${lead} ${mode === 'BATTLE' ? 'vs' : 'y'} ${partner}`;
+}

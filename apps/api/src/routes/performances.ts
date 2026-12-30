@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { VOTE_MAX, VOTE_MIN } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
-import { VoteError, castVote, findOpenPerformance, getTally } from '../services/votingEngine.js';
+import { VoteError, castVote, findOpenPerformance, getTally, withStageName } from '../services/votingEngine.js';
 
 export const performancesRouter = Router();
 
@@ -21,7 +21,9 @@ performancesRouter.get('/venue/:venueId/open', requireAuth, async (req, res) => 
       select: { value: true },
     }),
   ]);
-  return res.json({ entry, tally, myVote: mine?.value ?? null, isMine: entry.requestedById === req.auth!.userId });
+  const me = req.auth!.userId;
+  const isMine = entry.requestedById === me || entry.partnerId === me;
+  return res.json({ entry: withStageName(entry), tally, myVote: mine?.value ?? null, isMine });
 });
 
 performancesRouter.get('/:queueEntryId/tally', requireAuth, async (req, res) => {

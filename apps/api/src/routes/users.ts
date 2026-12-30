@@ -74,7 +74,7 @@ usersRouter.get('/me/stats', requireAuth, async (req, res) => {
   const userId = req.auth!.userId;
 
   const [songsCompleted, scoreAgg] = await Promise.all([
-    prisma.queueEntry.count({ where: { requestedById: userId, status: 'COMPLETED' } }),
+    prisma.queueEntry.count({ where: { OR: [{ requestedById: userId }, { partnerId: userId }], status: 'COMPLETED' } }),
     prisma.score.aggregate({ where: { userId }, _avg: { value: true } }),
   ]);
 
@@ -88,7 +88,7 @@ usersRouter.get('/me/stats', requireAuth, async (req, res) => {
 usersRouter.get('/me/mascots', requireAuth, async (req, res) => {
   const userId = req.auth!.userId;
   const [songsCompleted, scores] = await Promise.all([
-    prisma.queueEntry.count({ where: { requestedById: userId, status: 'COMPLETED' } }),
+    prisma.queueEntry.count({ where: { OR: [{ requestedById: userId }, { partnerId: userId }], status: 'COMPLETED' } }),
     prisma.score.findMany({ where: { userId }, select: { tier: true } }),
   ]);
 

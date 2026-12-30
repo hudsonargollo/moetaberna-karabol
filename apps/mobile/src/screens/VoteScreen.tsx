@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { SocketEvent, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
+import { BATTLE_LEAD, BATTLE_RIVAL, SocketEvent, VOTE_OPTIONS, isBattle, type VoteTally } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type OpenPerformance, type QueueEntry } from '../lib/api';
 import { authStore } from '../lib/authStore';
@@ -98,6 +98,15 @@ export function VoteScreen({ route, navigation }: Props) {
   const tally = open?.tally ?? null;
   const seat = entry?.table?.label || entry?.tableLabel || 'Tu mesa';
   const chosen = open?.myVote ?? 0;
+  // A battle ballot picks one of the two singers; the rest is one emoji a number.
+  const battle = !!entry && isBattle(entry);
+  const options = battle
+    ? [
+        { value: BATTLE_LEAD, emoji: '🎤', label: entry.leadName ?? 'Cantante' },
+        { value: BATTLE_RIVAL, emoji: '⚔', label: entry.partnerName ?? 'Rival' },
+      ]
+    : VOTE_OPTIONS;
+  const sideVotes = (value: number) => tally?.distribution[value - 1] ?? 0;
 
   return (
     <View style={styles.screen} {...surface('wall')}>
@@ -114,14 +123,14 @@ export function VoteScreen({ route, navigation }: Props) {
       ) : (
         <View style={styles.body}>
           <Text style={styles.nowTitle} numberOfLines={2}>
-            {seat} · «{entry.title}»
+            {entry.singerName ?? seat} · «{entry.title}»
           </Text>
 
           {open?.isMine ? (
             <Text style={styles.notice}>Es tu actuación — el público te vota a ti 🎤</Text>
           ) : (
             <View style={styles.ballot}>
-              {VOTE_OPTIONS.map((option) => {
+              {options.map((option) => {
                 const picked = chosen === option.value;
                 return (
                   <Pressable accessibilityRole="button"
@@ -152,7 +161,9 @@ export function VoteScreen({ route, navigation }: Props) {
           {error && <Text style={styles.error}>{error}</Text>}
 
           <View style={styles.tallyCard}>
-            <Text style={styles.tallyBig}>{tally && tally.averageVote !== null ? `${tally.averageVote.toFixed(1)} ★` : '— ★'}</Text>
+            <Text style={styles.tallyBig}>
+              {battle ? `${sideVotes(BATTLE_LEAD)} — ${sideVotes(BATTLE_RIVAL)}` : tally && tally.averageVote !== null ? `${tally.averageVote.toFixed(1)} ★` : '— ★'}
+            </Text>
             <Text style={styles.tallySub}>
               {tally?.voteCount ? `${tally.voteCount} ${tally.voteCount === 1 ? 'voto' : 'votos'} del público` : 'Sé el primero en votar'}
             </Text>

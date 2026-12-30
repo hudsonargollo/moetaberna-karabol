@@ -75,7 +75,7 @@ export function QueueScreen({ route, navigation }: Props) {
       refresh();
       // Same rule as "TU TURNO" on Home: the song belongs to whoever asked for it.
       const user = await authStore.getUser();
-      if (!disposed && user && entry.requestedById === user.id) {
+      if (!disposed && user && (entry.requestedById === user.id || entry.partnerId === user.id)) {
         navigation.navigate('YourTurn', { queueEntryId: entry.id, venueId, tableId, title: entry.title });
       }
     };

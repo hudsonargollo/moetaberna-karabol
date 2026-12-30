@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { authRouter } from './routes/auth.js';
 import { tablesRouter } from './routes/tables.js';
 import { queueRouter } from './routes/queue.js';
+import { invitesRouter } from './routes/invites.js';
 import { walletRouter } from './routes/wallet.js';
 import { performancesRouter } from './routes/performances.js';
 import { youtubeRouter } from './routes/youtube.js';
@@ -50,6 +51,7 @@ app.get('/board', (req, res) => {
 app.use('/auth', authRouter);
 app.use('/tables', tablesRouter);
 app.use('/queue', queueRouter);
+app.use('/invites', invitesRouter);
 app.use('/wallet', walletRouter);
 app.use('/performances', performancesRouter);
 app.use('/youtube', youtubeRouter);
