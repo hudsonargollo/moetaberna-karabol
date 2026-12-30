@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { cleanSongTitle, singerInitials } from '@karaokebo/shared';
-import logo from '../assets/logo.webp';
 import wordmarkHero from '../assets/wordmark.webp';
 import elianaPose from '../assets/crew/eliana-02.webp';
 import elpirataPose from '../assets/crew/elpirata-04.webp';
@@ -11,6 +10,8 @@ import { BreakPlayer } from '../components/BreakPlayer';
 import { BreakScreen, type ScreenSliderItem } from '../components/BreakScreen';
 import { OffAirBanner } from '../components/OffAirBanner';
 import { PromoSpot } from '../components/PromoSpot';
+import { QueueCard } from '../components/QueueCard';
+import { StageBar } from '../components/StageBar';
 import { pickDuo, ROOM_BACKDROP } from '../lib/duo';
 import { API_URL } from '../lib/config';
 
@@ -764,6 +765,29 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const endingSoon = !showSplash && duration > 0 && duration - currentTime <= NEXT_UP_SECONDS;
 
   const voting = data?.voting ?? null;
+  // The title card has cleared and the song is really running: the column leaves
+  // and the video takes the whole screen until the song is over.
+  const singing = Boolean(
+    nowPlaying &&
+      splashSong?.id === nowPlaying.id &&
+      !showSplash &&
+      currentTime > 0.5 &&
+      !voting &&
+      !playbackError &&
+      !notStarted,
+  );
+  const queueCard = (entry: BoardEntry, i: number, faceSize: number) => (
+    <QueueCard
+      key={entry.id}
+      turn={i + 1}
+      face={<SingerFace name={entry.singerName} avatar={entry.singerAvatar} size={faceSize} />}
+      singer={entry.singerName || 'Cantante'}
+      table={seatOf(entry)}
+      title={entry.title}
+      mode={entry.mode}
+      eta={entry.eta}
+    />
+  );
   const tally = voting?.tally ?? null;
   const secondsLeft = voting?.closesAt
     ? Math.max(0, Math.round((new Date(voting.closesAt).getTime() - clock) / 1000))
@@ -877,7 +901,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const spot = <PromoSpot qr={activeQr} karaoke={!billboard} still={Boolean(song) || interlude === undefined} />;
 
   return (
-    <div className="board">
+    <div className={`board${singing ? ' board--singing' : ''}`}>
       {!soundOn && <div className="board-sound-layer" onClick={enableSound} aria-label="Activar el sonido" role="button" />}
       <div className="board-stage">
         {/* Title card: CARD_SECONDS on the song that is about to start */}
@@ -931,7 +955,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 key={nowPlaying.id + '_' + nowPlaying.youtubeVideoId + '_' + videoAttempt}
                 ref={playerRef}
                 className="board-video"
-                src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
+                src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
                 title={nowPlaying.title}
                 allow="autoplay; encrypted-media"
                 allowFullScreen
@@ -1029,6 +1053,36 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             <span>MOE TV</span>
           </div>
 
+          {/* Its twin underneath, over the player's controls. The waiting songs
+              roll along it while the column is away. */}
+          <StageBar
+            key={nowPlaying?.id ?? 'tv'}
+            lead={
+              nowPlaying ? (
+                <>
+                  <SingerFace name={nowPlaying.singerName} avatar={nowPlaying.singerAvatar} size={52} />
+                  <div>
+                    <strong>{nowPlaying.singerName || 'Cantante'} · {seatOf(nowPlaying)}</strong>
+                    <span>{cleanSongTitle(nowPlaying.title)}</span>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <strong>Sonando</strong>
+                  <span>{cleanSongTitle((offAir && !resting ? breakVideo?.title : idleVideo?.title) ?? '')}</span>
+                </div>
+              )
+            }
+            roll={
+              singing &&
+              (upcoming.length > 0 ? (
+                upcoming.map((entry, i) => queueCard(entry, i, 44))
+              ) : (
+                <span className="stage-free">¿Quieres cantar? Pide tu canción en moe.clubemkt.digital</span>
+              ))
+            }
+          />
+
           {breakMode && !offAir && (
             <BreakScreen
               invite={spot}
@@ -1100,26 +1154,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           )}
         </div>
 
-        {/* Minimal Bottom Info Strip */}
-        {nowPlaying && (
-          <div className="board-bottom-bar">
-            <div className="board-bottom-left">
-              <img src={data?.logoUrl || logo} alt="MOE TABERNA" className="board-bottom-logo" />
-              <span className="board-bottom-tag">{seatOf(nowPlaying)}</span>
-              <span className="board-bottom-title scroll-text-wrap">
-                <span className="scroll-text">
-                  {nowPlaying.singerName ? `${nowPlaying.singerName} — ` : ''}{cleanSongTitle(nowPlaying.title)}
-                </span>
-              </span>
-            </div>
-
-            <div className="board-bottom-right">
-              <div className="board-bottom-eq">
-                <span /><span /><span /><span />
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* The column beside the stage: La Lista, the break player, the QR.
@@ -1173,30 +1207,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   <p>Sé el primero en pedir canción y abrir el escenario</p>
                 </div>
               ) : (
-                upcoming.map((entry, i) => (
-                  <div className={`board-row rank-${i + 1}`} key={entry.id}>
-                    <div className={`board-row-rank-badge pos-${i + 1}`}>
-                      <span className="rank-num">{i + 1}</span>
-                      {i === 0 && <span className="rank-next-label">SIGUIENTE</span>}
-                    </div>
-                    <div className="board-row-text">
-                      <div className="board-row-name">
-                        <SingerFace name={entry.singerName} avatar={entry.singerAvatar} size={28} />
-                        <span className="singer-label">🎤 {entry.singerName || 'Cantante'}</span>
-                        <span className="table-chip">{seatOf(entry)}</span>
-                        {entry.mode !== 'SOLO' && (
-                          <span className={`board-row-mode ${entry.mode === 'BATTLE' ? 'battle' : 'duo'}`}>
-                            {entry.mode === 'BATTLE' ? '⚔️ BATTLE' : '👥 DÚO'}
-                          </span>
-                        )}
-                      </div>
-                      <div className="board-row-song">🎵 {cleanSongTitle(entry.title)}</div>
-                    </div>
-                    {entry.eta && i !== 0 && (
-                      <span className="board-row-eta">{entry.eta}</span>
-                    )}
-                  </div>
-                ))
+                upcoming.map((entry, i) => queueCard(entry, i, 52))
               )}
             </AutoScrollRows>
           </>
