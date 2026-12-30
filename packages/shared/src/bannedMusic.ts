@@ -15,12 +15,12 @@ const BANNED_TERMS = [
   'bad bunny', 'daddy yankee', 'j balvin', 'maluma', 'karol g', 'ozuna', 'anuel', 'feid', 'don omar',
   'wisin', 'yandel', 'nicky jam', 'rauw alejandro', 'myke towers', 'farruko', 'zion y lennox',
   'zion & lennox', 'becky g', 'sech', 'jhay cortez', 'jhayco', 'eladio carrion', 'ryan castro', 'blessd',
-  'lunay', 'tego calderon', 'ivy queen',
+  'lunay', 'tego calderon', 'ivy queen', 'arcangel', 'chencho', 'de la ghetto', 'quevedo', 'young miko',
   // cumbia bands
   'los angeles azules', 'damas gratis', 'grupo nectar', 'agua marina', 'grupo 5', 'rafaga', 'los palmeras',
   'la nueva luna', 'yerba brava', 'amar azul', 'grupo canaveral', 'aniceto molina', 'celso pina',
   'armonia 10', 'corazon serrano', 'sonora dinamita', 'pibes chorros', 'los mirlos', 'gilda', 'rombai',
-  'marama',
+  'marama', 'la delio valdez', 'ke personajes', 'la konga', "la k'onga",
 ];
 
 const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
