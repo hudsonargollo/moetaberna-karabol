@@ -1,179 +1,62 @@
-import { redis } from '../config/redis.js';
-import { resolveConsecutiveLimit } from '@karaokebo/shared';
+import { MAX_SONGS_IN_A_ROW, planRotation } from '@karaokebo/shared';
+import { prisma } from '../config/db.js';
 
 /**
- * 3.3 Dynamic Density-Based Queue Algorithm.
+ * The running order of a venue: what the lists show and what the stage plays.
  *
- * State lives in Redis (per PRD 4: Redis is the Pub/Sub + fast-mutation
- * backbone; Postgres holds the durable QueueEntry rows). Per venue:
- *   - `pending:{tableId}`   list  — queueEntryIds waiting for that table, in request order
- *   - `tablesWithPending`   set   — tableIds that currently have >=1 pending entry
- *   - `rotation`            list  — round-robin order of tables waiting for their next turn
- *   - `active`              hash  — { tableId, sungInBlock } for the table currently singing
+ * Postgres is the only copy. `position` holds the planned order (0..n-1 over the
+ * PENDING rows) and the next song is always the first of them, so a screen can
+ * never announce one thing and the stage play another.
  */
-export class QueueEngine {
-  constructor(private readonly venueId: string) {}
 
-  private get k() {
-    return {
-      pending: (tableId: string) => `venue:${this.venueId}:pending:${tableId}`,
-      tablesWithPending: `venue:${this.venueId}:tablesWithPending`,
-      rotation: `venue:${this.venueId}:rotation`,
-      active: `venue:${this.venueId}:active`,
-    };
-  }
+/** Songs sung longer ago than this belong to another night. */
+const SAME_NIGHT_MS = 12 * 60 * 60 * 1000;
 
-  /**
-   * Called when a patron adds a song to a table's queue. `head` puts it at the
-   * front of that table's block — what staff use when they slot a request in
-   * ahead of the waiting list instead of at the end.
-   */
-  async enqueue(tableId: string, queueEntryId: string, opts: { head?: boolean } = {}): Promise<void> {
-    if (opts.head) {
-      await redis.lpush(this.k.pending(tableId), queueEntryId);
-    } else {
-      await redis.rpush(this.k.pending(tableId), queueEntryId);
-    }
-    const added = await redis.sadd(this.k.tablesWithPending, tableId);
+const chains = new Map<string, Promise<unknown>>();
 
-    const active = await redis.hgetall(this.k.active);
-    const rotationHasTable = active.tableId === tableId || (await this.isInRotation(tableId));
+/** One at a time per key: two phones asking at once must not interleave. */
+export function inTurn<T>(key: string, work: () => Promise<T>): Promise<T> {
+  const run = (chains.get(key) ?? Promise.resolve()).then(work, work);
+  chains.set(key, run.catch(() => {}));
+  return run;
+}
 
-    // New table joining the density pool — queue it for its turn unless it's already active.
-    if (added === 1 && active.tableId !== tableId && !rotationHasTable) {
-      if (opts.head) await redis.lpush(this.k.rotation, tableId);
-      else await redis.rpush(this.k.rotation, tableId);
-    }
-  }
+/** Re-orders the waiting songs by the two-in-a-row rule and returns them in that order. */
+export function replanQueue(venueId: string) {
+  return inTurn(venueId, async () => {
+    const [waiting, sung] = await Promise.all([
+      prisma.queueEntry.findMany({
+        where: { venueId, status: 'PENDING' },
+        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+        select: { id: true, position: true, tableId: true },
+      }),
+      prisma.queueEntry.findMany({
+        where: {
+          venueId,
+          status: { in: ['PLAYING', 'COMPLETED'] },
+          startedAt: { gt: new Date(Date.now() - SAME_NIGHT_MS) },
+        },
+        orderBy: { startedAt: 'desc' },
+        take: MAX_SONGS_IN_A_ROW,
+        select: { tableId: true },
+      }),
+    ]);
 
-  /** Non-blocking KEYS for this venue's per-table pending lists. */
-  private async pendingKeys(): Promise<string[]> {
-    const pattern = `venue:${this.venueId}:pending:*`;
-    const found: string[] = [];
-    let cursor = '0';
-    do {
-      const [next, batch] = await redis.scan(cursor, 'MATCH', pattern, 'COUNT', 200);
-      cursor = next;
-      found.push(...batch);
-    } while (cursor !== '0');
-    return found;
-  }
+    const planned = planRotation(waiting, sung.map((song) => song.tableId));
+    const writes = planned.flatMap((entry, index) =>
+      entry.position === index ? [] : [prisma.queueEntry.update({ where: { id: entry.id }, data: { position: index } })],
+    );
+    if (writes.length) await prisma.$transaction(writes);
+    return planned.map((entry, index) => ({ ...entry, position: index }));
+  });
+}
 
-  /**
-   * Re-seeds the whole rotation from an explicit song order. The HTTP queue
-   * routes own `position` in Postgres (that is what the board and the app
-   * display), but the stage plays from these Redis lists — so any staff edit
-   * that changes order or table assignment has to rewrite the lists here or
-   * the drag in the panel would be cosmetic.
-   *
-   * `entries` is the pending set in final order; tables keep the order of their
-   * first song in the rotation, which is what "move Mesa 3 up the list" means
-   * to a host. The table currently singing stays out of the rotation (that is
-   * `rotateAway`'s job when its block ends) so it can't get two turns in a row.
-   */
-  async rebuild(entries: { id: string; tableId: string }[], playingTableId: string | null): Promise<void> {
-    const stale = await this.pendingKeys();
-    if (stale.length) await redis.del(...stale);
-    await redis.del(this.k.tablesWithPending, this.k.rotation);
-
-    const seen = new Set<string>();
-    const rotation: string[] = [];
-    for (const entry of entries) {
-      await redis.rpush(this.k.pending(entry.tableId), entry.id);
-      if (!seen.has(entry.tableId)) {
-        seen.add(entry.tableId);
-        if (entry.tableId !== playingTableId) rotation.push(entry.tableId);
-      }
-    }
-
-    if (seen.size) await redis.sadd(this.k.tablesWithPending, ...seen);
-    if (rotation.length) await redis.rpush(this.k.rotation, ...rotation);
-
-    const active = await redis.hgetall(this.k.active);
-    if (!playingTableId) {
-      await redis.del(this.k.active);
-    } else if (active.tableId !== playingTableId) {
-      // The song on stage changed under us (staff swapped the running entry) —
-      // its table owns the slot again, starting a fresh block.
-      await redis.hset(this.k.active, { tableId: playingTableId, sungInBlock: 0 });
-    }
-  }
-
-  private async isInRotation(tableId: string): Promise<boolean> {
-    const rotation = await redis.lrange(this.k.rotation, 0, -1);
-    return rotation.includes(tableId);
-  }
-
-  private async activeTableCount(): Promise<number> {
-    return redis.scard(this.k.tablesWithPending);
-  }
-
-  private async currentLimit(): Promise<number> {
-    return resolveConsecutiveLimit(await this.activeTableCount());
-  }
-
-  /** Activates the next table in rotation if no table is currently singing. */
-  private async ensureActive(): Promise<{ tableId: string; sungInBlock: number } | null> {
-    const active = await redis.hgetall(this.k.active);
-    if (active.tableId) {
-      return { tableId: active.tableId, sungInBlock: Number(active.sungInBlock ?? 0) };
-    }
-    const nextTableId = await redis.lpop(this.k.rotation);
-    if (!nextTableId) return null;
-    await redis.hset(this.k.active, { tableId: nextTableId, sungInBlock: 0 });
-    return { tableId: nextTableId, sungInBlock: 0 };
-  }
-
-  /** Rotates away from the currently active table, re-queuing it if it still has pending songs. */
-  private async rotateAway(tableId: string): Promise<void> {
-    await redis.del(this.k.active);
-    const remaining = await redis.llen(this.k.pending(tableId));
-    if (remaining > 0) {
-      await redis.rpush(this.k.rotation, tableId); // remaining songs saved for their next turn
-    } else {
-      await redis.srem(this.k.tablesWithPending, tableId);
-    }
-  }
-
-  /**
-   * Pops the next queueEntryId to play, or null if the venue queue is empty.
-   * Call `onSongCompleted` after playback finishes to advance the block counter.
-   */
-  async dequeueNext(): Promise<{ tableId: string; queueEntryId: string } | null> {
-    for (let attempts = 0; attempts < 8; attempts++) {
-      const active = await this.ensureActive();
-      if (!active) return null;
-
-      const limit = await this.currentLimit();
-      if (active.sungInBlock >= limit) {
-        await this.rotateAway(active.tableId);
-        continue;
-      }
-
-      const queueEntryId = await redis.lpop(this.k.pending(active.tableId));
-      if (!queueEntryId) {
-        await this.rotateAway(active.tableId);
-        continue;
-      }
-
-      return { tableId: active.tableId, queueEntryId };
-    }
-    return null;
-  }
-
-  /** Called when the currently playing song finishes (naturally or via venue skip). */
-  async onSongCompleted(tableId: string): Promise<void> {
-    const active = await redis.hgetall(this.k.active);
-    if (active.tableId !== tableId) return;
-
-    const sungInBlock = Number(active.sungInBlock ?? 0) + 1;
-    const limit = await this.currentLimit();
-    const stillHasPending = (await redis.llen(this.k.pending(tableId))) > 0;
-
-    if (sungInBlock >= limit || !stillHasPending) {
-      await this.rotateAway(tableId);
-    } else {
-      await redis.hset(this.k.active, { tableId, sungInBlock });
-    }
-  }
+/** Where a new request goes before planning: behind everything waiting, or ahead of it. */
+export async function newPosition(venueId: string, opts: { head?: boolean } = {}): Promise<number> {
+  const edge = await prisma.queueEntry.aggregate({
+    where: { venueId, status: 'PENDING' },
+    _min: { position: true },
+    _max: { position: true },
+  });
+  return opts.head ? (edge._min.position ?? 0) - 1 : (edge._max.position ?? -1) + 1;
 }

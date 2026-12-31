@@ -9,7 +9,7 @@ import { tenantRedis } from '../services/tenantRedis.js';
 import { env } from '../config/env.js';
 import { redis, RedisKeys } from '../config/redis.js';
 import { requireAuth, requireRole, signBoardToken, optionalAuth } from '../middleware/auth.js';
-import { QueueEngine } from '../services/queueEngine.js';
+import { inTurn, newPosition, replanQueue } from '../services/queueEngine.js';
 import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke, isBannedVideo, isKaraokeVideo } from '../services/youtubeClient.js';
 import { NIGHT_CODE_MESSAGE, hasNightAccess } from '../services/nightCode.js';
 import { currentInterlude } from '../services/interlude.js';
@@ -54,10 +54,13 @@ async function resolveBoardTenant(venueIdentifier?: string) {
 
 /** Marks an entry as playing and tells every device in the venue. */
 async function startEntry(venueId: string, queueEntryId: string) {
-  const entry = await prisma.queueEntry.update({
-    where: { id: queueEntryId },
+  // Two screens can ask for the next song at once; only one of them starts it.
+  const claimed = await prisma.queueEntry.updateMany({
+    where: { id: queueEntryId, status: 'PENDING' },
     data: { status: 'PLAYING', startedAt: new Date() },
   });
+  if (!claimed.count) return null;
+  const entry = await prisma.queueEntry.findUniqueOrThrow({ where: { id: queueEntryId } });
   // No ballot here: the room votes on a song once it has heard the whole thing,
   // which is what scheduleVoteClose announces when the entry completes.
   getIo().to(venueRoom(venueId)).emit(SocketEvent.NOW_PLAYING, entry);
@@ -86,9 +89,7 @@ async function closeStalePlaying(venueId: string) {
 }
 
 /**
- * Pops the density rotation and starts the next entry, or returns null when the
- * venue queue is empty.
- *
+ * Starts the first song of the planned list, or returns null when there is none. *
  * `holdForVotes` keeps the stage dark while a ballot is still open — the gap
  * between songs is the voting window, so the next singer waits for it rather than
  * walking on mid-tap. Staff advance without the flag on purpose: "Play next" from
@@ -99,7 +100,6 @@ async function closeStalePlaying(venueId: string) {
  */
 export async function advanceVenue(
   venueId: string,
-  engine = new QueueEngine(venueId),
   opts: { holdForVotes?: boolean; auto?: boolean } = {},
 ) {
   if ((opts.auto || opts.holdForVotes) && (await screenModeFor(venueId)).mode === 'billboard') return null;
@@ -111,35 +111,20 @@ export async function advanceVenue(
     });
     if (held) return null;
   }
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const next = await engine.dequeueNext();
-    if (!next) break;
-    // The rotation lives in Redis and the row lives in Postgres, so an entry can
-    // leave the list (staff removed it, it finished, it was skipped) while its id
-    // still waits in a table's pending queue. Never put a dead row back on stage;
-    // rebuild the rotation from what is actually pending and look again.
-    const fresh = await prisma.queueEntry.findUnique({
-      where: { id: next.queueEntryId },
-      select: { id: true, status: true, title: true },
-    });
-    // A song queued before the house rule is skipped, never staged.
-    if (fresh?.status === 'PENDING') {
-      if (!isBannedMusic(fresh.title)) return startEntry(venueId, fresh.id);
-      await prisma.queueEntry.update({ where: { id: fresh.id }, data: { status: 'SKIPPED' } });
+  return inTurn(`stage:${venueId}`, async () => {
+    // Several screens ask at once: an automatic advance never adds a second singer.
+    if ((opts.auto || opts.holdForVotes) && (await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' }, select: { id: true } }))) {
+      return null;
     }
-    await resyncQueue(venueId);
-  }
-
-  const pendingPg = await prisma.queueEntry.findMany({
-    where: { venueId, status: 'PENDING' },
-    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-    select: { id: true, title: true },
+    for (const entry of await replanQueue(venueId)) {
+      const fresh = await prisma.queueEntry.findUnique({ where: { id: entry.id }, select: { status: true, title: true } });
+      if (fresh?.status !== 'PENDING') continue;
+      // A song queued before the house rule is skipped, never staged.
+      if (!isBannedMusic(fresh.title)) return startEntry(venueId, entry.id);
+      await prisma.queueEntry.update({ where: { id: entry.id }, data: { status: 'SKIPPED' } });
+    }
+    return null;
   });
-  for (const entry of pendingPg) {
-    if (!isBannedMusic(entry.title)) return startEntry(venueId, entry.id);
-    await prisma.queueEntry.update({ where: { id: entry.id }, data: { status: 'SKIPPED' } });
-  }
-  return null;
 }
 
 const requestSchema = z.object({
@@ -278,21 +263,20 @@ export async function addToQueue(song: {
   partnerId?: string;
   partnerName?: string;
 }) {
-  const { venueId, tableId } = song;
-  const position = await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
-  const entry = await prisma.queueEntry.create({
+  const { venueId } = song;
+  const position = await newPosition(venueId);
+  const created = await prisma.queueEntry.create({
     data: { ...song, title: cleanSongTitle(song.title), position },
   });
-
-  const engine = new QueueEngine(venueId);
-  await engine.enqueue(tableId, entry.id);
+  await replanQueue(venueId);
+  const entry = await prisma.queueEntry.findUniqueOrThrow({ where: { id: created.id } });
   await cache(venueId).set(`venue:${venueId}:cooldown:${song.youtubeVideoId}`, '1', 'EX', 1800);
   getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { added: entry });
 
   // Nobody needs to be at the panel for the first song of the night: if nothing
   // is playing, the rotation starts right away. A ballot still open holds it.
   const alreadyPlaying = await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' } });
-  if (!alreadyPlaying) await advanceVenue(venueId, engine, { holdForVotes: true });
+  if (!alreadyPlaying) await advanceVenue(venueId, { holdForVotes: true });
   return entry;
 }
 
@@ -369,11 +353,9 @@ queueRouter.post(
       data: { status: 'SKIPPED' },
     });
 
-    const engine = new QueueEngine(venueId);
-    await engine.onSongCompleted(entry.tableId);
     getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId, errorCode });
 
-    const next = await advanceVenue(venueId, engine, { auto: true });
+    const next = await advanceVenue(venueId, { auto: true });
     return res.json({ fallbackFound: false, skipped, next });
   },
 );
@@ -412,7 +394,7 @@ queueRouter.get(
         where: { venueId, status: 'PENDING' },
       });
       if (hasPending) {
-        await advanceVenue(venueId, new QueueEngine(venueId), { holdForVotes: true });
+        await advanceVenue(venueId, { holdForVotes: true });
       }
     }
 
@@ -506,7 +488,7 @@ queueRouter.get(
         where: { venueId, status: 'PENDING' },
       });
       if (hasPending) {
-        await advanceVenue(venueId, new QueueEngine(venueId), { holdForVotes: true });
+        await advanceVenue(venueId, { holdForVotes: true });
       }
     }
 
@@ -664,13 +646,12 @@ queueRouter.post(
         where: { id: currentPlaying.id },
         data: { status: 'COMPLETED', completedAt: new Date() },
       });
-      await new QueueEngine(venueId).onSongCompleted(currentPlaying.tableId);
+      await replanQueue(venueId);
       const votingClosesAt = await scheduleVoteClose(currentPlaying.id);
       getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { completed, votingClosesAt });
     }
 
-    const engine = new QueueEngine(venueId);
-    const next = await advanceVenue(venueId, engine, { holdForVotes: true });
+    const next = await advanceVenue(venueId, { holdForVotes: true });
     return res.json({ completed: currentPlaying?.id, next: next?.id });
   },
 );
@@ -737,7 +718,7 @@ queueRouter.post(
       data: { status: 'COMPLETED', completedAt: new Date() },
     });
 
-    await new QueueEngine(venueId).onSongCompleted(entry.tableId);
+    await replanQueue(venueId);
     const votingClosesAt = await scheduleVoteClose(entry.id);
     getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { completed: entry, votingClosesAt });
 
@@ -770,12 +751,11 @@ queueRouter.post(
       data: { status: 'COMPLETED', completedAt: new Date() },
     });
 
-    const engine = new QueueEngine(venueId);
-    await engine.onSongCompleted(completed.tableId);
+    await replanQueue(venueId);
     const votingClosesAt = await scheduleVoteClose(completed.id);
     getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { completed, votingClosesAt });
 
-    const next = await advanceVenue(venueId, engine, { holdForVotes: true });
+    const next = await advanceVenue(venueId, { holdForVotes: true });
     return res.json({ completed: { ...completed, votingClosesAt }, next });
   },
 );
@@ -799,10 +779,7 @@ queueRouter.post(
       data: { status: 'SKIPPED' },
     });
 
-    await new QueueEngine(venueId).onSongCompleted(entry.tableId);
-    // Skipping a song that had not sung yet has to pull it out of the rotation
-    // too, or dequeueNext would still hand the stage to a row staff just removed.
-    if (found.status === 'PENDING') await resyncQueue(venueId);
+    await replanQueue(venueId);
     getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId });
 
     return res.json(entry);
@@ -817,12 +794,9 @@ queueRouter.post(
 // fix a title or swap the video, drag the running order, move a song to another
 // table or another singer, and take a song out.
 //
-// Two invariants every route below keeps:
-//   1. `position` in Postgres is contiguous 0..n-1 over the PENDING set, which
-//      is what the board, the app and the ETAs all sort by.
-//   2. The Redis density rotation is rebuilt from that order, because the stage
-//      plays from Redis, not from `position` — without the rebuild a drag in the
-//      panel would only look like it worked.
+// Every route below ends by re-planning: `position` is the order the lists show
+// and the stage plays, so a drag or a move lands where the two-in-a-row rule
+// allows it, and the panel shows that result.
 // ---------------------------------------------------------------------------
 
 const staffQueueScope: RequestHandler[] = [
@@ -852,34 +826,6 @@ function extractVideoId(input: string): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Rewrites `position` to match the PENDING order and re-seeds the Redis
- * rotation from it. Returns the list in its final order.
- */
-async function resyncQueue(venueId: string) {
-  const ordered = await prisma.queueEntry.findMany({
-    where: { venueId, status: 'PENDING' },
-    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-    select: { id: true, position: true, tableId: true },
-  });
-
-  const writes = ordered
-    .map((entry, index) =>
-      entry.position === index ? null : prisma.queueEntry.update({ where: { id: entry.id }, data: { position: index } }),
-    )
-    .filter((w): w is NonNullable<typeof w> => w !== null);
-  if (writes.length) await prisma.$transaction(writes);
-
-  const playing = await prisma.queueEntry.findFirst({
-    where: { venueId, status: 'PLAYING' },
-    orderBy: { startedAt: 'asc' },
-    select: { tableId: true },
-  });
-  await new QueueEngine(venueId).rebuild(ordered, playing?.tableId ?? null);
-
-  return ordered.map((entry, index) => ({ ...entry, position: index }));
 }
 
 /** Staff name a singer who has no login: reuse tonight's row, else mint a patron. */
@@ -1046,25 +992,19 @@ queueRouter.post('/:tenantId/entries', ...staffQueueScope, async (req, res) => {
   if (await isBannedVideo(youtubeVideoId, title)) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
   if (!(await isKaraokeVideo(youtubeVideoId))) return res.status(422).json({ error: NOT_KARAOKE_MESSAGE });
 
-  // `head` sorts ahead of everything queued: the lowest position minus one.
-  // resyncQueue() turns that into a clean 0..n-1 right after.
-  const top = await prisma.queueEntry.findFirst({
-    where: { venueId, status: 'PENDING' },
-    orderBy: { position: 'asc' },
-    select: { position: true },
-  });
-  const position = head ? Math.max(-1, (top?.position ?? 0) - 1) : await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
+  // `head` puts the song's table first in the turns that follow.
+  const position = await newPosition(venueId, { head });
 
   const entry = await prisma.queueEntry.create({
     data: { venueId, tableId: table.id, requestedById: singer.userId, youtubeVideoId, title: cleanSongTitle(title), mode, position },
   });
 
   await cache(venueId).set(`venue:${venueId}:cooldown:${youtubeVideoId}`, '1', 'EX', 1800);
-  await resyncQueue(venueId);
+  await replanQueue(venueId);
   getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { added: entry });
 
-  // Answer with the row as it sits after the renumber, so a head insert reports
-  // position 0 rather than the sort key it was created with.
+  // Answer with the row as it sits in the planned list, not the sort key it was
+  // created with.
   const settled = await prisma.queueEntry.findUnique({ where: { id: entry.id } });
   return res.status(201).json(settled ?? entry);
 });
@@ -1160,9 +1100,8 @@ queueRouter.post('/:tenantId/reorder', ...staffQueueScope, async (req, res) => {
       )
       .filter((w): w is NonNullable<typeof w> => w !== null),
   );
-  // resync flattens to 0..n-1 (dropping rows that finished mid-drag) and
-  // rewrites the Redis rotation to match what the host just arranged.
-  const order = await resyncQueue(venueId);
+  // The drag sets whose turn comes first and each table's own order.
+  const order = await replanQueue(venueId);
 
   getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { reordered: order.map((e) => e.id) });
   return res.json({ order });
@@ -1212,7 +1151,7 @@ queueRouter.post('/:tenantId/assign', ...staffQueueScope, async (req, res) => {
   });
 
   // A new table means a new slot in the density rotation.
-  await resyncQueue(venueId);
+  await replanQueue(venueId);
   getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { updated });
   return res.json(updated);
 });
@@ -1228,7 +1167,7 @@ queueRouter.delete('/:tenantId/entries/:queueEntryId', ...staffQueueScope, async
   if (entry.status !== 'PENDING') return res.json(entry);
 
   const removed = await prisma.queueEntry.update({ where: { id: entry.id }, data: { status: 'SKIPPED' } });
-  await resyncQueue(venueId);
+  await replanQueue(venueId);
   getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId: entry.id, removed: true });
 
   return res.json(removed);
