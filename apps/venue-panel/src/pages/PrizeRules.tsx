@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Pause, Pencil, Play, Plus, Save } from 'lucide-react';
-import { DEFAULT_PRIZE, type PrizeGoal } from '@karaokebo/shared';
-import { api, type PrizeRule, type PrizeSettings } from '../lib/api';
+import { Pause, Pencil, Play, Plus, Save, Trash2 } from 'lucide-react';
+import { DEFAULT_PRIZE, MIN_VOTERS_FOR_REWARD, type PrizeGoal } from '@karaokebo/shared';
+import { api, type PrizeRule, type PrizeSettings, type TierDiscount } from '../lib/api';
 
 type Draft = Omit<PrizeRule, 'id'> & { id?: string };
 
@@ -12,12 +12,17 @@ const goalText = (r: PrizeRule) =>
     ? `${r.goalValue} ${r.goalValue === 1 ? 'canción cantada' : 'canciones cantadas'}`
     : `${r.goalValue} puntos de premio`;
 
+const TIER_NAME: Record<TierDiscount['tier'], string> = { GOLD: 'Oro', SILVER: 'Plata', BRONZE: 'Bronce' };
+// The score is the 1-5 vote average stretched to 0-100 (shared/voting.ts).
+const stars = (score: number) => (1 + score / 25).toFixed(1);
+
 const reason = (err: unknown) => (err instanceof Error ? err.message.replace(/^\d+ · /, '') : 'No se pudo guardar');
 
 /** What singing earns at this venue. Staff read it; the admin edits it. */
 export function PrizeRules({ venueId, canEdit }: { venueId: string; canEdit: boolean }) {
   const [rules, setRules] = useState<PrizeRule[] | null>(null);
   const [settings, setSettings] = useState<PrizeSettings | null>(null);
+  const [discounts, setDiscounts] = useState<TierDiscount[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
@@ -26,6 +31,7 @@ export function PrizeRules({ venueId, canEdit }: { venueId: string; canEdit: boo
     const data = await api.prizeRules(venueId);
     setRules(data.rules);
     setSettings(data.settings);
+    setDiscounts(data.discounts);
   }
 
   useEffect(() => {
@@ -55,6 +61,18 @@ export function PrizeRules({ venueId, canEdit }: { venueId: string; canEdit: boo
       'Premio guardado',
     );
     if (ok) setDraft(null);
+  }
+
+  function removeRule(rule: PrizeRule) {
+    const question = `¿Borrar el premio "${rule.name}"?\nNadie podrá ganarlo de nuevo. Los canjes ya ganados siguen valiendo y quedan en el historial.\nNo se puede deshacer.`;
+    if (!window.confirm(question)) return;
+    if (draft?.id === rule.id) setDraft(null);
+    run(() => api.deletePrizeRule(rule.id), 'Premio borrado');
+  }
+
+  function removeDiscount(d: TierDiscount) {
+    const question = `¿Borrar el descuento ${TIER_NAME[d.tier]} (${d.percent}%)?\nLas canciones dejan de generarlo. Los códigos ya entregados siguen valiendo.`;
+    if (window.confirm(question)) run(() => api.offerTierDiscount(venueId, d.tier, false), 'Descuento borrado');
   }
 
   function saveSettings(e: FormEvent) {
@@ -99,6 +117,9 @@ export function PrizeRules({ venueId, canEdit }: { venueId: string; canEdit: boo
                 }
               >
                 {rule.active ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />} {rule.active ? 'Pausar' : 'Activar'}
+              </button>
+              <button className="btn btn-ghost btn-danger" aria-label={`Borrar premio ${rule.name}`} onClick={() => removeRule(rule)}>
+                <Trash2 aria-hidden="true" /> Borrar
               </button>
             </>
           )}
@@ -159,6 +180,44 @@ export function PrizeRules({ venueId, canEdit }: { venueId: string; canEdit: boo
             </button>
           </div>
         </form>
+      )}
+
+      {discounts.length > 0 && (
+        <>
+          <h3 className="prize-subhead">Descuentos por votos</h3>
+          <p className="page-sub">
+            Salen solos cuando una canción recibe {MIN_VOTERS_FOR_REWARD} votos o más con buena nota. No tienen límite por noche.
+          </p>
+          {discounts.map((d) => (
+            <div key={d.tier} className="card prize-rule">
+              <div className="prize-rule-text">
+                <strong>
+                  {TIER_NAME[d.tier]} · {d.percent ? `${d.percent}% de descuento` : 'borrado'}
+                </strong>
+                <span>Desde {stars(d.minScore)} estrellas de promedio</span>
+              </div>
+              <span className="pill">{d.percent ? 'Activo' : 'Borrado'}</span>
+              {canEdit &&
+                (d.percent ? (
+                  <button
+                    className="btn btn-ghost btn-danger"
+                    aria-label={`Borrar descuento ${TIER_NAME[d.tier]}`}
+                    onClick={() => removeDiscount(d)}
+                  >
+                    <Trash2 aria-hidden="true" /> Borrar
+                  </button>
+                ) : (
+                  <button
+                    className="btn btn-ghost"
+                    aria-label={`Volver a ofrecer el descuento ${TIER_NAME[d.tier]}`}
+                    onClick={() => run(() => api.offerTierDiscount(venueId, d.tier, true), 'Descuento activado')}
+                  >
+                    <Plus aria-hidden="true" /> Volver a ofrecer
+                  </button>
+                ))}
+            </div>
+          ))}
+        </>
       )}
 
       {canEdit && settings && (

@@ -96,6 +96,12 @@ export interface PrizeRule {
   active: boolean;
 }
 
+export interface TierDiscount {
+  tier: RewardRedemption['tier'];
+  percent: number; // 0: deleted
+  minScore: number;
+}
+
 export interface PrizeSettings {
   pointsPerSong: number;
   pointsPerVote: number;
@@ -406,11 +412,14 @@ export const api = {
 
   // --- premios: what singing earns, edited by the venue ---
   prizeRules: (venueId: string) =>
-    request<{ settings: PrizeSettings; rules: PrizeRule[] }>(`/prizes/venue/${encodeURIComponent(venueId)}`),
+    request<{ settings: PrizeSettings; rules: PrizeRule[]; discounts: TierDiscount[] }>(`/prizes/venue/${encodeURIComponent(venueId)}`),
   createPrizeRule: (venueId: string, payload: Omit<PrizeRule, 'id'>) =>
     request<PrizeRule>(`/prizes/venue/${encodeURIComponent(venueId)}/rules`, { method: 'POST', body: JSON.stringify(payload) }),
   updatePrizeRule: (ruleId: string, payload: Partial<Omit<PrizeRule, 'id' | 'goalType'>>) =>
     request<PrizeRule>(`/prizes/rules/${encodeURIComponent(ruleId)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deletePrizeRule: (ruleId: string) => request<void>(`/prizes/rules/${encodeURIComponent(ruleId)}`, { method: 'DELETE' }),
+  offerTierDiscount: (venueId: string, tier: TierDiscount['tier'], offered: boolean) =>
+    request<void>(`/prizes/venue/${encodeURIComponent(venueId)}/discounts/${tier}`, { method: 'PATCH', body: JSON.stringify({ offered }) }),
   savePrizeSettings: (venueId: string, payload: PrizeSettings) =>
     request<PrizeSettings>(`/prizes/venue/${encodeURIComponent(venueId)}/settings`, { method: 'PATCH', body: JSON.stringify(payload) }),
   updateVenueRewardRules: (venueId: string, rules: any) =>

@@ -39,6 +39,7 @@ export async function issueRewardForScore(scoreId: string): Promise<{ qrCode: st
   if (!tier) return null;
 
   const discountPercent = DISCOUNT_BY_TIER(venue)[tier];
+  if (discountPercent <= 0) return null; // the venue deleted this tier's discount
   const qrCode = randomBytes(16).toString('hex');
   const posDiscountId = await resolvePosDiscountId(venue, tier, discountPercent);
 
