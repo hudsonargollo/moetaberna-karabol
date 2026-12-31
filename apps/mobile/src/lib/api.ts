@@ -4,6 +4,12 @@ import { API_URL } from './config';
 import { authStore } from './authStore';
 import { nightCodeStore } from './nightCode';
 
+// The app registers what to do when this phone's login turns out to be dead.
+let onSignedOut = () => {};
+export const setSignedOutHandler = (handler: () => void) => {
+  onSignedOut = handler;
+};
+
 async function request<T>(
   path: string,
   options: RequestInit = {},
@@ -26,6 +32,8 @@ async function request<T>(
   // erase the seat they joined tonight.
   if (res.status === 401 && token && !meta.retried && !meta.anonymous && !path.startsWith('/auth/')) {
     await authStore.clear();
+    // Without this the screen stays up and every tap fails with "Missing bearer token".
+    onSignedOut();
     return request<T>(path, options, { ...meta, retried: true });
   }
   // The first song of the night needs the code on the bar's TV: ask for it, then
