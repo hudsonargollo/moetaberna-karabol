@@ -248,6 +248,7 @@
 .app-shell .prize-rules > .card { justify-self: stretch; margin: 0; }
 .app-shell .prize-rules h2 { font-size: var(--text-heading); margin: 0; }
 .app-shell .prize-rules .page-sub { margin: 0; }
+.app-shell .prize-subhead { font-size: var(--text-body, 1rem); margin: var(--space-4) 0 0; }
 .app-shell .prize-rule { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .app-shell .prize-rule-text { flex: 1; min-width: 200px; display: grid; }
 .app-shell .prize-rule-text span { color: var(--ink-soft); }

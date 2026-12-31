@@ -49,7 +49,7 @@ export async function awardPrizes(userId: string, venueId: string): Promise<Priz
       select: { pointsPerSong: true, pointsPerVote: true, prizeMinSongSeconds: true },
     }),
     prisma.user.findUnique({ where: { id: userId }, select: { email: true, phone: true } }),
-    prisma.prizeRule.findMany({ where: { venueId, active: true }, orderBy: { createdAt: 'asc' } }),
+    prisma.prizeRule.findMany({ where: { venueId, active: true, deletedAt: null }, orderBy: { createdAt: 'asc' } }),
   ]);
   if (!venue || !user) return [];
 

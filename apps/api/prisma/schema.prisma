@@ -390,6 +390,9 @@ model PrizeRule {
   active       Boolean   @default(true)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+  // Deleted by staff: never offered again. The row stays for the claims already issued.
+  deletedAt    DateTime?
+  deletedById  String?
 
   claims PrizeClaim[]
 
