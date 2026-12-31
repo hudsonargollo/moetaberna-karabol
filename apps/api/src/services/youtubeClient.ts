@@ -348,7 +348,9 @@ export async function findAlternativeKaraoke(
 
   // 2. One live search: each costs one of the day's searches
   const results = await searchKaraoke(query);
-  return results.find((item) => !normExcluded.has(item.youtubeVideoId)) ?? null;
+  const fresh = results.filter((item) => !normExcluded.has(item.youtubeVideoId));
+  const verdicts = await checkPlayability(fresh.map((item) => item.youtubeVideoId));
+  return fresh.find((item) => verdicts[item.youtubeVideoId]?.playable) ?? null;
 }
 
 export interface VideoRef {

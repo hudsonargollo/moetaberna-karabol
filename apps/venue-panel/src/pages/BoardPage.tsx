@@ -540,7 +540,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       const res = await fetch(`${API_URL}/queue/${selectedVenue}/report-playback-error`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ queueEntryId: nowPlayingRef.current.id, errorCode }),
+        body: JSON.stringify({
+          queueEntryId: nowPlayingRef.current.id,
+          youtubeVideoId: nowPlayingRef.current.youtubeVideoId,
+          errorCode,
+        }),
       });
 
       if (res.ok) {
