@@ -252,3 +252,13 @@
 .app-shell .prize-rule-text { flex: 1; min-width: 200px; display: grid; }
 .app-shell .prize-rule-text span { color: var(--ink-soft); }
 .app-shell .prize-actions { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: var(--space-3); }
+
+/* ---- canjes list ---- */
+.app-shell .canjes h2 { font-size: var(--text-heading); margin: var(--space-6) 0 var(--space-3); }
+.app-shell .canje-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.app-shell .canje-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.app-shell .canje-main { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.app-shell .canje-main span { color: var(--ink-soft); font-size: 0.875rem; }
+.app-shell .canje-list li.is-deleted { border-style: dashed; background: transparent; }
+.app-shell .canje-list li.is-deleted strong { text-decoration: line-through; color: var(--ink-soft); }
+.app-shell .canje-list button.btn { flex: none; min-height: 44px; }

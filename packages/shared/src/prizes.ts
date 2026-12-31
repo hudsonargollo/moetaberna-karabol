@@ -23,6 +23,8 @@ export interface PrizeProgress {
   nightlyLimit: number;
   /** Already earned as many as tonight allows. */
   doneTonight: boolean;
+  /** Staff deleted a claim tonight: the songs are back, no new one until tomorrow. */
+  heldTonight?: boolean;
 }
 
 export function prizeProgressText(p: Pick<PrizeProgress, 'current' | 'goalValue' | 'goalType'>): string {

@@ -66,13 +66,17 @@ async function settle(rule: PrizeRule, userId: string, total: number, canEarn: b
   const night = barNight().key;
   const claims = await prisma.prizeClaim.findMany({
     where: { ruleId: rule.id, userId },
-    select: { seq: true, spent: true, night: true },
+    select: { seq: true, spent: true, night: true, deletedAt: true },
   });
-  let spent = claims.reduce((sum, c) => sum + c.spent, 0);
-  let tonight = claims.filter((c) => c.night === night).length;
+  // A deleted claim gives back what it spent, simply by not being counted.
+  const live = claims.filter((c) => !c.deletedAt);
+  let spent = live.reduce((sum, c) => sum + c.spent, 0);
+  let tonight = live.filter((c) => c.night === night).length;
+  // Without this the returned songs would mint the same prize again seconds later.
+  const held = claims.some((c) => c.deletedAt && barNight(c.deletedAt).key === night);
   let seq = claims.reduce((max, c) => Math.max(max, c.seq), 0);
 
-  while (canEarn && tonight < rule.nightlyLimit && total - spent >= rule.goalValue) {
+  while (canEarn && !held && tonight < rule.nightlyLimit && total - spent >= rule.goalValue) {
     try {
       await prisma.prizeClaim.create({
         data: {
@@ -102,6 +106,7 @@ async function settle(rule: PrizeRule, userId: string, total: number, canEarn: b
     current: Math.min(rule.goalValue, Math.max(0, total - spent)),
     nightlyLimit: rule.nightlyLimit,
     doneTonight: tonight >= rule.nightlyLimit,
+    heldTonight: held,
   };
 }
 
@@ -114,7 +119,7 @@ export async function awardPrizesQuietly(userId: string, venueId: string): Promi
   }
 }
 
-export type RedeemResult = 'ok' | 'used' | 'nightly-limit';
+export type RedeemResult = 'ok' | 'used' | 'deleted' | 'nightly-limit';
 
 /** Marks a claim used, once. The nightly limit holds here too, so saved-up prizes cannot all be drunk at once. */
 export async function redeemClaim(claimId: string, staffId: string): Promise<RedeemResult> {
@@ -124,9 +129,10 @@ export async function redeemClaim(claimId: string, staffId: string): Promise<Red
       return await prisma.$transaction(
         async (tx) => {
           const claim = await tx.prizeClaim.findUniqueOrThrow({ where: { id: claimId }, include: { rule: true } });
+          if (claim.deletedAt) return 'deleted' as const;
           if (claim.redeemedAt) return 'used' as const;
           const tonight = await tx.prizeClaim.count({
-            where: { ruleId: claim.ruleId, userId: claim.userId, redeemedNight: night },
+            where: { ruleId: claim.ruleId, userId: claim.userId, redeemedNight: night, deletedAt: null },
           });
           if (tonight >= claim.rule.nightlyLimit) return 'nightly-limit' as const;
           await tx.prizeClaim.update({

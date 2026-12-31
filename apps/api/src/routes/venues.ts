@@ -398,7 +398,7 @@ venuesRouter.get('/:id/customers/:userId', requireAuth, async (req, res) => {
     }),
     prisma.performanceVote.count({ where: { voterId: userId, queueEntry: { venueId: venue.id } } }),
     prisma.rewardRedemption.findMany({
-      where: { userId, score: { queueEntry: { venueId: venue.id } } },
+      where: { userId, deletedAt: null, score: { queueEntry: { venueId: venue.id } } },
       select: { id: true, tier: true, discountPercent: true, createdAt: true, redeemedAt: true },
       orderBy: { createdAt: 'desc' },
     }),

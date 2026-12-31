@@ -153,8 +153,44 @@ async function run() {
   const reward = await issueRewardForScore(score.id);
   assert(reward?.tier === 'GOLD', 'the discount engine still issues its reward');
 
+  console.log('\n10. Deleting a canje: staff only, once, songs come back, who and when kept');
+  const del = (kind, id, token) => call('DELETE', `/wallet/canjes/${kind}/${id}`, token);
+  const list = async (token, q = '') => call('GET', `/wallet/venue/${venue.id}/canjes${q}`, token);
+  const drinker = await mk('drinker');
+  const beer = (await call('POST', rulesPath, adminT, { name: 'Pinta', goalType: 'SONGS', goalValue: 2, nightlyLimit: 3 })).body;
+  for (let i = 0; i < 3; i++) await song(drinker.id, 'COMPLETED', 200);
+  const drinkerT = sign(drinker);
+  const mine = async () => (await prizes(drinkerT));
+  const claim = (await mine()).claims.find((c) => c.prizeName === 'Pinta');
+  assert(claim && of(await mine(), beer.id).current === 1, 'earns it with 2 of 3 songs');
+  await call('POST', `/wallet/redeem/${claim.qrCode}`, barT);
+  assert((await del('prize', claim.id)).status === 401, 'no token: refused');
+  assert((await del('prize', claim.id, drinkerT)).status === 403, 'the patron cannot delete');
+  assert((await del('prize', claim.id, strangerT)).status === 404, 'another venue cannot delete');
+  assert((await list(drinkerT)).status === 403 && (await list(strangerT)).status === 403, 'nor list them');
+  const both = await Promise.all([del('prize', claim.id, barT), del('prize', claim.id, adminT)]);
+  assert(both.map((r) => r.status).sort().join() === '204,409', 'two deletes at once: one wins');
+  const after = await mine();
+  assert(!after.claims.some((c) => c.prizeName === 'Pinta'), 'gone from the wallet and not minted again tonight');
+  assert(of(after, beer.id).current === 2 && of(after, beer.id).heldTonight, 'the songs are back (full bar, held until tomorrow)');
+  assert((await call('GET', `/wallet/verify/${claim.qrCode}`, barT)).status === 404, 'its code is dead');
+  assert((await call('POST', `/wallet/redeem/${claim.qrCode}`, barT)).status === 404, 'and cannot be redeemed');
+  const row = (await list(barT, `?userId=${drinker.id}`)).body.find((r) => r.id === claim.id);
+  assert(row.deletedAt && ['barman', 'admin'].includes(row.deletedBy) && row.spent === 2, 'who and when are recorded');
+  await prisma.prizeClaim.update({ where: { id: claim.id }, data: { deletedAt: new Date(Date.now() - 3 * 86_400_000) } });
+  const later = await mine();
+  assert(later.claims.filter((c) => c.prizeName === 'Pinta').length === 1 && of(later, beer.id).current === 1, 'another night the returned songs earn it again, once');
+
+  const reward2 = await prisma.rewardRedemption.findUnique({ where: { qrCode: reward.qrCode } });
+  assert((await list(barT)).body.some((r) => r.id === reward2.id && r.kind === 'discount'), 'discounts are listed');
+  assert((await del('discount', reward2.id, strangerT)).status === 404, 'another venue cannot delete a discount');
+  assert((await del('discount', reward2.id, barT)).status === 204 && (await del('discount', reward2.id, barT)).status === 409, 'staff delete it, once');
+  assert((await call('GET', '/wallet', sign(live))).body.every((r) => r.id !== reward2.id), 'gone from the wallet');
+  assert((await call('POST', `/wallet/redeem/${reward.qrCode}`, barT)).status === 404, 'and cannot be redeemed');
+  assert((await del('other', claim.id, barT)).status === 404, 'unknown kind is 404');
+
   // Cleanup
-  const users = [admin, barman, stranger, singer, voter, guest, live, fan].map((u) => u.id);
+  const users = [admin, barman, stranger, singer, voter, guest, live, fan, drinker].map((u) => u.id);
   await prisma.prizeClaim.deleteMany({ where: { userId: { in: users } } });
   await prisma.prizeRule.deleteMany({ where: { venueId: venue.id } });
   await prisma.rewardRedemption.deleteMany({ where: { userId: { in: users } } });

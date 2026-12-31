@@ -6,7 +6,13 @@ import { colors, radius, spacing } from '../theme';
 /** One line of "how far to the next prize": name, count and a bar. */
 export function PrizeMeter({ prize, note }: { prize: PrizeProgress; note?: string }) {
   const done = prize.doneTonight;
-  const text = note ?? (done ? 'Ya ganaste el de hoy. Sigues sumando.' : prizeProgressText(prize));
+  const text =
+    note ??
+    (prize.heldTonight
+      ? 'El bar borró un canje. Lo que sumaste sigue contando desde mañana.'
+      : done
+        ? 'Ya ganaste el de hoy. Sigues sumando.'
+        : prizeProgressText(prize));
   return (
     <View style={styles.meter}>
       <Text style={styles.name} numberOfLines={1}>🍺 {prize.name}</Text>
