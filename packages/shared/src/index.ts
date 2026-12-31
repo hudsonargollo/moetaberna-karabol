@@ -7,3 +7,4 @@ export * from './interlude.js';
 export * from './bannedMusic.js';
 export * from './socketEvents.js';
 export * from './tokens.js';
+export * from './karaoke.js';

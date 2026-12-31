@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import jwt from 'jsonwebtoken';
-import { BANNED_MUSIC_MESSAGE, SocketEvent, cleanSongTitle, isBannedMusic, isBattle, stageName } from '@karaokebo/shared';
+import { BANNED_MUSIC_MESSAGE, SocketEvent, cleanSongTitle, isBannedMusic, isBattle, stageName, NOT_KARAOKE_MESSAGE } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middleware/tenant.js';
 import { tenantRedis } from '../services/tenantRedis.js';
@@ -10,7 +10,7 @@ import { env } from '../config/env.js';
 import { redis, RedisKeys } from '../config/redis.js';
 import { requireAuth, requireRole, signBoardToken, optionalAuth } from '../middleware/auth.js';
 import { QueueEngine } from '../services/queueEngine.js';
-import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke, isBannedVideo } from '../services/youtubeClient.js';
+import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke, isBannedVideo, isKaraokeVideo } from '../services/youtubeClient.js';
 import { NIGHT_CODE_MESSAGE, hasNightAccess } from '../services/nightCode.js';
 import { currentInterlude } from '../services/interlude.js';
 import { screenModeFor, setScreenMode } from '../services/screenMode.js';
@@ -264,6 +264,7 @@ export async function songRefusal(venueId: string, youtubeVideoId: string, title
   }
 
   if (await isBannedVideo(youtubeVideoId, title)) return { error: BANNED_MUSIC_MESSAGE, reason: 'genre' };
+  if (!(await isKaraokeVideo(youtubeVideoId))) return { error: NOT_KARAOKE_MESSAGE, reason: 'not_karaoke' };
   return null;
 }
 
@@ -608,7 +609,8 @@ queueRouter.get(
         return { youtubeVideoId: row.youtubeVideoId, title: latest?.title ?? '', count: row._count._all };
       }),
     );
-    return res.json(popular.filter((song) => !isBannedMusic(song.title)).slice(0, 3));
+    const karaoke = await Promise.all(popular.map((song) => isKaraokeVideo(song.youtubeVideoId)));
+    return res.json(popular.filter((song, i) => karaoke[i] && !isBannedMusic(song.title)).slice(0, 3));
   },
 );
 
@@ -1042,6 +1044,7 @@ queueRouter.post('/:tenantId/entries', ...staffQueueScope, async (req, res) => {
   }
 
   if (await isBannedVideo(youtubeVideoId, title)) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
+  if (!(await isKaraokeVideo(youtubeVideoId))) return res.status(422).json({ error: NOT_KARAOKE_MESSAGE });
 
   // `head` sorts ahead of everything queued: the lowest position minus one.
   // resyncQueue() turns that into a clean 0..n-1 right after.
@@ -1105,6 +1108,7 @@ queueRouter.patch('/:tenantId/entries/:queueEntryId', ...staffQueueScope, async 
         if (!(err instanceof YoutubeUnavailableError)) throw err;
       }
       if (await isBannedVideo(youtubeVideoId)) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
+      if (!(await isKaraokeVideo(youtubeVideoId))) return res.status(422).json({ error: NOT_KARAOKE_MESSAGE });
       data.youtubeVideoId = youtubeVideoId;
     }
   }
