@@ -33,6 +33,8 @@ export async function enterShow(navigation: Nav) {
       return navigation.replace('TableJoin');
     }
   }
+  // Re-seating can be what finds out the login is dead.
+  if (!(await authStore.getToken())) return navigation.replace('Auth');
   return navigation.replace('Home', { venueId: table.venueId, tableId: table.tableId });
 }
 

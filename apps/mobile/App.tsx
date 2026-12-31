@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { createNavigationContainerRef, DarkTheme, NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { setSignedOutHandler } from './src/lib/api';
 import { ballotStore } from './src/lib/ballotStore';
 import { Overlays } from './src/components/Overlays';
 import { NightCodeSheet } from './src/components/NightCodeSheet';
@@ -65,6 +66,12 @@ export default function App() {
   // The screen on top, so the pop-ups don't cover the one that already asks.
   const [route, setRoute] = useState<string | undefined>();
   const track = () => setRoute(navigationRef.getCurrentRoute()?.name);
+
+  useEffect(() => {
+    setSignedOutHandler(() => {
+      if (navigationRef.isReady()) navigationRef.reset({ index: 0, routes: [{ name: 'Auth' }] });
+    });
+  }, []);
 
   // One watch for the whole app: ballot, invites and turns reach every screen.
   useEffect(() => {
