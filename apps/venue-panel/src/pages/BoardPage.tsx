@@ -1131,6 +1131,15 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             />
           )}
 
+          {/* The column and its QR are away while someone sings: the code stays
+              on the video, above the bottom strip. */}
+          {singing && (
+            <div className="board-song-qr">
+              <img src={activeQr} alt="QR para cantar" />
+              <strong>Pide tu canción</strong>
+            </div>
+          )}
+
           {nowPlaying && ((videoStalled && !videoAlive) || notStarted) && !playbackError && (
             <div className="board-playback-error" role="alert">
               <strong>El video no carga</strong>
