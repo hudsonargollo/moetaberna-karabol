@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Check, Search } from 'lucide-react';
 import { api, type Redemption, type RewardRedemption } from '../lib/api';
 import { PrizeRules } from './PrizeRules';
+import { CanjeList } from '../components/CanjeList';
 
 const TIER_LABEL: Record<RewardRedemption['tier'], string> = {
   GOLD: 'Oro',
@@ -101,6 +102,17 @@ export function RedeemPage({ venueId, canEdit }: { venueId: string; canEdit: boo
         </div>
       )}
       </div>
+
+      {venueId && (
+        <section className="canjes" aria-labelledby="canjes-title">
+          <h2 id="canjes-title">Canjes</h2>
+          <CanjeList
+            venueId={venueId}
+            refresh={redemption?.redeemedAt}
+            onDeleted={(c) => setRedemption((shown) => (shown?.id === c.id ? null : shown))}
+          />
+        </section>
+      )}
 
       {venueId && <PrizeRules key={venueId} venueId={venueId} canEdit={canEdit} />}
     </div>

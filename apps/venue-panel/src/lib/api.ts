@@ -63,6 +63,19 @@ export interface RewardRedemption {
   user: { displayName: string | null };
 }
 
+export interface Canje {
+  id: string;
+  kind: 'prize' | 'discount';
+  label: string;
+  customer: string | null;
+  spent: number | null;
+  unit: 'SONGS' | 'POINTS' | null;
+  createdAt: string;
+  redeemedAt: string | null;
+  deletedAt: string | null;
+  deletedBy: string | null;
+}
+
 export type Redemption = (RewardRedemption & { kind: 'discount' }) | PrizeRedemption;
 
 export interface PrizeRedemption {
@@ -385,6 +398,11 @@ export const api = {
 
   verifyReward: (qrCode: string) => request<Redemption>(`/wallet/verify/${encodeURIComponent(qrCode)}`),
   redeemReward: (qrCode: string) => request<Redemption>(`/wallet/redeem/${encodeURIComponent(qrCode)}`, { method: 'POST' }),
+
+  listCanjes: (venueId: string, userId?: string) =>
+    request<Canje[]>(`/wallet/venue/${encodeURIComponent(venueId)}/canjes${userId ? `?userId=${encodeURIComponent(userId)}` : ''}`),
+  deleteCanje: (canje: Pick<Canje, 'kind' | 'id'>) =>
+    request<void>(`/wallet/canjes/${canje.kind}/${encodeURIComponent(canje.id)}`, { method: 'DELETE' }),
 
   // --- premios: what singing earns, edited by the venue ---
   prizeRules: (venueId: string) =>

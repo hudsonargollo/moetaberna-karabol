@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, type CustomerRecord, type CustomerRow } from '../lib/api';
 import { RefreshCw } from 'lucide-react';
 import { Drawer } from '../components/Drawer';
+import { CanjeList } from '../components/CanjeList';
 
 const PODIUM = ['🥇', '🥈', '🥉'];
 const NIGHT_DAYS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
@@ -421,23 +422,7 @@ export function CustomersPage({ venueId, canSwitchVenue }: { venueId: string; ca
                   )}
 
                   <h3>Canjes</h3>
-                  {record.rewards.length === 0 ? (
-                    <p className="empty-state">Sin canjes todavía.</p>
-                  ) : (
-                    <ul className="reward-list">
-                      {record.rewards.map((r) => (
-                        <li key={r.id}>
-                          <span>
-                            {TIER_MEDAL[r.tier]} {r.discountPercent}%
-                          </span>
-                          <span className="empty-state">
-                            {dayLabel(r.createdAt)} ·{' '}
-                            {r.redeemedAt ? `canjeado ${dayLabel(r.redeemedAt)}` : 'abierto'}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <CanjeList venueId={scopedVenue} userId={record.profile.id} />
                 </section>
 
                 <section>

@@ -239,6 +239,9 @@ model RewardRedemption {
   redeemedAt      DateTime?
   posDiscountId   String? // Loyverse (or other POS) discount id staff apply at checkout
   createdAt       DateTime   @default(now())
+  // Deleted by staff: kept as the record of who did it, ignored everywhere else.
+  deletedAt       DateTime?
+  deletedById     String?
 
   @@index([userId])
 }
@@ -409,6 +412,8 @@ model PrizeClaim {
   redeemedNight String?
   redeemedById  String?
   createdAt     DateTime  @default(now())
+  deletedAt     DateTime? // staff deleted it: `spent` goes back to the person
+  deletedById   String?
 
   @@unique([ruleId, userId, seq])
   @@index([userId])
