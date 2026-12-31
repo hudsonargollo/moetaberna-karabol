@@ -7,6 +7,7 @@ import elpirataPose from '../assets/crew/elpirata-04.webp';
 
 import { AutoScrollRows } from '../components/AutoScrollRows';
 import { BreakPlayer } from '../components/BreakPlayer';
+import { NightCode } from '../components/NightCode';
 import { BreakScreen, type ScreenSliderItem } from '../components/BreakScreen';
 import { OffAirBanner } from '../components/OffAirBanner';
 import { PromoSpot } from '../components/PromoSpot';
@@ -14,6 +15,7 @@ import { QueueCard } from '../components/QueueCard';
 import { StageBar } from '../components/StageBar';
 import { pickDuo, ROOM_BACKDROP } from '../lib/duo';
 import { API_URL } from '../lib/config';
+import { useNightCode } from '../lib/useNightCode';
 
 const POLL_MS = 4000;
 // The title card holds this long before a song so the room reads the name and
@@ -760,6 +762,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     }
   }
 
+  const nightCode = useNightCode(selectedVenue || 'moetaberna');
+
   // No karaoke going: the video takes the whole stage, and the column holds the
   // bar's banner and its hosts instead of the list.
   const offAir = billboard && !nowPlaying && !data?.voting;
@@ -1053,6 +1057,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           <div className="board-brand-bar">
             <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" />
             <span>MOE TV</span>
+            {singing && <NightCode code={nightCode} compact />}
           </div>
 
           {/* Its twin underneath, over the player's controls. The waiting songs
@@ -1201,6 +1206,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             </div>
 
             {error && <div className="msg-error" style={{ fontSize: '0.8rem', padding: '6px 8px' }}>{error}</div>}
+
+            <NightCode code={nightCode} />
 
             <AutoScrollRows>
               {upcoming.length === 0 ? (

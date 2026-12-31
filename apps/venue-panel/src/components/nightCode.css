@@ -1,0 +1,13 @@
+.night-code { flex: none; display: flex; flex-direction: column; align-items: center; gap: 0.25rem; margin: 8px 0 0; padding: 0.6rem 0.75rem 0.5rem; text-align: center; background: var(--surface); border: 2px solid var(--gold); border-radius: var(--corner-lg); }
+.night-code-label { display: flex; flex-direction: column; gap: 0.15rem; }
+.night-code-label strong { font: 800 1.1rem/1.2 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+.night-code-label span { font-size: 0.95rem; line-height: 1.25; color: var(--ink-soft); }
+.night-code-digits { font: 600 3.4rem/1.05 var(--font-mono); letter-spacing: 0.14em; padding-left: 0.14em; color: #fff; font-variant-numeric: tabular-nums; }
+.night-code--missing { font-size: 0.95rem; line-height: 1.35; color: var(--ink-soft); border-style: dashed; }
+
+/* On the strip over the video, while the column is away. */
+.night-code--compact { flex-direction: row; align-items: center; gap: 0.9rem; margin: 0 0 0 auto; padding: 0.25rem 1rem; }
+.night-code--compact .night-code-digits { font-size: 2.6rem; }
+
+/* A short screen keeps the list readable. */
+@media (max-aspect-ratio: 16/10) { .night-code-label span { display: none; } }

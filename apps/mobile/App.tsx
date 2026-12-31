@@ -4,6 +4,7 @@ import { createNavigationContainerRef, DarkTheme, NavigationContainer, type Them
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ballotStore } from './src/lib/ballotStore';
 import { Overlays } from './src/components/Overlays';
+import { NightCodeSheet } from './src/components/NightCodeSheet';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { WhatsAppScreen } from './src/screens/WhatsAppScreen';
@@ -108,6 +109,7 @@ export default function App() {
           </Stack.Navigator>
         </NavigationContainer>
         <Overlays route={route} />
+        <NightCodeSheet />
       </View>
     </View>
   );

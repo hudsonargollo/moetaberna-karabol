@@ -11,6 +11,7 @@ import { redis, RedisKeys } from '../config/redis.js';
 import { requireAuth, requireRole, signBoardToken, optionalAuth } from '../middleware/auth.js';
 import { QueueEngine } from '../services/queueEngine.js';
 import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke, isBannedVideo } from '../services/youtubeClient.js';
+import { NIGHT_CODE_MESSAGE, hasNightAccess } from '../services/nightCode.js';
 import { currentInterlude } from '../services/interlude.js';
 import { screenModeFor, setScreenMode } from '../services/screenMode.js';
 import { boardTrack, currentTrack, lineupForTonight } from '../services/music.js';
@@ -220,6 +221,9 @@ queueRouter.post(
       if (missingWhatsapp(requester)) return res.status(403).json({ error: NO_WHATSAPP_MESSAGE, reason: 'whatsapp' });
       if (!(await isSeatedTonight(auth.userId, venueId))) {
         return res.status(403).json({ error: NO_TABLE_QUEUE_MESSAGE, reason: 'table' });
+      }
+      if (!(await hasNightAccess(venueId, auth.userId))) {
+        return res.status(403).json({ error: NIGHT_CODE_MESSAGE, reason: 'code', venueId });
       }
     }
 

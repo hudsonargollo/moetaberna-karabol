@@ -5,6 +5,7 @@ import type { SingInvite } from '@prisma/client';
 import { prisma } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 import { NO_TABLE_QUEUE_MESSAGE, NO_WHATSAPP_MESSAGE, isSeatedTonight, missingWhatsapp } from '../services/patron.js';
+import { NIGHT_CODE_MESSAGE, hasNightAccess } from '../services/nightCode.js';
 import { getIo, userRoom } from '../sockets/io.js';
 import { startOfBarNight } from '../utils/venueClock.js';
 import { addToQueue, songRefusal } from './queue.js';
@@ -29,10 +30,13 @@ async function names(ids: string[]) {
 
 /** Why this person cannot take part tonight, or null. */
 async function blocked(userId: string, venueId: string) {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, whatsapp: true } });
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true, whatsapp: true, role: true } });
   if (!user) return { status: 401, error: 'Sesión expirada — vuelve a entrar' };
   if (missingWhatsapp(user)) return { status: 403, error: NO_WHATSAPP_MESSAGE };
   if (!(await isSeatedTonight(userId, venueId))) return { status: 403, error: NO_TABLE_QUEUE_MESSAGE };
+  if (user.role === 'PATRON' && !(await hasNightAccess(venueId, userId))) {
+    return { status: 403, error: NIGHT_CODE_MESSAGE, reason: 'code', venueId };
+  }
   return null;
 }
 
@@ -116,7 +120,10 @@ invitesRouter.post('/', requireAuth, async (req, res) => {
   if (toId === me) return res.status(400).json({ error: 'Elige a otra persona' });
 
   const no = await blocked(me, venueId);
-  if (no) return res.status(no.status).json({ error: no.error });
+  if (no) {
+    const { status, ...body } = no;
+    return res.status(status).json(body);
+  }
   const table = await prisma.table.findFirst({ where: { id: tableId, venueId }, select: { id: true } });
   if (!table) return res.status(404).json({ error: 'Mesa no encontrada. Por favor reingresa a tu mesa.' });
   if (!(await isSeatedTonight(toId, venueId))) return res.status(409).json({ error: 'Esa persona ya no está en el bar' });
@@ -160,7 +167,10 @@ invitesRouter.post('/:id/accept', requireAuth, async (req, res) => {
     return res.status(409).json({ error: 'La invitación ya no está vigente' });
   }
   const no = await blocked(me, invite.venueId);
-  if (no) return res.status(no.status).json({ error: no.error });
+  if (no) {
+    const { status, ...body } = no;
+    return res.status(status).json(body);
+  }
   const refused = await songRefusal(invite.venueId, invite.youtubeVideoId, invite.title);
   if (refused) return res.status(422).json(refused);
 
