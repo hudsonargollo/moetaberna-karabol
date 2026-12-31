@@ -93,7 +93,8 @@ async function closeStalePlaying(venueId: string) {
  * `holdForVotes` keeps the stage dark while a ballot is still open — the gap
  * between songs is the voting window, so the next singer waits for it rather than
  * walking on mid-tap. Staff advance without the flag on purpose: "Play next" from
- * the panel is the override that ends a vote early.
+ * the panel is the override that ends a vote early. Nobody, staff included, starts
+ * a second song over the one playing: the first would be used up unheard.
  *
  * `auto` marks an advance nobody pressed a button for (every `holdForVotes` one
  * is). On a billboard night those leave the list alone.
@@ -112,8 +113,8 @@ export async function advanceVenue(
     if (held) return null;
   }
   return inTurn(`stage:${venueId}`, async () => {
-    // Several screens ask at once: an automatic advance never adds a second singer.
-    if ((opts.auto || opts.holdForVotes) && (await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' }, select: { id: true } }))) {
+    // Several screens ask at once, and a double tap on the panel asks twice.
+    if (await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' }, select: { id: true } })) {
       return null;
     }
     for (const entry of await replanQueue(venueId)) {
@@ -305,58 +306,68 @@ function attachEtas<T extends { status: string; title?: string; tableId?: string
 // P1 TV Board Playback Failure Auto-Skip — triggered securely by the TV board
 // using a signed board token (or staff login), skipping the broken video,
 // caching it as unplayable, and auto-advancing to the next song.
-const reportErrorSchema = z.object({
-  queueEntryId: z.string(),
-  errorCode: z.number().int(),
-});
+
+// Codes YouTube uses for a video no embed can show: gone (100) or embedding
+// refused (101, 150). The others can be the TV's own hiccup.
+const DEAD_VIDEO_CODES = [100, 101, 150];
 
 queueRouter.post(
   '/:tenantId/report-playback-error',
   requireBoardAccess,
   async (req, res) => {
-    const { queueEntryId, errorCode } = req.body;
+    const { queueEntryId, errorCode, youtubeVideoId } = req.body;
     const venueId = req.tenantId!;
 
-    const entry = await prisma.queueEntry.findUnique({ where: { id: queueEntryId } });
-    if (!entry || entry.venueId !== venueId) return res.status(404).json({ error: 'Queue entry not found' });
-    if (entry.status !== 'PLAYING') return res.status(400).json({ error: 'Entry is not currently playing' });
+    // One report at a time: the player repeats itself, and a second report must
+    // not condemn the replacement the first one has just picked.
+    await inTurn(`playback:${venueId}`, async () => {
+      const entry = await prisma.queueEntry.findUnique({ where: { id: queueEntryId } });
+      if (!entry || entry.venueId !== venueId) return res.status(404).json({ error: 'Queue entry not found' });
+      if (entry.status !== 'PLAYING') return res.status(400).json({ error: 'Entry is not currently playing' });
+      if (youtubeVideoId && youtubeVideoId !== entry.youtubeVideoId) {
+        return res.json({ fallbackFound: true, newYoutubeVideoId: entry.youtubeVideoId, entry });
+      }
 
-    // 1. Silently blacklist this broken video ID in Redis (per-tenant key)
-    await cache(venueId).set(
-      RedisKeys.ytPlayable(entry.youtubeVideoId),
-      JSON.stringify({ playable: false, reason: 'not_embeddable' }),
-      'EX',
-      60 * 60 * 24 * 7, // 7 days
-    );
+      // 1. Remember the broken video: always for this turn, and for the whole bar
+      // when no TV could play it, so nobody can ask for it again for a week.
+      const triedKey = `playback:tried:${entry.id}`;
+      const tried = [...(JSON.parse((await cache(venueId).get(triedKey)) ?? '[]') as string[]), entry.youtubeVideoId];
+      await cache(venueId).set(triedKey, JSON.stringify(tried), 'EX', 60 * 60 * 24);
+      if (DEAD_VIDEO_CODES.includes(errorCode)) {
+        await redis.set(
+          RedisKeys.ytPlayable(entry.youtubeVideoId),
+          JSON.stringify({ playable: false, reason: 'not_embeddable' }),
+          'EX',
+          60 * 60 * 24 * 7,
+        );
+      }
 
-    // 2. Seamless Fallback: Search for another working karaoke version of THAT SAME song
-    const alternative = await findAlternativeKaraoke(entry.title, [entry.youtubeVideoId]);
+      // 2. Another karaoke version of the same song, never one that already failed
+      const alternative = await findAlternativeKaraoke(entry.title, tried);
 
-    if (alternative) {
-      console.info(`[queue] Seamless fallback found for "${entry.title}": ${entry.youtubeVideoId} -> ${alternative.youtubeVideoId}`);
-      const updated = await prisma.queueEntry.update({
-        where: { id: queueEntryId },
-        data: {
-          youtubeVideoId: alternative.youtubeVideoId,
-          title: entry.title,
-        },
+      if (alternative) {
+        console.info(`[queue] Playback error ${errorCode} on "${entry.title}": ${entry.youtubeVideoId} -> ${alternative.youtubeVideoId}`);
+        const updated = await prisma.queueEntry.update({
+          where: { id: entry.id },
+          data: { youtubeVideoId: alternative.youtubeVideoId },
+        });
+
+        getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { updated, fallback: true });
+        return res.json({ fallbackFound: true, newYoutubeVideoId: alternative.youtubeVideoId, entry: updated });
+      }
+
+      // 3. If no alternative could be found, skip cleanly to the next performer
+      console.warn(`[queue] Playback error ${errorCode} on "${entry.title}" (${entry.youtubeVideoId}), no other version: skipping ${entry.id}`);
+      const skipped = await prisma.queueEntry.update({
+        where: { id: entry.id },
+        data: { status: 'SKIPPED' },
       });
 
-      getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { updated, fallback: true });
-      return res.json({ fallbackFound: true, newYoutubeVideoId: alternative.youtubeVideoId, entry: updated });
-    }
+      getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId, errorCode });
 
-    // 3. If no alternative could be found, skip cleanly to the next performer
-    console.warn(`[queue] No fallback found for "${entry.title}", skipping entry ${queueEntryId}`);
-    const skipped = await prisma.queueEntry.update({
-      where: { id: queueEntryId },
-      data: { status: 'SKIPPED' },
+      const next = await advanceVenue(venueId, { auto: true });
+      return res.json({ fallbackFound: false, skipped, next });
     });
-
-    getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId, errorCode });
-
-    const next = await advanceVenue(venueId, { auto: true });
-    return res.json({ fallbackFound: false, skipped, next });
   },
 );
 
