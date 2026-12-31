@@ -5,9 +5,9 @@
 .night-code-digits { font: 600 3.4rem/1.05 var(--font-mono); letter-spacing: 0.14em; padding-left: 0.14em; color: #fff; font-variant-numeric: tabular-nums; }
 .night-code--missing { font-size: 0.95rem; line-height: 1.35; color: var(--ink-soft); border-style: dashed; }
 
-/* On the strip over the video, while the column is away. */
-.night-code--compact { flex-direction: row; align-items: center; gap: 0.9rem; margin: 0 0 0 auto; padding: 0.25rem 1rem; }
-.night-code--compact .night-code-digits { font-size: 2.6rem; }
+/* Above the QR on the video, while the column is away. */
+.night-code--compact { align-self: stretch; gap: 0; margin: 0; padding: 0 0 0.2rem; background: none; border: 0; border-bottom: 1px solid var(--gold-line); border-radius: 0; }
+.night-code--compact .night-code-digits { font-size: 2.25rem; }
 
 /* A short screen keeps the list readable. */
 @media (max-aspect-ratio: 16/10) { .night-code-label span { display: none; } }

@@ -1747,8 +1747,8 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 48px); }
 }
 .board-video-wrap:has(> .board-video) > .board-brand-bar { display: flex; }
 .board-video-wrap:has(> .board-video) > .board-next-tv { top: calc(5rem + 12px); }
-.board-brand-bar img { height: 3rem; width: auto; }
-.board-brand-bar span { font: 800 1rem var(--font-display); letter-spacing: 0.14em; color: var(--gold); }
+.board-brand-bar > img { height: 3rem; width: auto; }
+.board-brand-bar .stage-mark { font: 800 1rem var(--font-display); letter-spacing: 0.14em; color: var(--gold); }
 .board-splash-logo { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); height: 3.5rem; width: auto; }
 
 /* ---- the break between singers ---- */

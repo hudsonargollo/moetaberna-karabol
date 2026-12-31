@@ -1052,18 +1052,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             </div>
           )}
 
-          {/* The Moe TV bar: a solid strip over the top of whatever video has the
-              big screen (CSS shows it only then), hiding the player's title. */}
-          <div className="board-brand-bar">
-            <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" />
-            <span>MOE TV</span>
-            {singing && <NightCode code={nightCode} compact />}
-          </div>
-
-          {/* Its twin underneath, over the player's controls. The waiting songs
-              roll along it while the column is away. */}
+          {/* The bar over the top of the video, hiding the player's title. The
+              waiting songs roll along it while the column is away. */}
           <StageBar
             key={nowPlaying?.id ?? 'tv'}
+            logo={data?.logoUrl || wordmarkHero}
             lead={
               nowPlaying ? (
                 <>
@@ -1131,10 +1124,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             />
           )}
 
-          {/* The column and its QR are away while someone sings: the code stays
-              on the video, above the bottom strip. */}
+          {/* The column is away while someone sings: tonight's code and the QR
+              stay in the bottom right corner of the video. */}
           {singing && (
             <div className="board-song-qr">
+              <NightCode code={nightCode} compact />
               <img src={activeQr} alt="QR para cantar" />
               <strong>Pide tu canción</strong>
             </div>

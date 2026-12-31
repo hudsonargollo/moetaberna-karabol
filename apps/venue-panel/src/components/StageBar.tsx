@@ -43,6 +43,7 @@ function Roll({ children }: { children: ReactNode }) {
 }
 
 interface Props {
+  logo: string;
   /** What is on the screen now. */
   lead: ReactNode;
   /** Rolls along the rest of the bar; leave out to keep it empty. */
@@ -50,12 +51,14 @@ interface Props {
 }
 
 /**
- * The solid strip under whatever video has the big screen, the twin of the MOE TV
- * bar on top: it hides the player's controls (CSS shows it only over a video).
+ * The Moe TV bar: the only strip over the video, on top (CSS shows it only over a
+ * video). Nothing sits along the bottom, where karaoke videos put their lyrics.
  */
-export function StageBar({ lead, roll }: Props) {
+export function StageBar({ logo, lead, roll }: Props) {
   return (
-    <div className="stage-bar">
+    <div className="board-brand-bar">
+      <img src={logo} alt="MOE TABERNA" />
+      <span className="stage-mark">MOE TV</span>
       <div className="stage-now">{lead}</div>
       {roll && <Roll>{roll}</Roll>}
     </div>
