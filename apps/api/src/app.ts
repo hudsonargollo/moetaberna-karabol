@@ -14,6 +14,7 @@ import { screenItemsRouter } from './routes/screenItems.js';
 import { musicRouter } from './routes/music.js';
 import { siteRouter } from './routes/site.js';
 import { prizesRouter } from './routes/prizes.js';
+import { nightCodeRouter } from './routes/nightCode.js';
 
 export const app = express();
 
@@ -61,6 +62,7 @@ app.use('/screen-items', screenItemsRouter);
 app.use('/music', musicRouter);
 app.use('/site', siteRouter);
 app.use('/prizes', prizesRouter);
+app.use('/night-code', nightCodeRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);

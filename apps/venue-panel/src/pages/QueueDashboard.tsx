@@ -6,6 +6,8 @@ import {
 } from 'lucide-react';
 import { SocketEvent, MIN_VOTERS_FOR_REWARD, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
 import { api, type BallotEntry, type ManagedEntry, type ManagedSinger, type ManagedTable } from '../lib/api';
+import { NightCode } from '../components/NightCode';
+import { useNightCode } from '../lib/useNightCode';
 import { TonightCard } from '../components/TonightCard';
 import { getSocket } from '../lib/socket';
 import { SongSearch } from '../components/SongSearch';
@@ -47,6 +49,7 @@ function label(entry: { tableLabel?: string; table?: { label: string } | null })
  * changes who actually goes on stage next — not just what this screen shows.
  */
 export function QueueDashboard({ venueId, token }: { venueId: string; token: string }) {
+  const nightCode = useNightCode(venueId);
   const [entries, setEntries] = useState<ManagedEntry[]>([]);
   const [tables, setTables] = useState<ManagedTable[]>([]);
   const [singers, setSingers] = useState<ManagedSinger[]>([]);
@@ -326,6 +329,8 @@ export function QueueDashboard({ venueId, token }: { venueId: string; token: str
           </button>
         </div>
       </div>
+
+      <NightCode code={nightCode} />
 
       <TonightCard venueId={venueId} waiting={entries.filter((e) => e.status === 'PENDING').length} />
 

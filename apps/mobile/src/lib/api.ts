@@ -2,11 +2,12 @@ import type { PrizeProgress } from '@karaokebo/shared';
 import type { VoteTally } from '@karaokebo/shared';
 import { API_URL } from './config';
 import { authStore } from './authStore';
+import { nightCodeStore } from './nightCode';
 
 async function request<T>(
   path: string,
   options: RequestInit = {},
-  meta: { anonymous?: boolean; retried?: boolean } = {},
+  meta: { anonymous?: boolean; retried?: boolean; coded?: boolean } = {},
 ): Promise<T> {
   let token = await authStore.getToken();
 
@@ -26,6 +27,14 @@ async function request<T>(
   if (res.status === 401 && token && !meta.retried && !meta.anonymous && !path.startsWith('/auth/')) {
     await authStore.clear();
     return request<T>(path, options, { ...meta, retried: true });
+  }
+  // The first song of the night needs the code on the bar's TV: ask for it, then
+  // send the same request again.
+  if (res.status === 403 && !meta.coded) {
+    const body = (await res.clone().json().catch(() => null)) as { reason?: string; venueId?: string } | null;
+    if (body?.reason === 'code' && body.venueId && (await nightCodeStore.ask(body.venueId))) {
+      return request<T>(path, options, { ...meta, coded: true });
+    }
   }
   if (!res.ok) throw new Error(await describeError(res));
   if (res.status === 204) return undefined as T;
@@ -262,6 +271,9 @@ export const api = {
 
   queueSong: (payload: { venueId: string; tableId: string; youtubeVideoId: string; title: string; singerName?: string; mode: PerformanceMode }) =>
     request<QueueEntry>('/queue', { method: 'POST', body: JSON.stringify(payload) }),
+
+  confirmNightCode: (venueId: string, code: string) =>
+    request<void>('/night-code', { method: 'POST', body: JSON.stringify({ venueId, code }) }),
 
   getTonight: (venue: string) =>
     request<{ mode: 'karaoke' | 'billboard' }>(`/queue/tonight?venue=${encodeURIComponent(venue)}`),
