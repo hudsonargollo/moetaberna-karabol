@@ -1,6 +1,6 @@
 import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
-import { FlatList, Image, StyleSheet, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -18,6 +18,7 @@ import { TypedBubble } from '../components/TypedBubble';
 import { EqBars } from '../components/EqBars';
 import { QueueRowMotion } from '../components/QueueRowMotion';
 import { momentPose, pickDuo } from '../lib/crew';
+import { useBallot } from '../lib/ballotStore';
 import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Queue'>;
@@ -40,6 +41,9 @@ export function QueueScreen({ route, navigation }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [lineIdx, setLineIdx] = useState(0);
   const [pose] = useState(pickDuo);
+  // A duet or a battle only joins the list once the other phone says yes. Until
+  // then it waits here, so whoever asked does not think it got lost.
+  const waiting = useBallot().invites.filter((i) => i.status === 'PENDING');
   const [cheer] = useState(() => momentPose('singing'));
   const noKaraoke = useNoKaraokeTonight(venueId);
 
@@ -158,6 +162,32 @@ export function QueueScreen({ route, navigation }: Props) {
           song still votes, and the API only refuses the one who requested it. */}
       <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
 
+      {waiting.map((invite) => (
+        <Pressable
+          key={invite.id}
+          accessibilityRole="button"
+          style={[styles.invite, { borderColor: invite.mode === 'BATTLE' ? colors.cyan : colors.purple }]}
+          onPress={() => navigation.navigate('Battle', { venueId, tableId })}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {invite.incoming
+                ? invite.mode === 'BATTLE' ? `${invite.name} te reta` : `${invite.name} te invita a un dúo`
+                : `Falta que ${invite.name} acepte`}
+            </Text>
+            <Text style={styles.rowSong} numberOfLines={1}>
+              &quot;{cleanSongTitle(invite.title)}&quot;
+            </Text>
+            <Text style={styles.rowSong} numberOfLines={1}>
+              {invite.incoming ? 'Toca para responder' : 'Aún no está en la lista'}
+            </Text>
+          </View>
+          <Text style={[styles.modeTag, invite.mode === 'BATTLE' ? styles.modeTagBattle : styles.modeTagDuo]}>
+            {invite.mode === 'BATTLE' ? 'BATTLE' : 'DÚO'}
+          </Text>
+        </Pressable>
+      ))}
+
       <Text style={styles.sectionLabel}>SIGUIENTES</Text>
       <FlatList
         data={upcoming}
@@ -236,6 +266,19 @@ const styles = StyleSheet.create({
   rowTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   rowSong: { color: colors.inkFaint, fontSize: 12 },
   modeTag: { borderRadius: radius.sm, fontSize: 12, fontWeight: '700', borderWidth: 1, paddingVertical: 3, paddingHorizontal: 7 },
+  invite: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    minHeight: 56,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    backgroundColor: colors.surface2,
+  },
   modeTagDuo: { color: colors.purple, borderColor: colors.purple },
   modeTagBattle: { color: colors.cyan, borderColor: colors.cyan },
   actions: { flexDirection: 'row', gap: spacing.sm, padding: spacing.xl, paddingTop: spacing.md },
