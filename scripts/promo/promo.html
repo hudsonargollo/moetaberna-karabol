@@ -1,0 +1,73 @@
+<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Oswald:wght@600;700&family=Manrope:wght@600;800&display=swap">
+<style>
+:root{--ink:#f4ead3;--soft:#d9ccb2;--gold:#ffb81c;--fire:#f7861c;--blood:#a92a17;--amber:linear-gradient(90deg,var(--gold),var(--fire))}
+*{margin:0;padding:0;box-sizing:border-box}
+body{width:1920px;height:1080px;overflow:hidden;background:#141110;color:var(--ink);font-family:Manrope}
+#stage{position:relative;width:1920px;height:1080px;overflow:hidden}
+#room{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(1px) saturate(.95) brightness(1.18);transform-origin:50% 55%}
+#shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(12,10,9,.9) 0,rgba(12,10,9,.66) 36%,rgba(12,10,9,.2) 62%,rgba(12,10,9,.45) 100%),linear-gradient(0deg,rgba(12,10,9,.6),transparent 35%)}
+.scene{position:absolute;inset:0;opacity:0}
+.copy{position:absolute;left:120px;top:0;height:1080px;width:740px;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+h1{font:700 138px/1.08 Oswald;text-transform:uppercase;letter-spacing:.01em;text-shadow:0 6px 24px rgba(0,0,0,.6)}
+h1 span{display:block;white-space:nowrap}
+h1 span.g{color:var(--gold)}
+.brush{width:330px;height:22px;margin:22px 0 34px;transform-origin:left}
+.chip{font:600 46px/1 Oswald;letter-spacing:.04em;text-transform:uppercase;padding:24px 40px 24px 32px;background:var(--blood);color:var(--ink);white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 22px),calc(100% - 22px) 100%,0 100%)}
+.chip.a{background:var(--amber);color:#141110}
+.logo{width:390px;margin-bottom:20px;filter:drop-shadow(0 10px 24px rgba(0,0,0,.6))}
+.duo{position:absolute;bottom:0;height:980px;filter:drop-shadow(0 24px 40px rgba(0,0,0,.65))}
+.step{font:600 34px Oswald;letter-spacing:.14em;color:var(--soft);margin-bottom:18px;text-transform:uppercase}
+#phonewrap{position:absolute;left:900px;top:85px;perspective:1800px;opacity:0}
+#phone{width:429px;height:910px;padding:12px;background:#0b0908;border:2px solid rgba(244,234,211,.3);border-radius:52px;box-shadow:0 40px 90px rgba(0,0,0,.7)}
+#screen{position:relative;width:401px;height:882px;border-radius:40px;overflow:hidden;background:#110e0d}
+#screen img{position:absolute;left:0;top:14px;width:401px;height:868px;opacity:0}
+/* The same card, in the same place, as PromoSpot.tsx draws over the video on the TV. */
+#qr{position:absolute;left:1400px;top:170px;width:460px;height:740px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:21px;background:#0b0b0e;border:4px solid var(--gold);border-radius:36px;text-align:center}
+#qr strong{font:700 60px/1.1 Oswald;text-transform:uppercase;color:var(--gold)}
+#qr img{width:390px;height:390px;padding:10px;background:#fff;border-radius:15px;image-rendering:pixelated}
+#qr span{max-width:88%;font-weight:800;font-size:36px;line-height:1.3}
+#grain{position:absolute;inset:0;opacity:.07;mix-blend-mode:overlay;pointer-events:none}
+</style>
+<div id="stage">
+<img id="room" src="../../apps/venue-panel/src/assets/hero-room-blur.webp"><div id="shade"></div>
+
+<div class="scene" id="s0"><div class="copy"><img class="logo" src="../../apps/venue-panel/src/assets/logo.webp">
+<h1><span>Noche de</span><span class="g">karaoke</span></h1><svg class="brush"></svg><div class="chip">Miércoles y jueves</div></div>
+<img class="duo" src="../../apps/venue-panel/src/assets/crew/duo-01.webp" style="left:830px"></div>
+
+<div class="scene" id="s1"><div class="copy"><div class="step">Paso 1</div><h1><span>Escanea</span><span class="g">el QR</span></h1><svg class="brush"></svg><div class="chip a">Y elige tu mesa</div></div></div>
+<div class="scene" id="s2"><div class="copy"><div class="step">Paso 2</div><h1><span>Elige</span><span class="g">tu canción</span></h1><svg class="brush"></svg><div class="chip a">Rock · Rock latino · Metal</div></div></div>
+<div class="scene" id="s3"><div class="copy"><div class="step">Paso 3</div><h1><span>Mira</span><span class="g">la lista</span></h1><svg class="brush"></svg><div class="chip a">Y espera tu turno</div></div></div>
+
+<div class="scene" id="s4"><div class="copy"><img class="logo" src="../../apps/venue-panel/src/assets/logo.webp">
+<h1><span>¡Sube</span><span class="g">y canta!</span></h1><svg class="brush"></svg><div class="chip a" style="text-transform:none">moe.clubemkt.digital</div></div>
+<img class="duo" src="../../apps/venue-panel/src/assets/crew/duo-07.webp" style="left:840px"></div>
+
+<div id="phonewrap"><div id="phone"><div id="screen"><img src="s-mesa.jpg"><img src="s-home.jpg"><img src="s-lista.jpg"></div></div></div>
+<div id="qr"><strong>Escanea</strong><img src="qr-join.png" alt=""><span>Pide tu canción desde tu mesa</span></div>
+<svg id="grain" width="1920" height="1080"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#n)"/></svg>
+</div>
+<script>
+for(const s of document.querySelectorAll('.brush')){s.setAttribute('viewBox','0 0 104 8');s.setAttribute('preserveAspectRatio','none');s.innerHTML='<path fill="#f7861c" d="M0 3l6-1 3-1 17 1 12-2 20 1 14 1 19-1 13 2-9 1 6 1-15 1-11-1-18 2-21-1-9 1-13-1-9-1 4-1z"/>';}
+const cl=v=>Math.max(0,Math.min(1,v)), out=v=>1-Math.pow(1-cl(v),3), $=s=>document.querySelector(s);
+const shots=[...document.querySelectorAll('#screen img')];
+window.seek=t=>{
+  // Five 3 s scenes. The room zooms out and back over the 15 s so the loop has no jump.
+  $('#room').style.transform=`scale(${1.04+.05*(1-Math.cos(2*Math.PI*t/15))/2})`;
+  for(let i=0;i<5;i++){
+    const s=$('#s'+i), u=t-i*3, on=u>=0&&u<3;
+    s.style.opacity=on?Math.min(out(u/.3),cl((3-u)/.25)):0;
+    if(!on)continue;
+    [...s.querySelector('.copy').children].forEach((el,k)=>{
+      const p=out((u-.08*k)/.5);
+      if(el.classList.contains('brush'))el.style.transform=`scaleX(${out((u-.3)/.4)})`;
+      else{el.style.opacity=p;el.style.transform=`translateX(${(1-p)*-60}px)`;}
+    });
+    const d=s.querySelector('.duo'); if(d){const p=out(u/.7);d.style.transformOrigin='50% 100%';d.style.transform=`translateY(${(1-p)*80}px) scale(${1+.02*u/3})`;}
+  }
+  const v=t-3, vis=v>=0&&v<9;
+  $('#phonewrap').style.opacity=vis?Math.min(out(v/.35),cl((9-v)/.25)):0;
+  $('#phone').style.transform=`translateY(${(1-out(v/.7))*140}px) rotateY(${-14+8*cl(v/9)}deg) rotateX(3deg)`;
+  shots.forEach((im,i)=>{im.style.opacity=i===0?1:cl((v-i*3+.15)/.3);});
+};
+</script>
