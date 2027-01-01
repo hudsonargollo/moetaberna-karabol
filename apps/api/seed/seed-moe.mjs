@@ -23,6 +23,9 @@ console.log(`[seed] venue ready: ${venue.name} (slug=${venue.slug}, id=${venue.i
 const TABLE_LABELS = [
   'Mesa 1', 'Mesa 2', 'Mesa 3', 'Mesa 4', 'Mesa 5', 'Mesa 6',
   'Mesa 7', 'Mesa 8', 'Barra 1', 'Barra 2',
+  // added later, so new ones go at the end (the PIN follows the position)
+  'Mesa 9', 'Mesa 10', 'Mesa 11', 'Mesa 12', 'Mesa 13', 'Mesa 14', 'Mesa 15',
+  'Sofá 1', 'Sofá 2', 'Sofá 3', 'Sofá 4', 'Sofá 5',
 ];
 for (const [i, label] of TABLE_LABELS.entries()) {
   await prisma.table.upsert({

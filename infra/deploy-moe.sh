@@ -16,6 +16,11 @@ fi
 # for karaoke). Rebuilding from scratch costs a few minutes but guarantees the
 # images match what's on disk.
 docker compose -f docker-compose.moe.yml build --no-cache
+# Migrate before the new containers take over, so the new code never serves
+# requests against the old tables.
+echo "[moe] applying prisma migrations ..."
+docker compose -f docker-compose.moe.yml run --rm -T api npx prisma migrate deploy
+
 docker compose -f docker-compose.moe.yml up -d
 
 echo "[moe] waiting for api to answer /health ..."
@@ -33,9 +38,6 @@ if [ "$api_ok" != 1 ]; then
   docker compose -f docker-compose.moe.yml logs api --tail 50 >&2
   exit 1
 fi
-
-echo "[moe] applying prisma migrations ..."
-docker compose -f docker-compose.moe.yml exec -T api npx prisma migrate deploy
 
 echo "[moe] seeding venue + admin ..."
 docker compose -f docker-compose.moe.yml exec -T api node seed/seed-moe.mjs

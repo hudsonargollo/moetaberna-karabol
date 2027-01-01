@@ -32,3 +32,15 @@ export function barNight(now = new Date()): { key: string; day: number } {
   const local = new Date(now.getTime() - VENUE_OFFSET_MS - NIGHT_ENDS_MS);
   return { key: local.toISOString().slice(0, 10), day: local.getUTCDay() };
 }
+
+/**
+ * The instant tonight began (06:00 bar time). Anything that asks "was this
+ * tonight?" — a seat, a vote, the ranking — counts from here, so the answer does
+ * not flip in the middle of the party (server midnight is 20:00 in La Paz).
+ */
+export function startOfBarNight(now = new Date()): Date {
+  const local = new Date(now.getTime() - VENUE_OFFSET_MS - NIGHT_ENDS_MS);
+  return new Date(
+    Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate()) + VENUE_OFFSET_MS + NIGHT_ENDS_MS,
+  );
+}

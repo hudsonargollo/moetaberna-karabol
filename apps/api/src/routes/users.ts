@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { missingWhatsapp } from '../services/patron.js';
 import { prisma } from '../config/db.js';
 import { requireAuth } from '../middleware/auth.js';
 
@@ -18,10 +19,11 @@ const avatarSchema = z.object({ avatar: z.string().max(AVATAR_MAX_CHARS).nullabl
 usersRouter.get('/me', requireAuth, async (req, res) => {
   const user = await prisma.user.findUnique({
     where: { id: req.auth!.userId },
-    select: { id: true, displayName: true, avatar: true },
+    select: { id: true, displayName: true, avatar: true, email: true, whatsapp: true },
   });
   if (!user) return res.status(404).json({ error: 'No such user' });
-  return res.json(user);
+  const { email, whatsapp, ...profile } = user;
+  return res.json({ ...profile, needsWhatsapp: missingWhatsapp({ email, whatsapp }) });
 });
 
 usersRouter.patch('/me/avatar', requireAuth, async (req, res) => {
@@ -72,7 +74,7 @@ usersRouter.get('/me/stats', requireAuth, async (req, res) => {
   const userId = req.auth!.userId;
 
   const [songsCompleted, scoreAgg] = await Promise.all([
-    prisma.queueEntry.count({ where: { requestedById: userId, status: 'COMPLETED' } }),
+    prisma.queueEntry.count({ where: { OR: [{ requestedById: userId }, { partnerId: userId }], status: 'COMPLETED' } }),
     prisma.score.aggregate({ where: { userId }, _avg: { value: true } }),
   ]);
 
@@ -86,7 +88,7 @@ usersRouter.get('/me/stats', requireAuth, async (req, res) => {
 usersRouter.get('/me/mascots', requireAuth, async (req, res) => {
   const userId = req.auth!.userId;
   const [songsCompleted, scores] = await Promise.all([
-    prisma.queueEntry.count({ where: { requestedById: userId, status: 'COMPLETED' } }),
+    prisma.queueEntry.count({ where: { OR: [{ requestedById: userId }, { partnerId: userId }], status: 'COMPLETED' } }),
     prisma.score.findMany({ where: { userId }, select: { tier: true } }),
   ]);
 

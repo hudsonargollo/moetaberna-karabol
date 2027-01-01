@@ -1,6 +1,6 @@
 import { surface } from '../lib/webStyles';
 import { useEffect, useState } from 'react';
-import { FlatList, Image, StyleSheet, View } from 'react-native';
+import { FlatList, Image, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -18,6 +18,7 @@ import { TypedBubble } from '../components/TypedBubble';
 import { EqBars } from '../components/EqBars';
 import { QueueRowMotion } from '../components/QueueRowMotion';
 import { momentPose, pickDuo } from '../lib/crew';
+import { useBallot } from '../lib/ballotStore';
 import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Queue'>;
@@ -31,16 +32,18 @@ const CREW_LINES = [
   'Prepárate, que tu turno se acerca.',
 ];
 
-// 03 La Lista — 3.2/3.3 live queue view. Auto-advances to the performance
-// screen when this table's entry starts playing; calls the patron back to vote
-// the moment a song ends.
+// 03 La Lista — 3.2/3.3 live queue view. Takes the singer (not their whole
+// table) to "¡TE TOCA!" when their song starts playing; calls the patron back to
+// vote the moment a song ends.
 export function QueueScreen({ route, navigation }: Props) {
   const { venueId, tableId } = route.params;
   const [entries, setEntries] = useState<QueueEntry[]>([]);
-  const [nowPlaying, setNowPlaying] = useState<QueueEntry | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lineIdx, setLineIdx] = useState(0);
   const [pose] = useState(pickDuo);
+  // A duet or a battle only joins the list once the other phone says yes. Until
+  // then it waits here, so whoever asked does not think it got lost.
+  const waiting = useBallot().invites.filter((i) => i.status === 'PENDING');
   const [cheer] = useState(() => momentPose('singing'));
   const noKaraoke = useNoKaraokeTonight(venueId);
 
@@ -52,17 +55,31 @@ export function QueueScreen({ route, navigation }: Props) {
     let disposed = false;
     let socket: ReturnType<typeof joinVenue> | null = null;
 
+    // Only the newest answer counts: a slower, older one would put the song
+    // that just started back under SIGUIENTES.
+    let latest = 0;
     function refresh() {
+      const request = ++latest;
       api
         .getQueue(venueId)
-        .then((data) => !disposed && setEntries(data))
+        .then((data) => !disposed && request === latest && setEntries(data))
         .catch(() => !disposed && setError('No se pudo cargar la lista'));
     }
     refresh();
 
-    const onNowPlaying = (entry: QueueEntry) => {
-      setNowPlaying(entry);
-      if (entry.tableId === tableId) {
+    const onNowPlaying = async (entry: QueueEntry) => {
+      // The event carries the bare row, without the singer's name, so it only
+      // moves the row we already have; the reload brings anything we lack.
+      setEntries((rows) =>
+        rows.map((row) => {
+          if (row.id === entry.id) return { ...row, status: 'PLAYING' };
+          return row.status === 'PLAYING' ? { ...row, status: 'COMPLETED' } : row;
+        }),
+      );
+      refresh();
+      // Same rule as "TU TURNO" on Home: the song belongs to whoever asked for it.
+      const user = await authStore.getUser();
+      if (!disposed && user && (entry.requestedById === user.id || entry.partnerId === user.id)) {
         navigation.navigate('YourTurn', { queueEntryId: entry.id, venueId, tableId, title: entry.title });
       }
     };
@@ -73,16 +90,21 @@ export function QueueScreen({ route, navigation }: Props) {
       if (!token || disposed) return;
       socket = joinVenue(token, venueId);
       socket.on(SocketEvent.QUEUE_STATE, refresh);
+      socket.on(SocketEvent.QUEUE_SKIP, refresh);
       socket.on(SocketEvent.NOW_PLAYING, onNowPlaying);
     });
 
     return () => {
       disposed = true;
       socket?.off(SocketEvent.QUEUE_STATE, refresh);
+      socket?.off(SocketEvent.QUEUE_SKIP, refresh);
       socket?.off(SocketEvent.NOW_PLAYING, onNowPlaying);
     };
   }, [venueId, tableId, navigation]);
 
+  // Read from the list, so it has the singer's name, is there for whoever opens
+  // the screen mid-song and goes away when the song ends.
+  const nowPlaying = entries.find((e) => e.status === 'PLAYING');
   const upcoming = entries.filter((e) => e.status === 'PENDING');
   // The list rows carry the label the bar gave the table; a raw id never belongs
   // on a screen the patron reads.
@@ -120,8 +142,8 @@ export function QueueScreen({ route, navigation }: Props) {
           <View style={{ flex: 1 }}>
             <Text style={styles.nowLabel}>AHORA CANTA</Text>
             <Text style={styles.nowTitle} numberOfLines={2}>
-              {(nowPlaying as any).singerName ? `${(nowPlaying as any).singerName} · ` : ''}
-              {(nowPlaying as any).tableLabel || 'Tu mesa'} — &quot;{cleanSongTitle(nowPlaying.title)}&quot;
+              {nowPlaying.singerName ? `${nowPlaying.singerName} · ` : ''}
+              {nowPlaying.tableLabel || 'Mesa'} — &quot;{cleanSongTitle(nowPlaying.title)}&quot;
             </Text>
             <View style={{ marginTop: spacing.xs }}>
               <EqBars />
@@ -139,6 +161,32 @@ export function QueueScreen({ route, navigation }: Props) {
           singer's own table is not excluded — a tablemate who didn't pick the
           song still votes, and the API only refuses the one who requested it. */}
       <BallotBanner navigation={navigation} venueId={venueId} tableId={tableId} />
+
+      {waiting.map((invite) => (
+        <Pressable
+          key={invite.id}
+          accessibilityRole="button"
+          style={[styles.invite, { borderColor: invite.mode === 'BATTLE' ? colors.cyan : colors.purple }]}
+          onPress={() => navigation.navigate('Battle', { venueId, tableId })}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.rowTitle} numberOfLines={1}>
+              {invite.incoming
+                ? invite.mode === 'BATTLE' ? `${invite.name} te reta` : `${invite.name} te invita a un dúo`
+                : `Falta que ${invite.name} acepte`}
+            </Text>
+            <Text style={styles.rowSong} numberOfLines={1}>
+              &quot;{cleanSongTitle(invite.title)}&quot;
+            </Text>
+            <Text style={styles.rowSong} numberOfLines={1}>
+              {invite.incoming ? 'Toca para responder' : 'Aún no está en la lista'}
+            </Text>
+          </View>
+          <Text style={[styles.modeTag, invite.mode === 'BATTLE' ? styles.modeTagBattle : styles.modeTagDuo]}>
+            {invite.mode === 'BATTLE' ? 'BATTLE' : 'DÚO'}
+          </Text>
+        </Pressable>
+      ))}
 
       <Text style={styles.sectionLabel}>SIGUIENTES</Text>
       <FlatList
@@ -218,6 +266,19 @@ const styles = StyleSheet.create({
   rowTitle: { color: colors.ink, fontSize: 14, fontWeight: '600' },
   rowSong: { color: colors.inkFaint, fontSize: 12 },
   modeTag: { borderRadius: radius.sm, fontSize: 12, fontWeight: '700', borderWidth: 1, paddingVertical: 3, paddingHorizontal: 7 },
+  invite: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.sm,
+    padding: spacing.md,
+    minHeight: 56,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    backgroundColor: colors.surface2,
+  },
   modeTagDuo: { color: colors.purple, borderColor: colors.purple },
   modeTagBattle: { color: colors.cyan, borderColor: colors.cyan },
   actions: { flexDirection: 'row', gap: spacing.sm, padding: spacing.xl, paddingTop: spacing.md },

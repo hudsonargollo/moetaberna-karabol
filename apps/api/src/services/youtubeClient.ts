@@ -1,8 +1,9 @@
 import { env } from '../config/env.js';
 import { redis, RedisKeys } from '../config/redis.js';
-import { cleanSongTitle, isBannedMusic } from '@karaokebo/shared';
+import { cleanSongTitle, isBannedMusic, isKaraokeVersion } from '@karaokebo/shared';
 
 const allowed = (song: { title: string; channelTitle: string }) => !isBannedMusic(song.title, song.channelTitle);
+const singable = (song: { title: string; channelTitle: string }) => isKaraokeVersion(song.title, song.channelTitle);
 
 /**
  * 3.1 YouTube Integration & Quota Protection Engine
@@ -13,16 +14,18 @@ const allowed = (song: { title: string; channelTitle: string }) => !isBannedMusi
  *   2. Per-video playability checks (embeddable, public, region-allowed),
  *      run at search time and enqueue time;
  *   3. Multi-tier Quota Mitigation:
- *      - Redis query caching (6h)
+ *      - Search has its own bucket, 100 calls a day by default, so typing only
+ *        reads the local catalog (searchLocalCatalog) and never calls YouTube
+ *      - Redis query caching (7 days; YouTube allows stored data up to 30)
  *      - Local Curated + Self-Growing Karaoke Catalog (instant zero-quota matches)
  *      - Automatic Quota Degradation: On 403 quotaExceeded or missing API key,
  *        gracefully serves matching local/cached catalog without throwing 502/503.
  *      - Zero-quota playability bypass for known catalog videos.
  */
 const API = 'https://www.googleapis.com/youtube/v3';
-const SEARCH_CACHE_SECONDS = 60 * 60 * 6;
+const SEARCH_CACHE_SECONDS = 60 * 60 * 24 * 7;
 const PLAYABLE_CACHE_SECONDS = 60 * 60 * 24;
-const QUOTA_EXHAUSTED_TTL_SECONDS = 60 * 60 * 6; // 6 hours backoff when quota is hit
+const RATE_LIMIT_BACKOFF_SECONDS = 60;
 
 export interface YoutubeSearchResult {
   youtubeVideoId: string;
@@ -54,32 +57,37 @@ interface VideoItem {
 
 export const SEED_CATALOG: YoutubeSearchResult[] = [];
 
-/** Check if YouTube API quota is currently marked exhausted in Redis */
-export async function isQuotaExhausted(): Promise<boolean> {
+/** YouTube counts `search` apart from every other call, so each runs out on its own. */
+type Bucket = 'search' | 'other';
+const quotaKey = (bucket: Bucket) => `${RedisKeys.ytQuotaExhausted}:${bucket}`;
+
+/** Daily quotas reset at midnight Pacific time. */
+export function secondsToQuotaReset(now = new Date()): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Los_Angeles',
+    hourCycle: 'h23',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(now);
+  const at = (type: string) => Number(parts.find((p) => p.type === type)?.value ?? 0);
+  return Math.max(60, 86400 - (at('hour') * 3600 + at('minute') * 60 + at('second')));
+}
+
+export async function isQuotaExhausted(bucket: Bucket = 'search'): Promise<boolean> {
   try {
-    const val = await redis.get(RedisKeys.ytQuotaExhausted);
-    return val === '1';
+    return (await redis.get(quotaKey(bucket))) === '1';
   } catch {
     return false;
   }
 }
 
-/** Mark quota as exhausted for a given TTL */
-export async function markQuotaExhausted(ttlSeconds = QUOTA_EXHAUSTED_TTL_SECONDS): Promise<void> {
+async function markQuotaExhausted(bucket: Bucket, ttlSeconds: number): Promise<void> {
   try {
-    await redis.set(RedisKeys.ytQuotaExhausted, '1', 'EX', ttlSeconds);
-    console.warn(`[youtube] YouTube API Quota marked exhausted for ${ttlSeconds}s. Degraded to local catalog.`);
+    await redis.set(quotaKey(bucket), '1', 'EX', ttlSeconds);
+    console.warn(`[youtube] ${bucket} quota unavailable for ${ttlSeconds}s. Using the local catalog.`);
   } catch (err) {
     console.error('[youtube] could not mark quota exhausted in redis', err);
-  }
-}
-
-/** Clear quota exhaustion status (useful for admin / resets) */
-export async function clearQuotaExhausted(): Promise<void> {
-  try {
-    await redis.del(RedisKeys.ytQuotaExhausted);
-  } catch (err) {
-    console.error('[youtube] could not clear quota in redis', err);
   }
 }
 
@@ -100,83 +108,44 @@ export async function saveToCatalog(songs: YoutubeSearchResult[]): Promise<void>
   }
 }
 
-/** Search the local/cached song catalog using keyword & fuzzy ranking */
+const plain = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/**
+ * Search the songs already seen: free, so it answers while a guest types and
+ * stands in when YouTube cannot. Every word must appear, because a near miss
+ * offered as a result would be queued as the wrong song.
+ */
 export async function searchLocalCatalog(query: string): Promise<YoutubeSearchResult[]> {
-  const normQuery = query.trim().toLowerCase();
-  const queryTokens = normQuery.split(/\s+/).filter(Boolean);
+  const normQuery = plain(query.trim());
+  const tokens = normQuery.split(/\s+/).filter(Boolean);
 
-  // 1. Gather all candidates from SEED_CATALOG + dynamic Redis catalog
-  const candidatesMap = new Map<string, YoutubeSearchResult>();
-  for (const s of SEED_CATALOG) {
-    candidatesMap.set(s.youtubeVideoId, s);
-  }
-
+  const songs: YoutubeSearchResult[] = [...SEED_CATALOG];
   try {
-    const dynamicIds = await redis.smembers(RedisKeys.ytCatalogList);
-    if (dynamicIds.length > 0) {
-      const keys = dynamicIds.slice(0, 100).map((id) => RedisKeys.ytCatalogSong(id));
-      const jsonItems = await redis.mget(keys);
-      for (const raw of jsonItems) {
-        if (!raw) continue;
-        const parsed = JSON.parse(raw) as YoutubeSearchResult;
-        if (parsed?.youtubeVideoId) {
-          candidatesMap.set(parsed.youtubeVideoId, parsed);
-        }
+    const ids = await redis.smembers(RedisKeys.ytCatalogList);
+    if (ids.length > 0) {
+      for (const raw of await redis.mget(ids.map((id) => RedisKeys.ytCatalogSong(id)))) {
+        if (raw) songs.push(JSON.parse(raw) as YoutubeSearchResult);
       }
     }
   } catch (err) {
     console.warn('[youtube] error reading dynamic catalog from redis, using seed only', err);
   }
 
-  const allCandidates = Array.from(candidatesMap.values()).filter(allowed);
-
+  // The catalog also holds originals saved before the karaoke-only rule.
+  const candidates = songs.filter(allowed).filter(singable);
   // If query is empty or "*", return top songs from catalog
-  if (!normQuery || normQuery === '*') {
-    return allCandidates.slice(0, 15);
-  }
+  if (!normQuery || normQuery === '*') return candidates.slice(0, 15);
 
-  // 2. Score and rank candidates
-  interface ScoredCandidate {
-    song: YoutubeSearchResult;
-    score: number;
-  }
-
-  const scored: ScoredCandidate[] = [];
-
-  for (const song of allCandidates) {
-    const normTitle = song.title.toLowerCase();
-    const normChannel = song.channelTitle.toLowerCase();
-    const haystack = `${normTitle} ${normChannel}`;
-
-    let score = 0;
-
-    // Exact title match
-    if (normTitle.includes(normQuery)) {
-      score += 100;
-      if (normTitle.startsWith(normQuery)) score += 50;
-    }
-
-    // Token matches
-    let allTokensMatch = true;
-    for (const token of queryTokens) {
-      if (haystack.includes(token)) {
-        score += 20;
-      } else {
-        allTokensMatch = false;
-      }
-    }
-
-    if (allTokensMatch && queryTokens.length > 1) {
-      score += 40;
-    }
-
-    if (score > 0) {
-      scored.push({ song, score });
-    }
-  }
-
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 15).map((s) => s.song);
+  return candidates
+    .flatMap((song) => {
+      const title = plain(song.title);
+      const haystack = `${title} ${plain(song.channelTitle)}`;
+      if (!tokens.every((token) => haystack.includes(token))) return [];
+      return [{ song, score: title.startsWith(normQuery) ? 2 : title.includes(normQuery) ? 1 : 0 }];
+    })
+    .sort((a, b) => b.score - a.score || a.song.title.localeCompare(b.song.title))
+    .slice(0, 15)
+    .map((c) => c.song);
 }
 
 async function ytGet<T>(resource: string, params: Record<string, string>): Promise<T> {
@@ -189,9 +158,11 @@ async function ytGet<T>(resource: string, params: Record<string, string>): Promi
     const body = await res.text();
     console.error(`[youtube] ${resource} failed`, res.status, body.slice(0, 300));
 
-    // Detect Google YouTube Data API quota exhaustion
-    if (res.status === 403 && (body.includes('quotaExceeded') || body.includes('dailyLimitExceeded'))) {
-      await markQuotaExhausted();
+    const bucket: Bucket = resource === 'search' ? 'search' : 'other';
+    if (/quotaExceeded|dailyLimitExceeded|per ?day/i.test(body) && (res.status === 403 || res.status === 429)) {
+      await markQuotaExhausted(bucket, secondsToQuotaReset());
+    } else if (res.status === 429 || body.includes('rateLimitExceeded')) {
+      await markQuotaExhausted(bucket, RATE_LIMIT_BACKOFF_SECONDS);
     }
 
     throw new YoutubeUnavailableError(`YouTube ${resource} failed with ${res.status}`, res.status);
@@ -236,7 +207,7 @@ export async function checkPlayability(videoIds: string[]): Promise<Record<strin
   if (missing.length === 0) return verdicts;
 
   // 2. If quota is exhausted or API key is not set, fail open for missing videos
-  const quotaExhausted = await isQuotaExhausted();
+  const quotaExhausted = await isQuotaExhausted('other');
   if (quotaExhausted || !env.youtubeApiKey) {
     for (const id of missing) {
       verdicts[id] = { playable: true };
@@ -282,7 +253,8 @@ export async function checkPlayability(videoIds: string[]): Promise<Record<strin
 export async function searchKaraoke(query: string, qualifier = 'karaoke'): Promise<YoutubeSearchResult[]> {
   if (isBannedMusic(query)) return [];
   // Filtered on the way out, so results cached or catalogued earlier are covered too.
-  return (await searchAny(query, qualifier)).filter(allowed);
+  const found = (await searchAny(query, qualifier)).filter(allowed);
+  return qualifier === 'karaoke' ? found.filter(singable) : found;
 }
 
 async function searchAny(query: string, qualifier: string): Promise<YoutubeSearchResult[]> {
@@ -301,20 +273,11 @@ async function searchAny(query: string, qualifier: string): Promise<YoutubeSearc
     }
   }
 
-  // 2. Check quota exhaustion flag
-  const quotaExhausted = await isQuotaExhausted();
-  if (quotaExhausted || !env.youtubeApiKey) {
-    // The catalog only holds karaoke, so it cannot stand in for a different kind
-    // of track. Say "nothing found" and let the caller choose another song.
-    if (!persistentCatalog) return [];
-    console.info('[youtube] using local catalog search for:', normalized);
-    const localResults = await searchLocalCatalog(normalized);
-    if (localResults.length > 0) {
-      await redis.set(cacheKey, JSON.stringify(localResults), 'EX', SEARCH_CACHE_SECONDS);
-      return localResults;
-    }
-    const topCatalog = await searchLocalCatalog('*');
-    return topCatalog.slice(0, 5);
+  // 2. Out of quota: matching catalog songs or nothing. Not cached, so YouTube
+  // is asked again once it is back. The catalog only holds karaoke, so it cannot
+  // stand in for a different kind of track.
+  if (!env.youtubeApiKey || (await isQuotaExhausted())) {
+    return persistentCatalog ? searchLocalCatalog(normalized) : [];
   }
 
   // 3. Attempt YouTube Data API v3 search
@@ -342,7 +305,9 @@ async function searchAny(query: string, qualifier: string): Promise<YoutubeSearc
 
     // Re-verify playability
     const verdicts = await checkPlayability(candidates.map((c) => c.youtubeVideoId));
-    const results = candidates.filter((c) => verdicts[c.youtubeVideoId]?.playable);
+    const results = candidates.filter(
+      (c) => verdicts[c.youtubeVideoId]?.playable && (!persistentCatalog || singable(c)),
+    );
 
     if (results.length > 0) {
       // Save results to both query cache and persistent local catalog
@@ -351,29 +316,10 @@ async function searchAny(query: string, qualifier: string): Promise<YoutubeSearc
       return results;
     }
 
-    // If YouTube returned no embeddable results, fall back to local catalog
-    if (persistentCatalog) {
-      const localFallback = await searchLocalCatalog(normalized);
-      if (localFallback.length > 0) {
-        await redis.set(cacheKey, JSON.stringify(localFallback), 'EX', SEARCH_CACHE_SECONDS);
-        return localFallback;
-      }
-    }
-
-    return results;
+    return persistentCatalog ? searchLocalCatalog(normalized) : [];
   } catch (err) {
     console.warn(`[youtube] live search failed for "${normalized}", falling back to local catalog:`, err);
-    if (!persistentCatalog) return [];
-    // Quota exhausted or network issue -> degrade gracefully to local catalog
-    const localFallback = await searchLocalCatalog(normalized);
-    if (localFallback.length > 0) {
-      await redis.set(cacheKey, JSON.stringify(localFallback), 'EX', SEARCH_CACHE_SECONDS);
-      return localFallback;
-    }
-
-    // If local catalog has no matches, return general top catalog songs rather than failing with 502/503
-    const topCatalog = await searchLocalCatalog('*');
-    return topCatalog.slice(0, 5);
+    return persistentCatalog ? searchLocalCatalog(normalized) : [];
   }
 }
 
@@ -400,55 +346,11 @@ export async function findAlternativeKaraoke(
     }
   }
 
-  // 2. Query live YouTube API if available
-  const quotaExhausted = await isQuotaExhausted();
-  if (!quotaExhausted && env.youtubeApiKey) {
-    const searchVariants = [
-      `${query} karaoke`,
-      `${query} instrumental letra`,
-      `${query} sing along`,
-    ];
-
-    for (const q of searchVariants) {
-      try {
-        const data = await ytGet<{ items: SearchItem[] }>('search', {
-          part: 'snippet',
-          type: 'video',
-          videoCategoryId: '10',
-          videoEmbeddable: 'true',
-          videoSyndicated: 'true',
-          safeSearch: 'strict',
-          regionCode: env.youtubeRegionCode,
-          maxResults: '10',
-          q,
-        });
-
-        const candidates = data.items
-          .filter((item) => item.id.videoId && !normExcluded.has(item.id.videoId))
-          .filter((item) => !isBannedMusic(item.snippet.title, item.snippet.channelTitle))
-          .map((item) => ({
-            youtubeVideoId: item.id.videoId!,
-            title: item.snippet.title,
-            channelTitle: item.snippet.channelTitle,
-            thumbnailUrl: item.snippet.thumbnails.medium?.url ?? item.snippet.thumbnails.default?.url ?? null,
-          }));
-
-        if (candidates.length > 0) {
-          const verdicts = await checkPlayability(candidates.map((c) => c.youtubeVideoId));
-          for (const cand of candidates) {
-            if (verdicts[cand.youtubeVideoId]?.playable) {
-              await saveToCatalog([cand]);
-              return cand;
-            }
-          }
-        }
-      } catch (err) {
-        console.warn(`[youtube] findAlternativeKaraoke search "${q}" failed:`, err);
-      }
-    }
-  }
-
-  return null;
+  // 2. One live search: each costs one of the day's searches
+  const results = await searchKaraoke(query);
+  const fresh = results.filter((item) => !normExcluded.has(item.youtubeVideoId));
+  const verdicts = await checkPlayability(fresh.map((item) => item.youtubeVideoId));
+  return fresh.find((item) => verdicts[item.youtubeVideoId]?.playable) ?? null;
 }
 
 export interface VideoRef {
@@ -480,6 +382,32 @@ export async function videoRef(videoId: string): Promise<VideoRef | null> {
   return data.items[0] ? toRef(videoId, data.items[0]) : null;
 }
 
+/** Real title and channel of a video, from the catalog or YouTube. Null when neither can say. */
+async function videoNames(videoId: string): Promise<string[] | null> {
+  const known = await redis.get(RedisKeys.ytCatalogSong(videoId));
+  if (known) {
+    const song = JSON.parse(known) as YoutubeSearchResult;
+    return [song.title, song.channelTitle];
+  }
+  try {
+    const ref = await videoRef(videoId);
+    return ref ? [ref.title, ref.artist ?? ''] : null;
+  } catch (err) {
+    if (!(err instanceof YoutubeUnavailableError)) throw err;
+    return null;
+  }
+}
+
+/**
+ * Is this video a karaoke cut? The client's title is not asked: it can say
+ * anything, and saved titles have the word "karaoke" cleaned off. When nobody
+ * can say (YouTube down, never seen), the song passes.
+ */
+export async function isKaraokeVideo(videoId: string): Promise<boolean> {
+  const names = await videoNames(videoId);
+  return !names || isKaraokeVersion(...names);
+}
+
 /**
  * The house rule for one video id. The title a client sends proves nothing, so
  * the catalog (or YouTube, one quota unit, remembered) is asked what it really
@@ -490,21 +418,8 @@ export async function isBannedVideo(videoId: string, ...texts: (string | null | 
   const verdictAt = `yt:banned:${videoId}`;
   const cached = await redis.get(verdictAt);
   if (cached) return cached === '1';
-  let names: string[];
-  const known = await redis.get(RedisKeys.ytCatalogSong(videoId));
-  if (known) {
-    const song = JSON.parse(known) as YoutubeSearchResult;
-    names = [song.title, song.channelTitle];
-  } else {
-    try {
-      const ref = await videoRef(videoId);
-      if (!ref) return false;
-      names = [ref.title, ref.artist ?? ''];
-    } catch (err) {
-      if (!(err instanceof YoutubeUnavailableError)) throw err;
-      return false;
-    }
-  }
+  const names = await videoNames(videoId);
+  if (!names) return false;
   const banned = isBannedMusic(...names);
   // Short enough that a word added to the list applies the same night.
   await redis.set(verdictAt, banned ? '1' : '0', 'EX', 60 * 60);

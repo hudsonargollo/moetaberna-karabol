@@ -16,16 +16,50 @@ export interface QueueEntry {
   createdAt: string;
 }
 
-export interface TableBlock {
-  tableId: string;
-  entryIds: string[];
-  maxConsecutive: number;
-  sungInBlock: number;
-}
+/** With other tables waiting, no table takes the stage more than this many times running. */
+export const MAX_SONGS_IN_A_ROW = 2;
 
-/** 3.3 Dynamic Density-Based Queue Algorithm */
-export function resolveConsecutiveLimit(activeTableCount: number): number {
-  return activeTableCount > 1 ? 2 : 3;
+/**
+ * The order the waiting songs will be sung in.
+ *
+ * Tables take turns of up to two songs, in the order their first waiting song
+ * appears in `waiting`; each table's own songs keep their order. `lastSung` is
+ * the tables of the latest songs on stage, newest first: a table half way
+ * through its turn finishes it, and one that just had two goes to the back.
+ * A table that is alone in the list sings everything it asked for.
+ *
+ * Planning an already planned list returns it unchanged.
+ */
+export function planRotation<T extends { tableId: string }>(waiting: T[], lastSung: string[] = []): T[] {
+  const byTable = new Map<string, T[]>();
+  for (const song of waiting) {
+    const own = byTable.get(song.tableId);
+    if (own) own.push(song);
+    else byTable.set(song.tableId, [song]);
+  }
+
+  const planned: T[] = [];
+  const take = (tableId: string, count: number) => {
+    planned.push(...byTable.get(tableId)!.splice(0, count));
+  };
+
+  const turns = [...byTable.keys()];
+  const onStage = lastSung[0];
+  if (onStage !== undefined && byTable.has(onStage)) {
+    const other = lastSung.findIndex((tableId) => tableId !== onStage);
+    const streak = other === -1 ? lastSung.length : other;
+    turns.splice(turns.indexOf(onStage), 1);
+    if (streak < MAX_SONGS_IN_A_ROW) take(onStage, MAX_SONGS_IN_A_ROW - streak);
+    if (byTable.get(onStage)!.length) turns.push(onStage);
+  }
+
+  while (turns.length) {
+    const tableId = turns.shift()!;
+    if (!byTable.get(tableId)!.length) continue;
+    take(tableId, MAX_SONGS_IN_A_ROW);
+    if (byTable.get(tableId)!.length) turns.push(tableId);
+  }
+  return planned;
 }
 
 /**

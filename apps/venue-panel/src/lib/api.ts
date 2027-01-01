@@ -1,5 +1,5 @@
 import { API_URL } from './config';
-import type { VoteTally } from '@karaokebo/shared';
+import type { PrizeGoal, VoteTally } from '@karaokebo/shared';
 
 /** Turns an api failure into one readable line — the staff endpoints answer
  *  with `{ error: '…' }`, but a proxy hiccup answers with a whole HTML page. */
@@ -14,6 +14,28 @@ function describeError(res: Response, raw: string) {
   }
   if (!detail) detail = res.statusText || 'el servidor no respondió';
   return `${res.status} · ${detail.slice(0, 180)}`;
+}
+
+export interface SiteItem {
+  id: string;
+  day: number | null;
+  title: string | null;
+  detail: string | null;
+  eventDate: string | null;
+  /** API path of the picture, or null. */
+  image: string | null;
+}
+
+export interface SiteContent {
+  promos: SiteItem[];
+  photos: SiteItem[];
+}
+
+export interface PromoInput {
+  title: string;
+  detail: string | null;
+  eventDate: string | null;
+  imageUrl?: string | null;
 }
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -39,6 +61,51 @@ export interface RewardRedemption {
   redeemedAt: string | null;
   posDiscountId: string | null;
   user: { displayName: string | null };
+}
+
+export interface Canje {
+  id: string;
+  kind: 'prize' | 'discount';
+  label: string;
+  customer: string | null;
+  spent: number | null;
+  unit: 'SONGS' | 'POINTS' | null;
+  createdAt: string;
+  redeemedAt: string | null;
+  deletedAt: string | null;
+  deletedBy: string | null;
+}
+
+export type Redemption = (RewardRedemption & { kind: 'discount' }) | PrizeRedemption;
+
+export interface PrizeRedemption {
+  kind: 'prize';
+  id: string;
+  qrCode: string;
+  prizeName: string;
+  redeemedAt: string | null;
+  user: { displayName: string | null };
+}
+
+export interface PrizeRule {
+  id: string;
+  name: string;
+  goalType: PrizeGoal;
+  goalValue: number;
+  nightlyLimit: number;
+  active: boolean;
+}
+
+export interface TierDiscount {
+  tier: RewardRedemption['tier'];
+  percent: number; // 0: deleted
+  minScore: number;
+}
+
+export interface PrizeSettings {
+  pointsPerSong: number;
+  pointsPerVote: number;
+  prizeMinSongSeconds: number;
 }
 
 export interface Venue {
@@ -102,6 +169,7 @@ export interface BallotEntry {
   requestedById: string | null;
   requestedBy?: { displayName: string | null } | null;
   guestName?: string | null;
+  partnerName?: string | null;
   mode: 'SOLO' | 'DUO' | 'BATTLE';
   status: string;
   votingClosesAt?: string | null;
@@ -299,6 +367,7 @@ export const api = {
   manageQueue: (venueId: string) =>
     request<{ entries: ManagedEntry[]; tables: ManagedTable[]; singers: ManagedSinger[] }>(`/queue/${venueId}/manage`),
   searchSongs: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}`),
+  suggestSongs: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}&suggest=1`),
   addSong: (
     venueId: string,
     payload: {
@@ -333,8 +402,26 @@ export const api = {
     payload: { queueEntryId: string; tableId?: string; userId?: string; singerName?: string },
   ) => request<ManagedEntry>(`/queue/${venueId}/assign`, { method: 'POST', body: JSON.stringify(payload) }),
 
-  verifyReward: (qrCode: string) => request<RewardRedemption>(`/wallet/verify/${qrCode}`),
-  redeemReward: (qrCode: string) => request<RewardRedemption>(`/wallet/redeem/${qrCode}`, { method: 'POST' }),
+  verifyReward: (qrCode: string) => request<Redemption>(`/wallet/verify/${encodeURIComponent(qrCode)}`),
+  redeemReward: (qrCode: string) => request<Redemption>(`/wallet/redeem/${encodeURIComponent(qrCode)}`, { method: 'POST' }),
+
+  listCanjes: (venueId: string, userId?: string) =>
+    request<Canje[]>(`/wallet/venue/${encodeURIComponent(venueId)}/canjes${userId ? `?userId=${encodeURIComponent(userId)}` : ''}`),
+  deleteCanje: (canje: Pick<Canje, 'kind' | 'id'>) =>
+    request<void>(`/wallet/canjes/${canje.kind}/${encodeURIComponent(canje.id)}`, { method: 'DELETE' }),
+
+  // --- premios: what singing earns, edited by the venue ---
+  prizeRules: (venueId: string) =>
+    request<{ settings: PrizeSettings; rules: PrizeRule[]; discounts: TierDiscount[] }>(`/prizes/venue/${encodeURIComponent(venueId)}`),
+  createPrizeRule: (venueId: string, payload: Omit<PrizeRule, 'id'>) =>
+    request<PrizeRule>(`/prizes/venue/${encodeURIComponent(venueId)}/rules`, { method: 'POST', body: JSON.stringify(payload) }),
+  updatePrizeRule: (ruleId: string, payload: Partial<Omit<PrizeRule, 'id' | 'goalType'>>) =>
+    request<PrizeRule>(`/prizes/rules/${encodeURIComponent(ruleId)}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  deletePrizeRule: (ruleId: string) => request<void>(`/prizes/rules/${encodeURIComponent(ruleId)}`, { method: 'DELETE' }),
+  offerTierDiscount: (venueId: string, tier: TierDiscount['tier'], offered: boolean) =>
+    request<void>(`/prizes/venue/${encodeURIComponent(venueId)}/discounts/${tier}`, { method: 'PATCH', body: JSON.stringify({ offered }) }),
+  savePrizeSettings: (venueId: string, payload: PrizeSettings) =>
+    request<PrizeSettings>(`/prizes/venue/${encodeURIComponent(venueId)}/settings`, { method: 'PATCH', body: JSON.stringify(payload) }),
   updateVenueRewardRules: (venueId: string, rules: any) =>
     request<Venue>(`/venues/${venueId}/reward-rules`, { method: 'PATCH', body: JSON.stringify(rules) }),
 
@@ -375,6 +462,15 @@ export const api = {
     request<void>(`/screen-items/${encodeURIComponent(venueId)}/${encodeURIComponent(itemId)}`, {
       method: 'DELETE',
     }),
+
+  // --- web: the public site's Friday/Saturday promos and photos ---
+  siteContent: (venueId: string) => request<SiteContent>(`/site/${encodeURIComponent(venueId)}/manage`),
+  savePromo: (venueId: string, day: 5 | 6, payload: PromoInput) =>
+    request<SiteItem>(`/site/${encodeURIComponent(venueId)}/promo/${day}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  addSitePhoto: (venueId: string, imageUrl: string) =>
+    request<SiteItem>(`/site/${encodeURIComponent(venueId)}/photos`, { method: 'POST', body: JSON.stringify({ imageUrl }) }),
+  deleteSiteItem: (venueId: string, itemId: string) =>
+    request<void>(`/site/${encodeURIComponent(venueId)}/items/${encodeURIComponent(itemId)}`, { method: 'DELETE' }),
 
   // --- música: what the TV plays between singers. listId: a playlist or 'lineup' ---
   musicOverview: (venueId: string) => request<MusicOverview>(music(venueId)),

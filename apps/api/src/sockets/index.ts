@@ -3,7 +3,7 @@ import { Server } from 'socket.io';
 import jwt from 'jsonwebtoken';
 import { SocketEvent } from '@karaokebo/shared';
 import { env } from '../config/env.js';
-import { setIo, venueRoom } from './io.js';
+import { setIo, userRoom, venueRoom } from './io.js';
 import type { AuthPayload } from '../middleware/auth.js';
 
 /**
@@ -29,6 +29,8 @@ export function initSockets(httpServer: HttpServer): Server {
 
   io.on('connection', (socket) => {
     const auth = socket.data.auth as AuthPayload;
+    // Invites go to a person, on whichever phone they are holding.
+    socket.join(userRoom(auth.userId));
 
     socket.on(SocketEvent.QUEUE_JOIN, (venueId: string) => {
       socket.join(venueRoom(venueId));

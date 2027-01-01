@@ -4,6 +4,7 @@ import { env } from './config/env.js';
 import { authRouter } from './routes/auth.js';
 import { tablesRouter } from './routes/tables.js';
 import { queueRouter } from './routes/queue.js';
+import { invitesRouter } from './routes/invites.js';
 import { walletRouter } from './routes/wallet.js';
 import { performancesRouter } from './routes/performances.js';
 import { youtubeRouter } from './routes/youtube.js';
@@ -11,12 +12,15 @@ import { venuesRouter } from './routes/venues.js';
 import { usersRouter } from './routes/users.js';
 import { screenItemsRouter } from './routes/screenItems.js';
 import { musicRouter } from './routes/music.js';
+import { siteRouter } from './routes/site.js';
+import { prizesRouter } from './routes/prizes.js';
+import { nightCodeRouter } from './routes/nightCode.js';
 
 export const app = express();
 
 app.use(cors({ origin: env.corsOrigin }));
-// Concert posters arrive inside the request body, so this route alone takes more.
-app.use('/screen-items', express.json({ limit: '3mb' }));
+// Posters and photos arrive inside the request body, so these routes alone take more.
+app.use(['/screen-items', '/site'], express.json({ limit: '3mb' }));
 app.use(express.json());
 
 app.get('/health', (_req, res) => res.json({ status: 'ok' }));
@@ -48,6 +52,7 @@ app.get('/board', (req, res) => {
 app.use('/auth', authRouter);
 app.use('/tables', tablesRouter);
 app.use('/queue', queueRouter);
+app.use('/invites', invitesRouter);
 app.use('/wallet', walletRouter);
 app.use('/performances', performancesRouter);
 app.use('/youtube', youtubeRouter);
@@ -55,6 +60,9 @@ app.use('/venues', venuesRouter);
 app.use('/users', usersRouter);
 app.use('/screen-items', screenItemsRouter);
 app.use('/music', musicRouter);
+app.use('/site', siteRouter);
+app.use('/prizes', prizesRouter);
+app.use('/night-code', nightCodeRouter);
 
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error(err);

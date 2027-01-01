@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Building2, Gift, ListMusic, LogOut, MonitorPlay, Music, Tv, Users } from 'lucide-react';
+import { Building2, Gift, Globe, ListMusic, LogOut, MonitorPlay, Music, Tv, Users } from 'lucide-react';
 import './staff.css';
 import { Login } from './pages/Login';
 import { QueueDashboard } from './pages/QueueDashboard';
@@ -8,13 +8,14 @@ import { AdminPage } from './pages/AdminPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { ScreensPage } from './pages/ScreensPage';
 import { MusicPage } from './pages/MusicPage';
+import { WebPage } from './pages/WebPage';
 import { BrandMark } from './components/BrandMark';
 import { decodeToken } from './lib/auth';
 import { api, type Venue } from './lib/api';
 
 const DEV_VENUE_ID = import.meta.env.VITE_DEV_VENUE_ID ?? '';
 
-type Tab = 'queue' | 'pantallas' | 'musica' | 'redeem' | 'clientes' | 'admin';
+type Tab = 'queue' | 'pantallas' | 'musica' | 'web' | 'redeem' | 'clientes' | 'admin';
 
 export function App() {
   const [token, setToken] = useState<string | null>(localStorage.getItem('token'));
@@ -79,6 +80,9 @@ export function App() {
         <button className="tab-btn" onClick={() => setTab('musica')} aria-current={tab === 'musica' ? 'page' : undefined}>
           <Music aria-hidden="true" /> Música
         </button>
+        <button className="tab-btn" onClick={() => setTab('web')} aria-current={tab === 'web' ? 'page' : undefined}>
+          <Globe aria-hidden="true" /> Web
+        </button>
         <button className="tab-btn" onClick={() => setTab('clientes')} aria-current={tab === 'clientes' ? 'page' : undefined}>
           <Users aria-hidden="true" /> Clientes
         </button>
@@ -132,8 +136,17 @@ export function App() {
         ) : (
           <div className="page-note">Cargando la sede…</div>
         )
+      ) : tab === 'web' ? (
+        activeVenueId ? (
+          <WebPage key={activeVenueId} venueId={activeVenueId} />
+        ) : (
+          <div className="page-note">Cargando la sede…</div>
+        )
       ) : (
-        <RedeemPage />
+        <RedeemPage
+          venueId={activeVenueId}
+          canEdit={claims?.role === 'VENUE_ADMIN' || isSuperAdmin}
+        />
       )}
       </main>
     </div>

@@ -3,10 +3,11 @@ import { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-import { SocketEvent, VOTE_OPTIONS, type VoteTally } from '@karaokebo/shared';
+import { BATTLE_LEAD, BATTLE_RIVAL, SocketEvent, VOTE_OPTIONS, isBattle, type VoteTally } from '@karaokebo/shared';
 import type { RootStackParamList } from '../../App';
 import { api, type OpenPerformance, type QueueEntry } from '../lib/api';
 import { authStore } from '../lib/authStore';
+import { needsSeat, withSeat } from '../lib/entry';
 import { ballotStore } from '../lib/ballotStore';
 import { joinVenue } from '../lib/socket';
 import { BottomNav } from '../components/BottomNav';
@@ -73,7 +74,8 @@ export function VoteScreen({ route, navigation }: Props) {
     setSending(value);
     setError(null);
     try {
-      const tally = await api.castVote(open.entry.id, value);
+      const entryId = open.entry.id;
+      const tally = await withSeat(() => api.castVote(entryId, value));
       setOpen({ ...open, tally, myVote: value });
       ballotStore.refresh();
     } catch (err) {
@@ -81,6 +83,10 @@ export function VoteScreen({ route, navigation }: Props) {
       // Both 403s come from the server already phrased for the patron — voting on
       // your own song and not being seated at a table are different problems, and
       // guessing at one of them here sent people to the wrong fix.
+      if (needsSeat(err)) {
+        navigation.replace('TableJoin');
+        return;
+      }
       const detail = msg.replace(/^\d+\s+/, '');
       setError(msg.includes('409') ? 'La votación ya cerró' : msg.includes('403') && detail ? detail : 'No se pudo enviar tu voto');
     } finally {
@@ -92,6 +98,15 @@ export function VoteScreen({ route, navigation }: Props) {
   const tally = open?.tally ?? null;
   const seat = entry?.table?.label || entry?.tableLabel || 'Tu mesa';
   const chosen = open?.myVote ?? 0;
+  // A battle ballot picks one of the two singers; the rest is one emoji a number.
+  const battle = !!entry && isBattle(entry);
+  const options = battle
+    ? [
+        { value: BATTLE_LEAD, emoji: '🎤', label: entry.leadName ?? 'Cantante' },
+        { value: BATTLE_RIVAL, emoji: '⚔', label: entry.partnerName ?? 'Rival' },
+      ]
+    : VOTE_OPTIONS;
+  const sideVotes = (value: number) => tally?.distribution[value - 1] ?? 0;
 
   return (
     <View style={styles.screen} {...surface('wall')}>
@@ -108,14 +123,14 @@ export function VoteScreen({ route, navigation }: Props) {
       ) : (
         <View style={styles.body}>
           <Text style={styles.nowTitle} numberOfLines={2}>
-            {seat} · «{entry.title}»
+            {entry.singerName ?? seat} · «{entry.title}»
           </Text>
 
           {open?.isMine ? (
             <Text style={styles.notice}>Es tu actuación — el público te vota a ti 🎤</Text>
           ) : (
             <View style={styles.ballot}>
-              {VOTE_OPTIONS.map((option) => {
+              {options.map((option) => {
                 const picked = chosen === option.value;
                 return (
                   <Pressable accessibilityRole="button"
@@ -146,7 +161,9 @@ export function VoteScreen({ route, navigation }: Props) {
           {error && <Text style={styles.error}>{error}</Text>}
 
           <View style={styles.tallyCard}>
-            <Text style={styles.tallyBig}>{tally && tally.averageVote !== null ? `${tally.averageVote.toFixed(1)} ★` : '— ★'}</Text>
+            <Text style={styles.tallyBig}>
+              {battle ? `${sideVotes(BATTLE_LEAD)} — ${sideVotes(BATTLE_RIVAL)}` : tally && tally.averageVote !== null ? `${tally.averageVote.toFixed(1)} ★` : '— ★'}
+            </Text>
             <Text style={styles.tallySub}>
               {tally?.voteCount ? `${tally.voteCount} ${tally.voteCount === 1 ? 'voto' : 'votos'} del público` : 'Sé el primero en votar'}
             </Text>

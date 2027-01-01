@@ -846,7 +846,7 @@ table.data-table tr.row-active td:first-child { box-shadow: inset 3px 0 0 var(--
 /* The TV is read from across the room. Everything on the board is sized in rem,
    so one root size scales it with the screen: 24px at 1920x1080, which puts the
    smallest text (1rem) at the 24px caption size. */
-html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
+html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 48px); }
 
 .board {
   position: relative;
@@ -896,22 +896,11 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   filter: brightness(0.7);
 }
 
-.board-sound-btn {
-  position: absolute;
-  bottom: 68px;
-  right: 20px;
-  z-index: 25;
-  font-family: var(--font-display);
-  font-weight: 800;
-  font-size: 1rem;
-  color: var(--lime-ink);
-  background: var(--lime);
-  border: none;
-  border-radius: 999px;
-  padding: 12px 24px;
-  cursor: pointer;
-  box-shadow: 0 4px 20px color-mix(in srgb, var(--gold) 40%, transparent);
-  animation: splashBounce 1s infinite alternate;
+.board-sound-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  -webkit-tap-highlight-color: transparent;
 }
 
 /* Hero card: the title card held CARD_SECONDS long before each song */
@@ -939,8 +928,8 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 
 .board-splash-bg-glow {
   position: absolute;
-  width: 600px;
-  height: 600px;
+  width: max(600px, 25rem);
+  height: max(600px, 25rem);
   border-radius: 50%;
   background: radial-gradient(circle, color-mix(in srgb, var(--gold) 15%, transparent) 0%, color-mix(in srgb, var(--magenta) 15%, transparent) 50%, transparent 70%);
   filter: blur(60px);
@@ -951,7 +940,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .board-splash-mascot {
   /* Height-driven, not width-driven: the card is a fixed-height column, and a
      width-driven mascot on a short screen is what pushes the song title out of it. */
-  height: clamp(150px, 30vh, 380px);
+  height: clamp(150px, 30vh, max(380px, 15.833rem));
   width: auto;
   margin-bottom: 16px;
   filter: drop-shadow(0 14px 32px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 26px color-mix(in srgb, var(--gold) 22%, transparent));
@@ -980,7 +969,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   font-size: clamp(1.8rem, 3.8vw, 3.2rem);
   font-weight: 900;
   text-align: center;
-  max-width: 900px;
+  max-width: max(900px, 37.5rem);
   line-height: 1.15;
   margin-bottom: 14px;
   text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
@@ -1060,96 +1049,14 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   100% { transform: translateY(0) scale(1); opacity: 1; }
 }
 
-/* Minimal Bottom Info Strip */
-.board-bottom-bar {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  height: 52px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 20px;
-  background: linear-gradient(180deg, rgba(8, 8, 14, 0.5) 0%, rgba(8, 8, 14, 0.88) 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-}
 
-.board-bottom-left {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-}
 
-.board-bottom-logo {
-  height: 36px;
-  width: auto;
-  opacity: 0.9;
-}
 
-.board-bottom-tag {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  font-weight: 800;
-  color: var(--lime);
-  background: color-mix(in srgb, var(--gold) 12%, transparent);
-  border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
-  padding: 2px 8px;
-  border-radius: 4px;
-  white-space: nowrap;
-}
 
-.board-bottom-title {
-  font-family: var(--font-display);
-  font-size: clamp(1rem, 1.2vw, 1.05rem);
-  font-weight: 700;
-  color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: clamp(200px, 45vw, 600px);
-}
 
-.board-bottom-right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  flex-shrink: 0;
-}
 
-.board-bottom-votes {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 1rem;
-  color: var(--lime);
-}
 
-.board-bottom-eq {
-  display: flex;
-  gap: 4px;
-  align-items: flex-end;
-  height: 16px;
-}
 
-.board-bottom-eq span {
-  width: 4px;
-  height: 100%;
-  background: var(--lime);
-  animation: boardEq 0.7s ease-in-out infinite;
-  transform-origin: bottom;
-  border-radius: 2px;
-}
-.board-bottom-eq span:nth-child(2) { background: var(--magenta); animation-delay: 150ms; }
-.board-bottom-eq span:nth-child(3) { background: var(--cyan); animation-delay: 300ms; }
-.board-bottom-eq span:nth-child(4) { background: var(--purple); animation-delay: 450ms; }
-@keyframes boardEq { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
 
 /* Dynamic Sidebar: "La Lista" */
 .board-queue-sidebar {
@@ -1234,92 +1141,15 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   border-radius: 4px;
 }
 
-.board-queue-sidebar .board-row {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  transition: all 0.2s ease;
-}
 
-.board-queue-sidebar .board-row.rank-1 {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--gold) 12%, transparent) 0%, rgba(255, 255, 255, 0.04) 100%);
-  border-color: color-mix(in srgb, var(--gold) 35%, transparent);
-  box-shadow: 0 2px 12px color-mix(in srgb, var(--gold) 10%, transparent);
-}
 
-.board-queue-sidebar .board-row.rank-2 {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--cyan) 8%, transparent) 0%, rgba(255, 255, 255, 0.03) 100%);
-  border-color: color-mix(in srgb, var(--cyan) 25%, transparent);
-}
 
-.board-row-rank-badge {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  text-align: center;
-}
 
-.board-row-rank-badge .rank-num {
-  font-family: var(--font-display);
-  font-weight: 900;
-  font-size: 1.15rem;
-  line-height: 1;
-  color: var(--ink-faint);
-}
 
-.board-row-rank-badge.pos-1 .rank-num {
-  color: var(--lime);
-  text-shadow: 0 0 10px color-mix(in srgb, var(--gold) 50%, transparent);
-}
-.board-row-rank-badge.pos-2 .rank-num {
-  color: var(--cyan);
-}
-.board-row-rank-badge.pos-3 .rank-num {
-  color: var(--magenta);
-}
 
-.rank-next-label {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  font-weight: 900;
-  background: var(--lime);
-  color: #000;
-  padding: 1px 3px;
-  border-radius: 3px;
-  margin-top: 2px;
-  letter-spacing: 0.04em;
-}
 
-.board-queue-sidebar .board-row-text {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 
-.board-queue-sidebar .board-row-name {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
 
-.singer-label {
-  font-family: var(--font-display);
-  font-size: 1rem;
-  font-weight: 800;
-  color: #fff;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 
 .table-chip {
   font-family: var(--font-mono);
@@ -1332,40 +1162,9 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   white-space: nowrap;
 }
 
-.board-queue-sidebar .board-row-mode {
-  font-family: var(--font-mono);
-  font-size: 1rem;
-  font-weight: 800;
-  border: 1px solid;
-  padding: 1px 4px;
-  border-radius: 3px;
-  white-space: nowrap;
-}
 
-.board-queue-sidebar .board-row-mode.duo { color: var(--purple); border-color: var(--purple); background: color-mix(in srgb, var(--purple) 10%, transparent); }
-.board-queue-sidebar .board-row-mode.battle { color: var(--cyan); border-color: var(--cyan); background: color-mix(in srgb, var(--cyan) 10%, transparent); }
 
-.board-queue-sidebar .board-row-song {
-  color: var(--ink-soft);
-  font-size: 1rem;
-  line-height: 1.3;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-}
 
-.board-queue-sidebar .board-row-eta {
-  font-size: 1rem;
-  color: var(--lime);
-  font-weight: 800;
-  font-family: var(--font-mono);
-  white-space: nowrap;
-  background: color-mix(in srgb, var(--gold) 10%, transparent);
-  border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
 
 .board-empty-lista {
   text-align: center;
@@ -1386,7 +1185,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 
 .board-empty-duo {
   display: block;
-  height: 190px;
+  height: max(190px, 7.917rem);
   width: auto;
   object-fit: contain;
   margin-bottom: 6px;
@@ -1402,7 +1201,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .board-empty-lista p {
   font-size: 1rem;
   color: var(--ink-soft);
-  max-width: 200px;
+  max-width: max(200px, 8.333rem);
   margin: 0;
   line-height: 1.3;
 }
@@ -1469,8 +1268,8 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 }
 
 .board-idle-logo {
-  max-width: clamp(240px, 32vw, 420px);
-  max-height: 140px;
+  max-width: clamp(240px, 32vw, max(420px, 17.5rem));
+  max-height: max(140px, 5.833rem);
   object-fit: contain;
   margin-bottom: 12px;
   filter: drop-shadow(0 6px 24px rgba(0, 0, 0, 0.7)) drop-shadow(0 0 20px rgba(255, 214, 10, 0.3));
@@ -1495,7 +1294,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   justify-content: center;
   gap: clamp(16px, 3vw, 40px);
   width: 100%;
-  max-width: 1240px;
+  max-width: max(1240px, 51.667rem);
   padding: 0 clamp(20px, 3vw, 48px);
   box-sizing: border-box;
   margin-top: 8px;
@@ -1543,7 +1342,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 @media (min-width: 900px) {
   .board-idle-stage-row {
     max-width: none;
-    min-height: min(62vh, 620px);
+    min-height: min(62vh, max(620px, 25.833rem));
     align-items: flex-end;
   }
 
@@ -1564,7 +1363,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   }
 
   .board-mascot-img {
-    height: min(56vh, 560px);
+    height: min(56vh, max(560px, 23.333rem));
   }
 
   .board-idle-qr-container {
@@ -1626,16 +1425,16 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 }
 
 .board-idle-qr-img {
-  width: clamp(180px, 20vw, 360px);
-  height: clamp(180px, 20vw, 360px);
+  width: clamp(180px, 20vw, max(360px, 15rem));
+  height: clamp(180px, 20vw, max(360px, 15rem));
   object-fit: contain;
   display: block;
   image-rendering: pixelated;
 }
 
 .board-idle-qr-placeholder {
-  width: 220px;
-  height: 220px;
+  width: max(220px, 9.167rem);
+  height: max(220px, 9.167rem);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1688,8 +1487,8 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 }
 
 .board-idle-step-num {
-  width: 28px;
-  height: 28px;
+  width: max(28px, 1.167rem);
+  height: max(28px, 1.167rem);
   border-radius: 50%;
   background: var(--lime);
   color: var(--lime-ink);
@@ -1746,7 +1545,7 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   }
 
   .board-idle-stage-row {
-    min-height: min(46vh, 620px);
+    min-height: min(46vh, max(620px, 25.833rem));
   }
 
   .board-mascot-img {
@@ -1763,8 +1562,8 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
   }
 
   .board-idle-qr-img {
-    width: clamp(150px, min(20vw, 24vh), 220px);
-    height: clamp(150px, min(20vw, 24vh), 220px);
+    width: clamp(150px, min(20vw, 24vh), max(220px, 9.167rem));
+    height: clamp(150px, min(20vw, 24vh), max(220px, 9.167rem));
   }
 
   /* Under the card the steps share the floor line with the hosts' captions, and
@@ -1934,21 +1733,22 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 }
 
 /* ---- the Moe mark on top of video ---- */
-.board-brand-corner {
+.board-brand-bar {
   position: absolute;
-  top: 1rem;
-  left: 1rem;
+  inset: 0 0 auto 0;
+  height: 5rem;
   z-index: 30;
-  display: flex;
+  display: none;
   align-items: center;
   gap: 0.75rem;
-  padding: 0.4rem 1rem;
-  background: rgba(11, 11, 14, 0.82);
-  border: 1px solid var(--gold-line);
-  border-radius: var(--corner-md);
+  padding: 0 1rem;
+  background: var(--bg);
+  border-bottom: 1px solid var(--gold-line);
 }
-.board-brand-corner img { height: 3rem; width: auto; }
-.board-brand-corner span { font: 800 1rem var(--font-display); letter-spacing: 0.14em; color: var(--gold); }
+.board-video-wrap:has(> .board-video) > .board-brand-bar { display: flex; }
+.board-video-wrap:has(> .board-video) > .board-next-tv { top: calc(5rem + 12px); }
+.board-brand-bar > img { height: 3rem; width: auto; }
+.board-brand-bar .stage-mark { font: 800 1rem var(--font-display); letter-spacing: 0.14em; color: var(--gold); }
 .board-splash-logo { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); height: 3.5rem; width: auto; }
 
 /* ---- the break between singers ---- */
@@ -2054,19 +1854,28 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .board-dock { flex: none; margin-top: auto; overflow: hidden; }
 .board-dock .brk-player { margin-top: 12px; }
 /* With the player docked the list is shorter: fade the row it cuts. */
-.board-queue-sidebar:has(.board-dock) .board-rows { mask-image: linear-gradient(#000 calc(100% - 2.5rem), transparent); }
+.board-queue-sidebar:has(.board-dock) .board-rows { mask-image: linear-gradient(#000 calc(100% - 2.5rem), transparent); padding-bottom: 2.5rem; }
 .board-queue-sidebar:has(.board-dock) .board-empty-lista { padding: 8px 16px; }
 .board-queue-sidebar:has(.board-dock) .board-empty-duo { height: 13vh; }
+/* Rows keep their height in a short list, so it scrolls instead of squeezing them. */
+/* 720p and 768p TVs: the docked player gives up its second line and clock, and
+   rows close up, so more than one singer stays on screen during a break. */
+@media (max-height: 800px) {
+  .board-queue-sidebar:has(.board-dock) :is(.brk-artist, .brk-times) { display: none; }
+  .board-queue-sidebar:has(.board-dock) .brk-player { margin-top: 8px; padding: 0.5rem; }
+  .board-queue-sidebar:has(.board-dock) .brk-track { margin-top: 0.4rem; font-size: 1rem; }
+  .board-queue-sidebar:has(.board-dock) .board-rows { margin-top: 8px; gap: 6px; padding-bottom: 1.25rem; mask-image: linear-gradient(#000 calc(100% - 1.25rem), transparent); }
+}
 /* The QR closes the column. Sized to scan from a table, smaller on a short TV. */
 .board-qr { flex: none; display: flex; align-items: center; gap: 0.9rem; margin-top: 12px; padding: 0.75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--corner-lg); }
 .board-queue-sidebar .board-rows + .board-qr { margin-top: auto; }
-.board-qr img { width: min(clamp(120px, 10vw, 224px), 19vh); aspect-ratio: 1; flex: none; padding: 4px; background: #fff; border-radius: var(--corner-sm); image-rendering: pixelated; }
+.board-qr img { width: min(clamp(120px, 10vw, max(224px, 9.4rem)), 19vh); aspect-ratio: 1; flex: none; padding: 4px; background: #fff; border-radius: var(--corner-sm); image-rendering: pixelated; }
 .board-qr div { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
 .board-qr strong { font: 800 1.35rem/1.15 var(--font-display); color: var(--gold); }
 .board-qr span { font-size: 1rem; line-height: 1.3; color: var(--ink-soft); }
 /* With the player docked, a smaller code leaves the list more room. */
 .board-queue-sidebar:has(.board-dock) .board-qr { margin-top: 8px; padding: 0.5rem; }
-.board-queue-sidebar:has(.board-dock) .board-qr img { width: min(clamp(120px, 10vw, 224px), 14vh); }
+.board-queue-sidebar:has(.board-dock) .board-qr img { width: min(clamp(120px, 10vw, max(224px, 9.4rem)), 14vh); }
 /* Off air: the hosts take the larger part of the column, the banner the rest. */
 .board-banner { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 0.5rem; padding: 0.75rem; overflow: hidden; background: var(--surface); border: 1px solid var(--line); border-radius: var(--corner-lg); }
 .board-banner-logo { flex: none; height: min(5rem, 7vh); width: auto; }
@@ -2080,9 +1889,6 @@ html:has(.board) { font-size: clamp(16px, min(1.25vw, 2.22vh), 32px); }
 .board-crew { flex: none; display: flex; align-items: flex-end; justify-content: center; height: 65vh; margin-top: 8px; transition: height var(--duration-slow) var(--ease-enter); }
 .board-queue-sidebar:has(.board-banner :is(.brk-poster, .brk-concert)) .board-crew { height: 56vh; }
 .board-crew-duo { flex: none; height: 100%; width: auto; max-width: 100%; object-fit: contain; object-position: bottom; filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.7)); }
-
-/* In the break the sound button sits in the header beside the logo, clear of the cards. */
-.board-sound-btn.board-sound-btn--break { top: 1.1rem; bottom: auto; left: 1.25rem; right: auto; z-index: 46; }
 
 @keyframes boardMessagePop {
   from { opacity: 0; transform: translateY(14px) scale(0.97); }

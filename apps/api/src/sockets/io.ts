@@ -11,5 +11,6 @@ export function getIo(): Server {
   return ioInstance;
 }
 
+export const userRoom = (userId: string) => `user:${userId}`;
 export const venueRoom = (venueId: string) => `venue:${venueId}`;
 export const tableRoom = (venueId: string, tableId: string) => `venue:${venueId}:table:${tableId}`;

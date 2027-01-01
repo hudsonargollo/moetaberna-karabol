@@ -7,6 +7,7 @@ import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { authStore } from '../lib/authStore';
 import { pickDuo } from '../lib/crew';
+import { enterShow } from '../lib/entry';
 import { karabol } from '../assets/karabol';
 import { colors, spacing, radius } from '../theme';
 
@@ -28,50 +29,31 @@ export function SplashScreen({ navigation }: Props) {
     return () => loop.stop();
   }, [glow]);
 
-  // Three arrivals skip this screen. Google handing its code back on the same tab
-  // has to land on the screen that can spend it. A QR arrival (table QR or TV
-  // board QR) lands on the song picker — the song is the front door now, and
-  // SongPick reads ?slug=/?qr=/?pin= off the URL itself, session or not: the
-  // onboarding the bar asked for is song first, then the table, then the account.
-  // Only a bare reopen with a stored seat goes straight Home — the table is
-  // theirs for the whole night, so asking for another song must not walk the
-  // wizard again. Without a QR and without a seat, the picker is still the front
-  // door: SongPick falls back to the default bar and asks the rest from there.
+  // Google handing its code back on the same tab has to land on the screen that
+  // can spend it. Everyone else goes through the one door (lib/entry): sign in,
+  // then a table, then Home.
   useEffect(() => {
     if (typeof window === 'undefined' || !window.location) return;
     const search = window.location.search || '';
+    if (!/[?&]code=/.test(search)) {
+      void enterShow(navigation);
+      return;
+    }
+    // Google comes home to the bare redirect URI, so the seat the patron scanned
+    // — held on the device before the round trip — goes back onto the address
+    // before any screen reads it.
     let alive = true;
-    Promise.all([authStore.getToken(), authStore.getUser(), authStore.getTable()])
-      .then(([token, user, table]) => {
+    authStore
+      .takeEntry()
+      .then((pending) => {
         if (!alive) return;
-        if (/[?&]code=/.test(search)) {
-          // Google comes home to the bare redirect URI, so the seat the patron scanned
-          // — held on the device before the round trip — goes back onto the address
-          // before any screen reads it.
-          authStore
-            .takeEntry()
-            .then((pending) => {
-              if (!alive) return;
-              if (pending && /[?&](slug|qr|pin)=/.test(pending)) {
-                const merged = `${pending}${pending.endsWith('?') ? '' : '&'}${search.replace(/^\?/, '')}`;
-                window.history.replaceState(null, '', `${window.location.pathname}${merged}`);
-              }
-              navigation.replace('Auth');
-            })
-            .catch(() => alive && navigation.replace('Auth'));
-          return;
+        if (pending && /[?&](slug|qr|pin)=/.test(pending)) {
+          const merged = `${pending}${pending.endsWith('?') ? '' : '&'}${search.replace(/^\?/, '')}`;
+          window.history.replaceState(null, '', `${window.location.pathname}${merged}`);
         }
-        if (/[?&](slug|qr|pin)=/.test(search)) {
-          navigation.replace('SongPick');
-          return;
-        }
-        if (token && table) {
-          navigation.replace('Home', { venueId: table.venueId, tableId: table.tableId });
-          return;
-        }
-        navigation.replace('SongPick');
+        navigation.replace('Auth');
       })
-      .catch(() => {});
+      .catch(() => alive && navigation.replace('Auth'));
     return () => {
       alive = false;
     };
@@ -97,9 +79,9 @@ export function SplashScreen({ navigation }: Props) {
             { shadowRadius: shadowRadius as unknown as number, shadowColor: colors.lime, shadowOpacity: 0.6, shadowOffset: { width: 0, height: 0 } },
           ]}
         >
-          <Button title="CREAR CUENTA Y ENTRAR" onPress={() => navigation.replace('Auth')} />
+          <Button title="ENTRAR AL SHOW" onPress={() => navigation.replace('Auth')} />
         </Animated.View>
-        <Text style={styles.gateNote}>Con Google o solo con tu nombre.</Text>
+        <Text style={styles.gateNote}>Con Google o como invitado.</Text>
       </View>
     </View>
   );

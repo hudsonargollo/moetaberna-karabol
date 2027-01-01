@@ -1,8 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { createNavigationContainerRef, DarkTheme, NavigationContainer, type Theme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { setSignedOutHandler } from './src/lib/api';
 import { ballotStore } from './src/lib/ballotStore';
+import { Overlays } from './src/components/Overlays';
+import { NightCodeSheet } from './src/components/NightCodeSheet';
 import { SplashScreen } from './src/screens/SplashScreen';
 import { AuthScreen } from './src/screens/AuthScreen';
 import { WhatsAppScreen } from './src/screens/WhatsAppScreen';
@@ -13,7 +16,6 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { QueueScreen } from './src/screens/QueueScreen';
 import { YourTurnScreen } from './src/screens/YourTurnScreen';
 import { BattleScreen } from './src/screens/BattleScreen';
-import { WinnerScreen } from './src/screens/WinnerScreen';
 import { LeaderboardScreen } from './src/screens/LeaderboardScreen';
 import { ProfileScreen } from './src/screens/ProfileScreen';
 import { PerformanceScreen } from './src/screens/PerformanceScreen';
@@ -21,16 +23,16 @@ import { VoteScreen } from './src/screens/VoteScreen';
 import { WalletScreen } from './src/screens/WalletScreen';
 import { colors, fonts } from './src/theme';
 
-// 4.0 Splash -> song first (SongPick) -> table -> account pitch -> the Home/
-// Queue/Battle/Profile tab set -> crowd voting. A QR no longer walks a wizard
-// before it lets anyone pick a song: the song is the front door.
+// Splash -> Auth (Google or guest) -> WhatsApp (accounts) -> TableJoin -> the
+// Home/Queue/Battle/Profile tab set. lib/entry.ts is the one door.
 export type RootStackParamList = {
   Splash: undefined;
   Auth: undefined;
-  WhatsApp: undefined;
-  AvatarPick: undefined;
+  WhatsApp: { isNew?: boolean } | undefined;
+  /** `fromProfile`: opened from Perfil, so finishing goes back there. */
+  AvatarPick: { fromProfile?: boolean } | undefined;
   TableJoin: undefined;
-  SongPick: { venueId?: string; tableId?: string; initialMode?: 'solo' | 'duo' | 'battle' } | undefined;
+  SongPick: { venueId: string; tableId: string; initialMode?: 'solo' | 'duo' | 'battle' };
   Home: { venueId: string; tableId: string };
   Queue: { venueId: string; tableId: string };
   YourTurn: { queueEntryId: string; venueId: string; tableId: string; title: string };
@@ -38,9 +40,8 @@ export type RootStackParamList = {
   Profile: { venueId: string; tableId: string };
   Performance: { queueEntryId: string; venueId: string; tableId: string };
   Vote: { venueId: string; tableId: string };
-  Winner: { venueId: string; tableId: string; winnerLabel: string; votePink: number; voteLime: number };
   Leaderboard: { venueId: string; tableId: string };
-  Wallet: undefined;
+  Wallet: { venueId?: string } | undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -48,8 +49,6 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 // The ballot opens itself, and the store that notices it has no screen of its
 // own to navigate from.
 export const navigationRef = createNavigationContainerRef<RootStackParamList>();
-
-const TAB_ROUTES = new Set(['Home', 'Queue', 'Battle', 'Profile']);
 
 const karabolTheme: Theme = {
   ...DarkTheme,
@@ -64,21 +63,31 @@ const karabolTheme: Theme = {
 };
 
 export default function App() {
-  // A ballot may only open itself while the patron is parked on one of the four
-  // tabs. On stage, mid song-picker, in the join wizard or already voting, the
-  // jump would interrupt something.
+  // The screen on top, so the pop-ups don't cover the one that already asks.
+  const [route, setRoute] = useState<string | undefined>();
+  const track = () => setRoute(navigationRef.getCurrentRoute()?.name);
+
   useEffect(() => {
-    ballotStore.setNavigator(({ venueId, tableId }) => {
-      if (!navigationRef.isReady()) return;
-      const current = navigationRef.getCurrentRoute()?.name;
-      if (current && TAB_ROUTES.has(current)) navigationRef.navigate('Vote', { venueId, tableId });
+    setSignedOutHandler(() => {
+      if (navigationRef.isReady()) navigationRef.reset({ index: 0, routes: [{ name: 'Auth' }] });
+    });
+  }, []);
+
+  // One watch for the whole app: ballot, invites and turns reach every screen.
+  useEffect(() => {
+    ballotStore.start({
+      myTurn: (entry) => {
+        if (!navigationRef.isReady()) return;
+        const { venueId, tableId, id: queueEntryId, title } = entry;
+        navigationRef.navigate('YourTurn', { queueEntryId, venueId, tableId, title });
+      },
     });
   }, []);
 
   return (
     <View style={styles.webBackdrop}>
       <View style={styles.phoneFrame}>
-        <NavigationContainer ref={navigationRef} theme={karabolTheme}>
+        <NavigationContainer ref={navigationRef} theme={karabolTheme} onReady={track} onStateChange={track}>
           <Stack.Navigator
             initialRouteName="Splash"
             screenOptions={{
@@ -102,11 +111,12 @@ export default function App() {
             <Stack.Screen name="Profile" component={ProfileScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Performance" component={PerformanceScreen} options={{ title: '¡Te toca!' }} />
             <Stack.Screen name="Vote" component={VoteScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="Winner" component={WinnerScreen} options={{ headerShown: false }} />
             <Stack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: 'Ranking' }} />
             <Stack.Screen name="Wallet" component={WalletScreen} options={{ title: 'Mis premios' }} />
           </Stack.Navigator>
         </NavigationContainer>
+        <Overlays route={route} />
+        <NightCodeSheet />
       </View>
     </View>
   );

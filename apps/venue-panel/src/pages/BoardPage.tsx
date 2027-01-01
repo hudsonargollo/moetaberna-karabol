@@ -1,17 +1,21 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { AnimatePresence } from 'motion/react';
 import { cleanSongTitle, singerInitials } from '@karaokebo/shared';
-import logo from '../assets/logo.webp';
 import wordmarkHero from '../assets/wordmark.webp';
 import elianaPose from '../assets/crew/eliana-02.webp';
 import elpirataPose from '../assets/crew/elpirata-04.webp';
 
+import { AutoScrollRows } from '../components/AutoScrollRows';
 import { BreakPlayer } from '../components/BreakPlayer';
+import { NightCode } from '../components/NightCode';
 import { BreakScreen, type ScreenSliderItem } from '../components/BreakScreen';
 import { OffAirBanner } from '../components/OffAirBanner';
 import { PromoSpot } from '../components/PromoSpot';
+import { QueueCard } from '../components/QueueCard';
+import { StageBar } from '../components/StageBar';
 import { pickDuo, ROOM_BACKDROP } from '../lib/duo';
 import { API_URL } from '../lib/config';
+import { useNightCode } from '../lib/useNightCode';
 
 const POLL_MS = 4000;
 // The title card holds this long before a song so the room reads the name and
@@ -48,6 +52,8 @@ interface BoardVoting {
   singerAvatar?: string | null;
   closesAt: string | null;
   tally: { value: number; voteCount: number; averageVote: number | null; distribution: number[] };
+  /** A battle's two singers: vote 1 is the first, vote 2 the second. */
+  sides?: string[];
 }
 
 interface BoardData {
@@ -112,6 +118,41 @@ function safeParse(raw: string) {
   }
 }
 
+/**
+ * A player that never starts (the TV was busy, autoplay was lost) is told to
+ * play, then reloaded once, then given up on. `id` is null while there is
+ * nothing to watch; `attempt` changes when the player is mounted again.
+ */
+function useStartWatch(
+  id: string | null,
+  attempt: number,
+  frame: RefObject<HTMLIFrameElement | null>,
+  played: WeakSet<object>,
+  reload: () => void,
+  giveUp: () => void,
+) {
+  const reloaded = useRef<string | null>(null);
+  const actions = useRef({ reload, giveUp });
+  actions.current = { reload, giveUp };
+
+  useEffect(() => {
+    if (!id) return;
+    let seconds = 0;
+    const timer = setInterval(() => {
+      const win = frame.current?.contentWindow;
+      if (win && played.has(win)) return clearInterval(timer);
+      seconds += 1;
+      if (seconds === 4 || seconds === 8) ytCommand(win, 'playVideo');
+      if (seconds < 15) return;
+      clearInterval(timer);
+      if (reloaded.current === id) return actions.current.giveUp();
+      reloaded.current = id;
+      actions.current.reload();
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [id, attempt]);
+}
+
 /** What the cards call the seat a song came from — never the raw table id. */
 function seatOf(e: { tableLabel?: string }): string {
   return e.tableLabel || 'Mesa';
@@ -139,6 +180,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const [videoAlive, setVideoAlive] = useState(false);
   const [videoStalled, setVideoStalled] = useState(false);
   const [videoAttempt, setVideoAttempt] = useState(0);
+  // The player is there but the song never began, even after a reload.
+  const [notStarted, setNotStarted] = useState(false);
   // Tonight's pair shot of the crew, stepped once per page load.
   const [duoPose] = useState(pickDuo);
 
@@ -202,6 +245,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // The song has ended (or been cut just before its end): gate board-advance so
   // YouTube's ENDED + the early cut can't both fire it for the same song.
   const songEndedRef = useRef<boolean>(false);
+  // Players that have reached "playing" at least once.
+  const [played] = useState(() => new WeakSet<object>());
 
   useEffect(() => {
     let cancelled = false;
@@ -495,7 +540,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       const res = await fetch(`${API_URL}/queue/${selectedVenue}/report-playback-error`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ queueEntryId: nowPlayingRef.current.id, errorCode }),
+        body: JSON.stringify({
+          queueEntryId: nowPlayingRef.current.id,
+          youtubeVideoId: nowPlayingRef.current.youtubeVideoId,
+          errorCode,
+        }),
       });
 
       if (res.ok) {
@@ -576,6 +625,11 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   useEffect(() => {
     function onMessage(ev: MessageEvent) {
       if (ev.origin !== YT_ORIGIN || typeof ev.data !== 'string') return;
+      const heard = safeParse(ev.data);
+      if (ev.source && (heard?.info?.playerState === 1 || (heard?.event === 'onStateChange' && heard.info === 1))) {
+        played.add(ev.source);
+        if (ev.source === playerRef.current?.contentWindow) setNotStarted(false);
+      }
       // Both players speak through the same window listener. A between-song track
       // ending is not a performance ending — left unfiltered it would advance the
       // queue and cut the voting window short. The idle rotation just steps to
@@ -644,6 +698,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   useEffect(() => {
     setVideoAlive(false);
     setVideoStalled(false);
+    setNotStarted(false);
   }, [nowPlaying?.id, nowPlaying?.youtubeVideoId, videoAttempt]);
 
   useEffect(() => {
@@ -663,6 +718,20 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       ytCommand(win, 'setVolume', [100]);
     }
   }
+
+  // A browser only lets a page make noise after someone touches it, so until then
+  // an invisible layer covers the TV and takes the first click, tap or key.
+  useEffect(() => {
+    if (soundOn) return;
+    function onKey() {
+      // Esc and the like don't count as a touch: keep waiting for one that does.
+      const activation = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+      if (activation && !activation.hasBeenActive) return;
+      enableSound();
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [soundOn]);
 
   function onInterludeLoad() {
     const win = interludePlayerRef.current?.contentWindow;
@@ -697,6 +766,8 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     }
   }
 
+  const nightCode = useNightCode(selectedVenue || 'moetaberna');
+
   // No karaoke going: the video takes the whole stage, and the column holds the
   // bar's banner and its hosts instead of the list.
   const offAir = billboard && !nowPlaying && !data?.voting;
@@ -704,6 +775,29 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const endingSoon = !showSplash && duration > 0 && duration - currentTime <= NEXT_UP_SECONDS;
 
   const voting = data?.voting ?? null;
+  // The title card has cleared and the song is really running: the column leaves
+  // and the video takes the whole screen until the song is over.
+  const singing = Boolean(
+    nowPlaying &&
+      splashSong?.id === nowPlaying.id &&
+      !showSplash &&
+      currentTime > 0.5 &&
+      !voting &&
+      !playbackError &&
+      !notStarted,
+  );
+  const queueCard = (entry: BoardEntry, i: number, faceSize: number) => (
+    <QueueCard
+      key={entry.id}
+      turn={i + 1}
+      face={<SingerFace name={entry.singerName} avatar={entry.singerAvatar} size={faceSize} />}
+      singer={entry.singerName || 'Cantante'}
+      table={seatOf(entry)}
+      title={entry.title}
+      mode={entry.mode}
+      eta={entry.eta}
+    />
+  );
   const tally = voting?.tally ?? null;
   const secondsLeft = voting?.closesAt
     ? Math.max(0, Math.round((new Date(voting.closesAt).getTime() - clock) / 1000))
@@ -736,6 +830,34 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   useEffect(() => {
     setBreakTime({ current: 0, duration: 0 });
   }, [breakVideo?.youtubeVideoId, breakVideo?.trackId, interludeNonce]);
+
+  useStartWatch(
+    nowPlaying && !showSplash && !playbackError ? `${nowPlaying.id}_${nowPlaying.youtubeVideoId}` : null,
+    videoAttempt,
+    playerRef,
+    played,
+    () => setVideoAttempt((n) => n + 1),
+    () => setNotStarted(true),
+  );
+  useStartWatch(
+    breakVideo ? (breakVideo.trackId ?? breakVideo.youtubeVideoId) : null,
+    interludeNonce,
+    interludePlayerRef,
+    played,
+    () => setInterludeNonce((n) => n + 1),
+    () => endSong(true),
+  );
+  // MOE TV's own video on the big screen: if it won't start, take the next one.
+  const nextClip = () => (restingRef.current ? endClip() : setIdleIndex((i) => i + 1));
+  const clipShowing = !nowPlaying && !inviting && !(breakMode && !resting) && idleMode;
+  useStartWatch(
+    clipShowing && idleVideo?.youtubeVideoId ? `${idleIndex}_${idleVideo.youtubeVideoId}` : null,
+    0,
+    idlePlayerRef,
+    played,
+    nextClip,
+    nextClip,
+  );
 
   // Never wait for ever on a player that says nothing.
   useEffect(() => {
@@ -785,10 +907,12 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   // Never two copies of one player: off air between singers it has the big screen.
   const docked = !offAir || resting;
   const song = breakPlayer || (songFile ? uploaded(songFile, 'board-dock-file', () => endSong(false)) : null);
-  const spot = <PromoSpot qr={activeQr} karaoke={!billboard} />;
+  // Until the bar says what plays between songs, assume something will.
+  const spot = <PromoSpot qr={activeQr} karaoke={!billboard} still={Boolean(song) || interlude === undefined} />;
 
   return (
-    <div className="board">
+    <div className={`board${singing ? ' board--singing' : ''}`}>
+      {!soundOn && <div className="board-sound-layer" onClick={enableSound} aria-label="Activar el sonido" role="button" />}
       <div className="board-stage">
         {/* Title card: CARD_SECONDS on the song that is about to start */}
         {showSplash && splashSong && (
@@ -841,7 +965,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                 key={nowPlaying.id + '_' + nowPlaying.youtubeVideoId + '_' + videoAttempt}
                 ref={playerRef}
                 className="board-video"
-                src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=1&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
+                src={`https://www.youtube.com/embed/${nowPlaying.youtubeVideoId}?autoplay=1&mute=1&controls=0&rel=0&modestbranding=1&playsinline=1&enablejsapi=1&origin=${encodeURIComponent(window.location.origin)}`}
                 title={nowPlaying.title}
                 allow="autoplay; encrypted-media"
                 allowFullScreen
@@ -869,10 +993,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   onLoad={onIdleLoad}
                 />
               ))}
-              <div className="board-brand-corner">
-                <img src={data?.logoUrl || wordmarkHero} alt="MOE TABERNA" />
-                <span>MOE TV</span>
-              </div>
             </>
           ) : (
             <div className="board-idle-splash">
@@ -936,6 +1056,37 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             </div>
           )}
 
+          {/* The bar over the top of the video, hiding the player's title. The
+              waiting songs roll along it while the column is away. */}
+          <StageBar
+            key={nowPlaying?.id ?? 'tv'}
+            logo={data?.logoUrl || wordmarkHero}
+            lead={
+              nowPlaying ? (
+                <>
+                  <SingerFace name={nowPlaying.singerName} avatar={nowPlaying.singerAvatar} size={52} />
+                  <div>
+                    <strong>{nowPlaying.singerName || 'Cantante'} · {seatOf(nowPlaying)}</strong>
+                    <span>{cleanSongTitle(nowPlaying.title)}</span>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <strong>Sonando</strong>
+                  <span>{cleanSongTitle((offAir && !resting ? breakVideo?.title : idleVideo?.title) ?? '')}</span>
+                </div>
+              )
+            }
+            roll={
+              singing &&
+              (upcoming.length > 0 ? (
+                upcoming.map((entry, i) => queueCard(entry, i, 44))
+              ) : (
+                <span className="stage-free">¿Quieres cantar? Pide tu canción en moe.clubemkt.digital</span>
+              ))
+            }
+          />
+
           {breakMode && !offAir && (
             <BreakScreen
               invite={spot}
@@ -957,6 +1108,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                       distribution: tally?.distribution ?? [],
                       voteCount: tally?.voteCount ?? 0,
                       averageVote: tally?.averageVote ?? null,
+                      sides: voting.sides,
                     }
                   : null
               }
@@ -976,13 +1128,17 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
             />
           )}
 
-          {(nowPlaying || breakMode || idleMode || inviting) && !soundOn && !playbackError && (
-            <button className={`board-sound-btn${breakMode && !offAir ? ' board-sound-btn--break' : ''}`} onClick={enableSound}>
-              🔊 Toca para activar el sonido
-            </button>
+          {/* The column is away while someone sings: tonight's code and the QR
+              stay in the bottom right corner of the video. */}
+          {singing && (
+            <div className="board-song-qr">
+              <NightCode code={nightCode} compact />
+              <img src={activeQr} alt="QR para cantar" />
+              <strong>Pide tu canción</strong>
+            </div>
           )}
 
-          {nowPlaying && videoStalled && !videoAlive && !playbackError && (
+          {nowPlaying && ((videoStalled && !videoAlive) || notStarted) && !playbackError && (
             <div className="board-playback-error" role="alert">
               <strong>El video no carga</strong>
               <span>
@@ -1013,26 +1169,6 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
           )}
         </div>
 
-        {/* Minimal Bottom Info Strip */}
-        {nowPlaying && (
-          <div className="board-bottom-bar">
-            <div className="board-bottom-left">
-              <img src={data?.logoUrl || logo} alt="MOE TABERNA" className="board-bottom-logo" />
-              <span className="board-bottom-tag">{seatOf(nowPlaying)}</span>
-              <span className="board-bottom-title scroll-text-wrap">
-                <span className="scroll-text">
-                  {nowPlaying.singerName ? `${nowPlaying.singerName} — ` : ''}{cleanSongTitle(nowPlaying.title)}
-                </span>
-              </span>
-            </div>
-
-            <div className="board-bottom-right">
-              <div className="board-bottom-eq">
-                <span /><span /><span /><span />
-              </div>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* The column beside the stage: La Lista, the break player, the QR.
@@ -1078,7 +1214,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
 
             {error && <div className="msg-error" style={{ fontSize: '0.8rem', padding: '6px 8px' }}>{error}</div>}
 
-            <div className="board-rows">
+            <NightCode code={nightCode} />
+
+            <AutoScrollRows>
               {upcoming.length === 0 ? (
                 <div className="board-empty-lista">
                   <img src={duoPose} alt="Moe's Motte" className="board-empty-duo" />
@@ -1086,32 +1224,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
                   <p>Sé el primero en pedir canción y abrir el escenario</p>
                 </div>
               ) : (
-                upcoming.map((entry, i) => (
-                  <div className={`board-row rank-${i + 1}`} key={entry.id}>
-                    <div className={`board-row-rank-badge pos-${i + 1}`}>
-                      <span className="rank-num">{i + 1}</span>
-                      {i === 0 && <span className="rank-next-label">SIGUIENTE</span>}
-                    </div>
-                    <div className="board-row-text">
-                      <div className="board-row-name">
-                        <SingerFace name={entry.singerName} avatar={entry.singerAvatar} size={28} />
-                        <span className="singer-label">🎤 {entry.singerName || 'Cantante'}</span>
-                        <span className="table-chip">{seatOf(entry)}</span>
-                        {entry.mode !== 'SOLO' && (
-                          <span className={`board-row-mode ${entry.mode === 'BATTLE' ? 'battle' : 'duo'}`}>
-                            {entry.mode === 'BATTLE' ? '⚔️ BATTLE' : '👥 DÚO'}
-                          </span>
-                        )}
-                      </div>
-                      <div className="board-row-song">🎵 {cleanSongTitle(entry.title)}</div>
-                    </div>
-                    {entry.eta && i !== 0 && (
-                      <span className="board-row-eta">{entry.eta}</span>
-                    )}
-                  </div>
-                ))
+                upcoming.map((entry, i) => queueCard(entry, i, 52))
               )}
-            </div>
+            </AutoScrollRows>
           </>
         )}
 

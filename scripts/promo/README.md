@@ -12,3 +12,12 @@ Needs Playwright (Chromium) and ffmpeg. From this folder:
       -movflags +faststart promo-new.mp4
 
 `node render.mjs stills` saves one frame per scene.
+
+While a song plays the TV shows five stills instead of the video
+(`apps/venue-panel/src/assets/promo-still-1..5.webp`). Remake them whenever the video changes:
+
+    i=1; for t in 1.6 4.6 7.6 10.6 13.6; do
+      ffmpeg -y -ss $t -i ../../apps/venue-panel/src/assets/promo.mp4 -frames:v 1 \
+        -c:v libwebp -quality 82 ../../apps/venue-panel/src/assets/promo-still-$i.webp
+      i=$((i+1))
+    done

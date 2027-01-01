@@ -8,6 +8,7 @@ import * as WebBrowser from 'expo-web-browser';
 import type { RootStackParamList } from '../../App';
 import { api } from '../lib/api';
 import { authStore } from '../lib/authStore';
+import { enterShow } from '../lib/entry';
 import { GOOGLE_CLIENT_ID, API_URL } from '../lib/config';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
@@ -38,11 +39,9 @@ const redirectUri = `${(typeof window !== 'undefined' && window.location?.origin
 // already on, so the links follow the API host instead of hardcoding a domain.
 const siteBase = API_URL.replace(/\/api\/?$/, '');
 
-// 3.1 The account gate. Nobody reaches the show without an account, and Google
-// is the front door: one tap, and the name the TV board prints is the one on
-// their Google profile. The name-only path underneath is not a shortcut around
-// the gate — it creates the same kind of account, for the patron who has no
-// Google on this device or whose sign-in the browser refused.
+// The front door. An account is Google plus a WhatsApp (asked right after);
+// "invitado" is a name and nothing else. Either way the next stop is a table —
+// guests sing and vote, but points and prizes belong to accounts.
 export function AuthScreen({ navigation }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,12 +81,12 @@ export function AuthScreen({ navigation }: Props) {
 
   useEffect(() => {
     if (response?.type !== 'success') {
-      if (response?.type === 'error') setGoogleError('Google no terminó de entrar. Puedes seguir con tu nombre.');
+      if (response?.type === 'error') setGoogleError('Google no terminó de entrar. Puedes entrar como invitado.');
       return;
     }
     const code = response.params.code;
     if (!code) {
-      setGoogleError('Google no devolvió un código válido. Puedes seguir con tu nombre.');
+      setGoogleError('Google no devolvió un código válido. Puedes entrar como invitado.');
       return;
     }
 
@@ -98,9 +97,16 @@ export function AuthScreen({ navigation }: Props) {
       .then(async ({ token, user, isNewUser }) => {
         await authStore.setToken(token);
         await authStore.setUser(user);
+        // The code is spent: take it off the address so a reload does not replay it.
+        if (typeof window !== 'undefined' && window.location?.search) {
+          const rest = new URLSearchParams(window.location.search);
+          for (const key of ['code', 'scope', 'authuser', 'prompt', 'state', 'iss', 'hd']) rest.delete(key);
+          window.history.replaceState(null, '', `${window.location.pathname}${rest.toString() ? `?${rest}` : ''}`);
+        }
         // A brand-new account walks the onboarding steps (WhatsApp line, photo);
         // a returning one goes straight to the song picker.
-        navigation.replace(isNewUser ? 'WhatsApp' : 'SongPick');
+        if (isNewUser) navigation.replace('WhatsApp', { isNew: true });
+        else void enterShow(navigation);
       })
       .catch((err) => {
         // An unconfigured server (no GOOGLE_CLIENT_SECRET yet) or an refused code
@@ -109,8 +115,8 @@ export function AuthScreen({ navigation }: Props) {
         const msg = err instanceof Error ? err.message : '';
         setGoogleError(
           msg.startsWith('500') || msg.includes('not configured')
-            ? 'Google todavía no está activo en este bar. Entra con tu nombre.'
-            : 'Google no terminó de entrar. Puedes seguir con tu nombre.',
+            ? 'Google todavía no está activo en este bar. Entra como invitado.'
+            : 'Google no terminó de entrar. Puedes entrar como invitado.',
         );
       })
       .finally(() => setSubmitting(false));
@@ -119,20 +125,19 @@ export function AuthScreen({ navigation }: Props) {
   async function quickJoin() {
     const trimmed = name.trim();
     if (!trimmed) {
-      setError('Escribe tu nombre para crear tu cuenta');
+      setError('Escribe tu nombre para entrar como invitado');
       return;
     }
     setSubmitting(true);
     setError(null);
     try {
-      const { token, user, isNewUser } = await api.quickJoin(trimmed);
+      const { token, user } = await api.quickJoin(trimmed);
       await authStore.setToken(token);
       await authStore.setUser(user);
-      // Same as the Google door: a brand-new account walks the onboarding steps
-      // (WhatsApp line, photo); a returning one goes straight to the song picker.
-      navigation.replace(isNewUser ? 'WhatsApp' : 'SongPick');
+      // A guest has no account to complete: straight to their table.
+      await enterShow(navigation);
     } catch {
-      setError('No se pudo crear tu cuenta. Intenta de nuevo.');
+      setError('No pudimos entrar. Intenta de nuevo.');
     } finally {
       setSubmitting(false);
     }
@@ -150,8 +155,8 @@ export function AuthScreen({ navigation }: Props) {
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Image source={karabol.wordmark} style={styles.brand} resizeMode="contain" />
         <View style={styles.headBlock}>
-          <Text style={styles.title} {...surface('title')}>Crea tu cuenta</Text>
-          <Text style={styles.sub}>Con este nombre te llaman al escenario.</Text>
+          <Text style={styles.title} {...surface('title')}>Entra al open mic</Text>
+          <Text style={styles.sub}>Con Google sumas puntos y ganas premios.</Text>
         </View>
 
         <View style={styles.hostBand} />
@@ -169,7 +174,7 @@ export function AuthScreen({ navigation }: Props) {
 
         <View style={styles.orRow}>
           <View style={styles.orLine} />
-          <Text style={styles.orText}>o entra con tu nombre</Text>
+          <Text style={styles.orText}>o entra como invitado</Text>
           <View style={styles.orLine} />
         </View>
 
@@ -188,7 +193,7 @@ export function AuthScreen({ navigation }: Props) {
         />
 
         <Button
-          title="Entrar"
+          title="Entrar como invitado"
           onPress={quickJoin}
           loading={submitting}
           disabled={submitting || !name.trim()}

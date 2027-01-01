@@ -5,11 +5,24 @@
 @supports (width: 1cqw) { .promo-frame { --u: min(1cqw, 1.7778cqh); } }
 .brk-slide--invite { position: relative; padding: 0; }
 .promo-frame video { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* The same 15 s as the video: each scene holds 3 s. */
+.promo-stills { position: relative; width: 100%; height: 100%; }
+.promo-stills img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; animation: promo-still 15s linear infinite; }
+.promo-stills img:nth-child(2) { animation-delay: 3s; }
+.promo-stills img:nth-child(3) { animation-delay: 6s; }
+.promo-stills img:nth-child(4) { animation-delay: 9s; }
+.promo-stills img:nth-child(5) { animation-delay: 12s; }
+/* Each scene fades in over the last one, which stays until it is covered. */
+@keyframes promo-still { 0% { opacity: 0; } 3%, 20% { opacity: 1; } 23%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .promo-stills img { animation-timing-function: steps(1, end); }
+}
 /* Covers the QR card baked into the video: 460x740 at (1400, 170) of 1920x1080. */
 .promo-qr {
   position: absolute; left: 72.92%; top: 15.74%; width: 23.96%; height: 68.52%;
   box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1.1 * var(--u));
-  background: var(--panel); border: 1px solid var(--edge); clip-path: var(--cut);
+  /* Opaque and the same shape as the baked card, so nothing shows through or around it. */
+  background: #0b0b0e; border: calc(0.2 * var(--u)) solid var(--gold); border-radius: calc(1.9 * var(--u));
   text-align: center;
 }
 .promo-qr strong { font: 700 calc(3.4 * var(--u))/1.1 var(--font-display); letter-spacing: 0.02em; text-transform: uppercase; color: var(--gold); }

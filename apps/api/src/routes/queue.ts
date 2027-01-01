@@ -2,19 +2,21 @@ import { randomBytes } from 'node:crypto';
 import { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import jwt from 'jsonwebtoken';
-import { BANNED_MUSIC_MESSAGE, SocketEvent, cleanSongTitle, isBannedMusic } from '@karaokebo/shared';
+import { BANNED_MUSIC_MESSAGE, SocketEvent, cleanSongTitle, isBannedMusic, isBattle, stageName, NOT_KARAOKE_MESSAGE } from '@karaokebo/shared';
 import { prisma } from '../config/db.js';
 import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middleware/tenant.js';
 import { tenantRedis } from '../services/tenantRedis.js';
 import { env } from '../config/env.js';
 import { redis, RedisKeys } from '../config/redis.js';
 import { requireAuth, requireRole, signBoardToken, optionalAuth } from '../middleware/auth.js';
-import { QueueEngine } from '../services/queueEngine.js';
-import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke, isBannedVideo } from '../services/youtubeClient.js';
+import { inTurn, newPosition, replanQueue } from '../services/queueEngine.js';
+import { YoutubeUnavailableError, checkPlayability, findAlternativeKaraoke, isBannedVideo, isKaraokeVideo } from '../services/youtubeClient.js';
+import { NIGHT_CODE_MESSAGE, hasNightAccess } from '../services/nightCode.js';
 import { currentInterlude } from '../services/interlude.js';
 import { screenModeFor, setScreenMode } from '../services/screenMode.js';
 import { boardTrack, currentTrack, lineupForTonight } from '../services/music.js';
-import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose } from '../services/votingEngine.js';
+import { NO_TABLE_QUEUE_MESSAGE, NO_WHATSAPP_MESSAGE, isSeatedTonight, missingWhatsapp } from '../services/patron.js';
+import { finalizeDueVotes, findOpenPerformance, getTally, scheduleVoteClose, withStageName } from '../services/votingEngine.js';
 import { showNight, venueClock } from '../utils/venueClock.js';
 import { generateQrDataUrl } from '../utils/qrcode.js';
 import { getIo, venueRoom } from '../sockets/io.js';
@@ -52,10 +54,13 @@ async function resolveBoardTenant(venueIdentifier?: string) {
 
 /** Marks an entry as playing and tells every device in the venue. */
 async function startEntry(venueId: string, queueEntryId: string) {
-  const entry = await prisma.queueEntry.update({
-    where: { id: queueEntryId },
+  // Two screens can ask for the next song at once; only one of them starts it.
+  const claimed = await prisma.queueEntry.updateMany({
+    where: { id: queueEntryId, status: 'PENDING' },
     data: { status: 'PLAYING', startedAt: new Date() },
   });
+  if (!claimed.count) return null;
+  const entry = await prisma.queueEntry.findUniqueOrThrow({ where: { id: queueEntryId } });
   // No ballot here: the room votes on a song once it has heard the whole thing,
   // which is what scheduleVoteClose announces when the entry completes.
   getIo().to(venueRoom(venueId)).emit(SocketEvent.NOW_PLAYING, entry);
@@ -84,60 +89,43 @@ async function closeStalePlaying(venueId: string) {
 }
 
 /**
- * Pops the density rotation and starts the next entry, or returns null when the
- * venue queue is empty.
- *
+ * Starts the first song of the planned list, or returns null when there is none. *
  * `holdForVotes` keeps the stage dark while a ballot is still open — the gap
  * between songs is the voting window, so the next singer waits for it rather than
  * walking on mid-tap. Staff advance without the flag on purpose: "Play next" from
- * the panel is the override that ends a vote early.
+ * the panel is the override that ends a vote early. Nobody, staff included, starts
+ * a second song over the one playing: the first would be used up unheard.
  *
  * `auto` marks an advance nobody pressed a button for (every `holdForVotes` one
  * is). On a billboard night those leave the list alone.
  */
-async function advanceVenue(
+export async function advanceVenue(
   venueId: string,
-  engine = new QueueEngine(venueId),
   opts: { holdForVotes?: boolean; auto?: boolean } = {},
 ) {
   if ((opts.auto || opts.holdForVotes) && (await screenModeFor(venueId)).mode === 'billboard') return null;
   await finalizeDueVotes(venueId); // cheap insurance in case a close timer was lost
   if (opts.holdForVotes) {
     const held = await prisma.queueEntry.findFirst({
-      where: { venueId, status: 'COMPLETED', score: null, votingClosesAt: { gt: new Date() } },
+      where: { venueId, status: 'COMPLETED', votesFinalizedAt: null, votingClosesAt: { gt: new Date() } },
       select: { id: true },
     });
     if (held) return null;
   }
-  for (let attempt = 0; attempt < 8; attempt++) {
-    const next = await engine.dequeueNext();
-    if (!next) break;
-    // The rotation lives in Redis and the row lives in Postgres, so an entry can
-    // leave the list (staff removed it, it finished, it was skipped) while its id
-    // still waits in a table's pending queue. Never put a dead row back on stage;
-    // rebuild the rotation from what is actually pending and look again.
-    const fresh = await prisma.queueEntry.findUnique({
-      where: { id: next.queueEntryId },
-      select: { id: true, status: true, title: true },
-    });
-    // A song queued before the house rule is skipped, never staged.
-    if (fresh?.status === 'PENDING') {
-      if (!isBannedMusic(fresh.title)) return startEntry(venueId, fresh.id);
-      await prisma.queueEntry.update({ where: { id: fresh.id }, data: { status: 'SKIPPED' } });
+  return inTurn(`stage:${venueId}`, async () => {
+    // Several screens ask at once, and a double tap on the panel asks twice.
+    if (await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' }, select: { id: true } })) {
+      return null;
     }
-    await resyncQueue(venueId);
-  }
-
-  const pendingPg = await prisma.queueEntry.findMany({
-    where: { venueId, status: 'PENDING' },
-    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-    select: { id: true, title: true },
+    for (const entry of await replanQueue(venueId)) {
+      const fresh = await prisma.queueEntry.findUnique({ where: { id: entry.id }, select: { status: true, title: true } });
+      if (fresh?.status !== 'PENDING') continue;
+      // A song queued before the house rule is skipped, never staged.
+      if (!isBannedMusic(fresh.title)) return startEntry(venueId, entry.id);
+      await prisma.queueEntry.update({ where: { id: entry.id }, data: { status: 'SKIPPED' } });
+    }
+    return null;
   });
-  for (const entry of pendingPg) {
-    if (!isBannedMusic(entry.title)) return startEntry(venueId, entry.id);
-    await prisma.queueEntry.update({ where: { id: entry.id }, data: { status: 'SKIPPED' } });
-  }
-  return null;
 }
 
 const requestSchema = z.object({
@@ -154,12 +142,11 @@ const requestSchema = z.object({
 // matching or battle-round pairing behind it yet, it's stored and shown on
 // the queue/TV board so that feature can build on top of real data later.
 //
-// 4.0 Guest-first: the song comes before the account. Anyone may queue —
-// an authenticated patron is tenant-scoped to their own venue, a guest names
-// the venue in the body and carries a guestName until they join.
+// Nobody asks for a song without a session and a seat: a patron (guests
+// included) must have joined a table of this bar tonight. Staff are exempt.
 queueRouter.post(
   '/',
-  optionalAuth,
+  requireAuth,
   async (req, res) => {
     const parsed = requestSchema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: parsed.error.flatten() });
@@ -169,35 +156,24 @@ queueRouter.post(
     // the request body (mobile posts to /queue, no URL venue param). A PATRON
     // is not bound to a venue in the JWT — the bar travels with the request,
     // from the QR they scanned — so the body venue IS their claim. Venue staff
-    // act only on their own bar; SUPER_ADMIN may act on any tenant; a guest
-    // names the bar in the body and carries a guestName until they join.
+    // act only on their own bar; SUPER_ADMIN may act on any tenant.
+    const auth = req.auth!;
     let venueId: string;
-    if (req.auth) {
-      if (req.auth.role !== 'SUPER_ADMIN') {
-        const bodyVenue = (await prisma.venue.findFirst({
-          where: { OR: [{ id: rawVenueId }, { slug: rawVenueId.toLowerCase().trim() }] },
-          select: { id: true },
-        }))?.id;
-        if (!bodyVenue) {
-          return res.status(404).json({ error: 'Bar no encontrado.' });
-        }
-        const own = req.auth.venueId;
-        if (own && own !== bodyVenue) {
-          return res.status(403).json({ error: 'No puedes pedir canciones en otro bar.' });
-        }
-        venueId = own ?? bodyVenue;
-      } else {
-        const resolved = await prisma.venue.findFirst({ where: { id: rawVenueId } });
-        if (!resolved) {
-          return res.status(404).json({ error: 'Bar no encontrado.' });
-        }
-        venueId = resolved.id;
-      }
-    } else {
-      const resolved = await prisma.venue.findFirst({
+    if (auth.role !== 'SUPER_ADMIN') {
+      const bodyVenue = (await prisma.venue.findFirst({
         where: { OR: [{ id: rawVenueId }, { slug: rawVenueId.toLowerCase().trim() }] },
         select: { id: true },
-      });
+      }))?.id;
+      if (!bodyVenue) {
+        return res.status(404).json({ error: 'Bar no encontrado.' });
+      }
+      const own = auth.venueId;
+      if (own && own !== bodyVenue) {
+        return res.status(403).json({ error: 'No puedes pedir canciones en otro bar.' });
+      }
+      venueId = own ?? bodyVenue;
+    } else {
+      const resolved = await prisma.venue.findFirst({ where: { id: rawVenueId } });
       if (!resolved) {
         return res.status(404).json({ error: 'Bar no encontrado.' });
       }
@@ -216,91 +192,100 @@ queueRouter.post(
           ],
         },
       });
-      if (!targetTable) {
-        targetTable = await prisma.table.findFirst({ where: { venueId } });
-      }
     }
-    if (!targetTable) {
+    if (!targetTable || targetTable.venueId !== venueId) {
       return res.status(404).json({ error: 'Mesa no encontrada. Por favor reingresa a tu mesa.' });
     }
     const tableId = targetTable.id;
 
+    const requester = await prisma.user.findUnique({
+      where: { id: auth.userId },
+      select: { id: true, email: true, whatsapp: true },
+    });
+    if (!requester) return res.status(401).json({ error: 'Sesión expirada — vuelve a entrar' });
+    if (auth.role === 'PATRON') {
+      if (missingWhatsapp(requester)) return res.status(403).json({ error: NO_WHATSAPP_MESSAGE, reason: 'whatsapp' });
+      if (!(await isSeatedTonight(auth.userId, venueId))) {
+        return res.status(403).json({ error: NO_TABLE_QUEUE_MESSAGE, reason: 'table' });
+      }
+      if (!(await hasNightAccess(venueId, auth.userId))) {
+        return res.status(403).json({ error: NIGHT_CODE_MESSAGE, reason: 'code', venueId });
+      }
+    }
+
     // If singer specified a custom name upon joining list, save to their user profile
-    if (req.auth && singerName && singerName.trim()) {
+    if (singerName && singerName.trim()) {
       await prisma.user.update({
-        where: { id: req.auth.userId },
+        where: { id: auth.userId },
         data: { displayName: singerName.trim() },
       }).catch(() => {});
     }
 
-    // Anti-monopoly song cooldown check: prevent the same videoId from being queued within 30 minutes
-    const cooldownKey = `venue:${venueId}:cooldown:${youtubeVideoId}`;
-    const inCooldown = await cache(venueId).get(cooldownKey);
-    if (inCooldown) {
-      return res.status(422).json({ error: 'Esta canción ya fue pedida recientemente en el bar. Elige otra versión o espera un momento.' });
-    }
+    const refused = await songRefusal(venueId, youtubeVideoId, title);
+    if (refused) return res.status(422).json(refused);
 
-    // The TV board plays the official embed, so a video that refuses embedding
-    // (or is region-locked here) would be dead air on stage. Verified now, not
-    // just at search time, since search results are cached for hours. If
-    // YouTube itself is down we fail open — blocking the whole queue over a
-    // verification outage is worse than the rare dud.
-    try {
-      const verdict = (await checkPlayability([youtubeVideoId]))[youtubeVideoId];
-      if (!verdict.playable) {
-        return res.status(422).json({ error: PLAYABILITY_MESSAGE[verdict.reason], reason: verdict.reason });
-      }
-    } catch (err) {
-      if (!(err instanceof YoutubeUnavailableError)) throw err;
-      console.warn('[queue] could not verify playability, allowing', youtubeVideoId, err.message);
-    }
-
-    if (await isBannedVideo(youtubeVideoId, title)) {
-      return res.status(422).json({ error: BANNED_MUSIC_MESSAGE, reason: 'genre' });
-    }
-
-    const cleanedTitle = cleanSongTitle(title);
-    const position = await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
-    // A valid token whose user row was deleted (purged QA accounts) must not
-    // crash the queue: the FK on requestedById would reject the create and,
-    // uncaught in an async handler, leave the request hanging.
-    const requestedById = req.auth?.userId
-      ? (await prisma.user.findUnique({ where: { id: req.auth.userId }, select: { id: true } }).catch(() => null))?.id
-      : undefined;
-    const entry = await prisma.queueEntry.create({
-      data: {
-        venueId,
-        tableId,
-        requestedById,
-        guestName: req.auth ? undefined : singerName?.trim() || null,
-        youtubeVideoId,
-        title: cleanedTitle,
-        mode,
-        position,
-      },
-    });
-
-    const engine = new QueueEngine(venueId);
-    await engine.enqueue(tableId, entry.id);
-    await cache(venueId).set(cooldownKey, '1', 'EX', 1800); // 30 minutes cooldown
-    getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { added: entry });
-
-    // Mobile-driven: nobody needs to be at the venue-panel for the first song
-    // of the night — if no table is currently playing, kick off the density
-    // rotation right away instead of waiting for staff to hit "Play next". A
-    // ballot still open from the last song holds the stage, though.
-    const alreadyPlaying = await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' } });
-    if (!alreadyPlaying) await advanceVenue(venueId, engine, { holdForVotes: true });
-
+    const entry = await addToQueue({ venueId, tableId, requestedById: requester.id, youtubeVideoId, title, mode });
     return res.status(201).json(entry);
   },
 );
 
-function attachEtas<T extends { status: string; title?: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null; avatar?: string | null } | null; guestName?: string | null; singerName?: string }>(entries: T[]) {
+/** Why this song cannot join the list right now, or null when it can. */
+export async function songRefusal(venueId: string, youtubeVideoId: string, title: string) {
+  // Anti-monopoly cooldown: the same video is not queued twice within 30 minutes.
+  if (await cache(venueId).get(`venue:${venueId}:cooldown:${youtubeVideoId}`)) {
+    return { error: 'Esta canción ya fue pedida recientemente en el bar. Elige otra versión o espera un momento.' };
+  }
+
+  // The TV board plays the official embed, so a video that refuses embedding
+  // (or is region-locked here) would be dead air on stage. Verified now, not
+  // just at search time, since search results are cached for hours. If
+  // YouTube itself is down we fail open — blocking the whole queue over a
+  // verification outage is worse than the rare dud.
+  try {
+    const verdict = (await checkPlayability([youtubeVideoId]))[youtubeVideoId];
+    if (!verdict.playable) return { error: PLAYABILITY_MESSAGE[verdict.reason], reason: verdict.reason };
+  } catch (err) {
+    if (!(err instanceof YoutubeUnavailableError)) throw err;
+    console.warn('[queue] could not verify playability, allowing', youtubeVideoId, err.message);
+  }
+
+  if (await isBannedVideo(youtubeVideoId, title)) return { error: BANNED_MUSIC_MESSAGE, reason: 'genre' };
+  if (!(await isKaraokeVideo(youtubeVideoId))) return { error: NOT_KARAOKE_MESSAGE, reason: 'not_karaoke' };
+  return null;
+}
+
+export async function addToQueue(song: {
+  venueId: string;
+  tableId: string;
+  requestedById: string;
+  youtubeVideoId: string;
+  title: string;
+  mode: 'SOLO' | 'DUO' | 'BATTLE';
+  partnerId?: string;
+  partnerName?: string;
+}) {
+  const { venueId } = song;
+  const position = await newPosition(venueId);
+  const created = await prisma.queueEntry.create({
+    data: { ...song, title: cleanSongTitle(song.title), position },
+  });
+  await replanQueue(venueId);
+  const entry = await prisma.queueEntry.findUniqueOrThrow({ where: { id: created.id } });
+  await cache(venueId).set(`venue:${venueId}:cooldown:${song.youtubeVideoId}`, '1', 'EX', 1800);
+  getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { added: entry });
+
+  // Nobody needs to be at the panel for the first song of the night: if nothing
+  // is playing, the rotation starts right away. A ballot still open holds it.
+  const alreadyPlaying = await prisma.queueEntry.findFirst({ where: { venueId, status: 'PLAYING' } });
+  if (!alreadyPlaying) await advanceVenue(venueId, { holdForVotes: true });
+  return entry;
+}
+
+function attachEtas<T extends { status: string; title?: string; tableId?: string; table?: { label: string } | null; tableLabel?: string; requestedBy?: { displayName: string | null; avatar?: string | null } | null; guestName?: string | null; singerName?: string; partnerName?: string | null; mode?: string }>(entries: T[]) {
   let pendingIdx = 0;
   return entries.map((e) => {
     const tableLabel = e.tableLabel || e.table?.label || 'Mesa Desconocida';
-    const singerName = e.singerName || e.requestedBy?.displayName || e.guestName || 'Cantante';
+    const singerName = stageName(e.singerName || e.requestedBy?.displayName || e.guestName || 'Cantante', e.partnerName, e.mode ?? 'SOLO');
     // Flat next to singerName because that is how every board card already reads the
     // singer; null means the patron never uploaded a photo, so the board shows initials.
     const singerAvatar = e.requestedBy?.avatar ?? null;
@@ -321,60 +306,68 @@ function attachEtas<T extends { status: string; title?: string; tableId?: string
 // P1 TV Board Playback Failure Auto-Skip — triggered securely by the TV board
 // using a signed board token (or staff login), skipping the broken video,
 // caching it as unplayable, and auto-advancing to the next song.
-const reportErrorSchema = z.object({
-  queueEntryId: z.string(),
-  errorCode: z.number().int(),
-});
+
+// Codes YouTube uses for a video no embed can show: gone (100) or embedding
+// refused (101, 150). The others can be the TV's own hiccup.
+const DEAD_VIDEO_CODES = [100, 101, 150];
 
 queueRouter.post(
   '/:tenantId/report-playback-error',
   requireBoardAccess,
   async (req, res) => {
-    const { queueEntryId, errorCode } = req.body;
+    const { queueEntryId, errorCode, youtubeVideoId } = req.body;
     const venueId = req.tenantId!;
 
-    const entry = await prisma.queueEntry.findUnique({ where: { id: queueEntryId } });
-    if (!entry || entry.venueId !== venueId) return res.status(404).json({ error: 'Queue entry not found' });
-    if (entry.status !== 'PLAYING') return res.status(400).json({ error: 'Entry is not currently playing' });
+    // One report at a time: the player repeats itself, and a second report must
+    // not condemn the replacement the first one has just picked.
+    await inTurn(`playback:${venueId}`, async () => {
+      const entry = await prisma.queueEntry.findUnique({ where: { id: queueEntryId } });
+      if (!entry || entry.venueId !== venueId) return res.status(404).json({ error: 'Queue entry not found' });
+      if (entry.status !== 'PLAYING') return res.status(400).json({ error: 'Entry is not currently playing' });
+      if (youtubeVideoId && youtubeVideoId !== entry.youtubeVideoId) {
+        return res.json({ fallbackFound: true, newYoutubeVideoId: entry.youtubeVideoId, entry });
+      }
 
-    // 1. Silently blacklist this broken video ID in Redis (per-tenant key)
-    await cache(venueId).set(
-      RedisKeys.ytPlayable(entry.youtubeVideoId),
-      JSON.stringify({ playable: false, reason: 'not_embeddable' }),
-      'EX',
-      60 * 60 * 24 * 7, // 7 days
-    );
+      // 1. Remember the broken video: always for this turn, and for the whole bar
+      // when no TV could play it, so nobody can ask for it again for a week.
+      const triedKey = `playback:tried:${entry.id}`;
+      const tried = [...(JSON.parse((await cache(venueId).get(triedKey)) ?? '[]') as string[]), entry.youtubeVideoId];
+      await cache(venueId).set(triedKey, JSON.stringify(tried), 'EX', 60 * 60 * 24);
+      if (DEAD_VIDEO_CODES.includes(errorCode)) {
+        await redis.set(
+          RedisKeys.ytPlayable(entry.youtubeVideoId),
+          JSON.stringify({ playable: false, reason: 'not_embeddable' }),
+          'EX',
+          60 * 60 * 24 * 7,
+        );
+      }
 
-    // 2. Seamless Fallback: Search for another working karaoke version of THAT SAME song
-    const alternative = await findAlternativeKaraoke(entry.title, [entry.youtubeVideoId]);
+      // 2. Another karaoke version of the same song, never one that already failed
+      const alternative = await findAlternativeKaraoke(entry.title, tried);
 
-    if (alternative) {
-      console.info(`[queue] Seamless fallback found for "${entry.title}": ${entry.youtubeVideoId} -> ${alternative.youtubeVideoId}`);
-      const updated = await prisma.queueEntry.update({
-        where: { id: queueEntryId },
-        data: {
-          youtubeVideoId: alternative.youtubeVideoId,
-          title: entry.title,
-        },
+      if (alternative) {
+        console.info(`[queue] Playback error ${errorCode} on "${entry.title}": ${entry.youtubeVideoId} -> ${alternative.youtubeVideoId}`);
+        const updated = await prisma.queueEntry.update({
+          where: { id: entry.id },
+          data: { youtubeVideoId: alternative.youtubeVideoId },
+        });
+
+        getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { updated, fallback: true });
+        return res.json({ fallbackFound: true, newYoutubeVideoId: alternative.youtubeVideoId, entry: updated });
+      }
+
+      // 3. If no alternative could be found, skip cleanly to the next performer
+      console.warn(`[queue] Playback error ${errorCode} on "${entry.title}" (${entry.youtubeVideoId}), no other version: skipping ${entry.id}`);
+      const skipped = await prisma.queueEntry.update({
+        where: { id: entry.id },
+        data: { status: 'SKIPPED' },
       });
 
-      getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { updated, fallback: true });
-      return res.json({ fallbackFound: true, newYoutubeVideoId: alternative.youtubeVideoId, entry: updated });
-    }
+      getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId, errorCode });
 
-    // 3. If no alternative could be found, skip cleanly to the next performer
-    console.warn(`[queue] No fallback found for "${entry.title}", skipping entry ${queueEntryId}`);
-    const skipped = await prisma.queueEntry.update({
-      where: { id: queueEntryId },
-      data: { status: 'SKIPPED' },
+      const next = await advanceVenue(venueId, { auto: true });
+      return res.json({ fallbackFound: false, skipped, next });
     });
-
-    const engine = new QueueEngine(venueId);
-    await engine.onSongCompleted(entry.tableId);
-    getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId, errorCode });
-
-    const next = await advanceVenue(venueId, engine, { auto: true });
-    return res.json({ fallbackFound: false, skipped, next });
   },
 );
 
@@ -412,7 +405,7 @@ queueRouter.get(
         where: { venueId, status: 'PENDING' },
       });
       if (hasPending) {
-        await advanceVenue(venueId, new QueueEngine(venueId), { holdForVotes: true });
+        await advanceVenue(venueId, { holdForVotes: true });
       }
     }
 
@@ -459,7 +452,9 @@ queueRouter.get(
           title: open.title,
           tableId: open.tableId,
           tableLabel: (open as any).table?.label || 'Mesa Desconocida',
-          singerName: (open as any).requestedBy?.displayName || (open as any).guestName || 'Cantante',
+          singerName: withStageName(open).singerName,
+          // A battle ballot has two sides; everything else leaves this out.
+          sides: isBattle(open) ? [withStageName(open).leadName, open.partnerName] : undefined,
           singerAvatar: (open as any).requestedBy?.avatar ?? null,
           closesAt: open.votingClosesAt,
           tally: await getTally(open.id),
@@ -504,7 +499,7 @@ queueRouter.get(
         where: { venueId, status: 'PENDING' },
       });
       if (hasPending) {
-        await advanceVenue(venueId, new QueueEngine(venueId), { holdForVotes: true });
+        await advanceVenue(venueId, { holdForVotes: true });
       }
     }
 
@@ -551,7 +546,9 @@ queueRouter.get(
           title: open.title,
           tableId: open.tableId,
           tableLabel: (open as any).table?.label || 'Mesa Desconocida',
-          singerName: (open as any).requestedBy?.displayName || (open as any).guestName || 'Cantante',
+          singerName: withStageName(open).singerName,
+          // A battle ballot has two sides; everything else leaves this out.
+          sides: isBattle(open) ? [withStageName(open).leadName, open.partnerName] : undefined,
           singerAvatar: (open as any).requestedBy?.avatar ?? null,
           closesAt: open.votingClosesAt,
           tally: await getTally(open.id),
@@ -605,7 +602,8 @@ queueRouter.get(
         return { youtubeVideoId: row.youtubeVideoId, title: latest?.title ?? '', count: row._count._all };
       }),
     );
-    return res.json(popular.filter((song) => !isBannedMusic(song.title)).slice(0, 3));
+    const karaoke = await Promise.all(popular.map((song) => isKaraokeVideo(song.youtubeVideoId)));
+    return res.json(popular.filter((song, i) => karaoke[i] && !isBannedMusic(song.title)).slice(0, 3));
   },
 );
 
@@ -659,13 +657,12 @@ queueRouter.post(
         where: { id: currentPlaying.id },
         data: { status: 'COMPLETED', completedAt: new Date() },
       });
-      await new QueueEngine(venueId).onSongCompleted(currentPlaying.tableId);
+      await replanQueue(venueId);
       const votingClosesAt = await scheduleVoteClose(currentPlaying.id);
       getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { completed, votingClosesAt });
     }
 
-    const engine = new QueueEngine(venueId);
-    const next = await advanceVenue(venueId, engine, { holdForVotes: true });
+    const next = await advanceVenue(venueId, { holdForVotes: true });
     return res.json({ completed: currentPlaying?.id, next: next?.id });
   },
 );
@@ -732,7 +729,7 @@ queueRouter.post(
       data: { status: 'COMPLETED', completedAt: new Date() },
     });
 
-    await new QueueEngine(venueId).onSongCompleted(entry.tableId);
+    await replanQueue(venueId);
     const votingClosesAt = await scheduleVoteClose(entry.id);
     getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { completed: entry, votingClosesAt });
 
@@ -757,7 +754,7 @@ queueRouter.post(
     const entry = await prisma.queueEntry.findUnique({ where: { id: queueEntryId } });
 
     if (!entry || entry.venueId !== venueId) return res.status(404).json({ error: 'Queue entry not found' });
-    if (entry.requestedById !== req.auth!.userId) return res.status(403).json({ error: 'Not your performance' });
+    if (entry.requestedById !== req.auth!.userId && entry.partnerId !== req.auth!.userId) return res.status(403).json({ error: 'Not your performance' });
     if (entry.status !== 'PLAYING') return res.status(400).json({ error: 'This entry is not currently playing' });
 
     const completed = await prisma.queueEntry.update({
@@ -765,12 +762,11 @@ queueRouter.post(
       data: { status: 'COMPLETED', completedAt: new Date() },
     });
 
-    const engine = new QueueEngine(venueId);
-    await engine.onSongCompleted(completed.tableId);
+    await replanQueue(venueId);
     const votingClosesAt = await scheduleVoteClose(completed.id);
     getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { completed, votingClosesAt });
 
-    const next = await advanceVenue(venueId, engine, { holdForVotes: true });
+    const next = await advanceVenue(venueId, { holdForVotes: true });
     return res.json({ completed: { ...completed, votingClosesAt }, next });
   },
 );
@@ -794,10 +790,7 @@ queueRouter.post(
       data: { status: 'SKIPPED' },
     });
 
-    await new QueueEngine(venueId).onSongCompleted(entry.tableId);
-    // Skipping a song that had not sung yet has to pull it out of the rotation
-    // too, or dequeueNext would still hand the stage to a row staff just removed.
-    if (found.status === 'PENDING') await resyncQueue(venueId);
+    await replanQueue(venueId);
     getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId });
 
     return res.json(entry);
@@ -812,12 +805,9 @@ queueRouter.post(
 // fix a title or swap the video, drag the running order, move a song to another
 // table or another singer, and take a song out.
 //
-// Two invariants every route below keeps:
-//   1. `position` in Postgres is contiguous 0..n-1 over the PENDING set, which
-//      is what the board, the app and the ETAs all sort by.
-//   2. The Redis density rotation is rebuilt from that order, because the stage
-//      plays from Redis, not from `position` — without the rebuild a drag in the
-//      panel would only look like it worked.
+// Every route below ends by re-planning: `position` is the order the lists show
+// and the stage plays, so a drag or a move lands where the two-in-a-row rule
+// allows it, and the panel shows that result.
 // ---------------------------------------------------------------------------
 
 const staffQueueScope: RequestHandler[] = [
@@ -847,34 +837,6 @@ function extractVideoId(input: string): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * Rewrites `position` to match the PENDING order and re-seeds the Redis
- * rotation from it. Returns the list in its final order.
- */
-async function resyncQueue(venueId: string) {
-  const ordered = await prisma.queueEntry.findMany({
-    where: { venueId, status: 'PENDING' },
-    orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-    select: { id: true, position: true, tableId: true },
-  });
-
-  const writes = ordered
-    .map((entry, index) =>
-      entry.position === index ? null : prisma.queueEntry.update({ where: { id: entry.id }, data: { position: index } }),
-    )
-    .filter((w): w is NonNullable<typeof w> => w !== null);
-  if (writes.length) await prisma.$transaction(writes);
-
-  const playing = await prisma.queueEntry.findFirst({
-    where: { venueId, status: 'PLAYING' },
-    orderBy: { startedAt: 'asc' },
-    select: { tableId: true },
-  });
-  await new QueueEngine(venueId).rebuild(ordered, playing?.tableId ?? null);
-
-  return ordered.map((entry, index) => ({ ...entry, position: index }));
 }
 
 /** Staff name a singer who has no login: reuse tonight's row, else mint a patron. */
@@ -1039,26 +1001,21 @@ queueRouter.post('/:tenantId/entries', ...staffQueueScope, async (req, res) => {
   }
 
   if (await isBannedVideo(youtubeVideoId, title)) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
+  if (!(await isKaraokeVideo(youtubeVideoId))) return res.status(422).json({ error: NOT_KARAOKE_MESSAGE });
 
-  // `head` sorts ahead of everything queued: the lowest position minus one.
-  // resyncQueue() turns that into a clean 0..n-1 right after.
-  const top = await prisma.queueEntry.findFirst({
-    where: { venueId, status: 'PENDING' },
-    orderBy: { position: 'asc' },
-    select: { position: true },
-  });
-  const position = head ? Math.max(-1, (top?.position ?? 0) - 1) : await prisma.queueEntry.count({ where: { venueId, status: 'PENDING' } });
+  // `head` puts the song's table first in the turns that follow.
+  const position = await newPosition(venueId, { head });
 
   const entry = await prisma.queueEntry.create({
     data: { venueId, tableId: table.id, requestedById: singer.userId, youtubeVideoId, title: cleanSongTitle(title), mode, position },
   });
 
   await cache(venueId).set(`venue:${venueId}:cooldown:${youtubeVideoId}`, '1', 'EX', 1800);
-  await resyncQueue(venueId);
+  await replanQueue(venueId);
   getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { added: entry });
 
-  // Answer with the row as it sits after the renumber, so a head insert reports
-  // position 0 rather than the sort key it was created with.
+  // Answer with the row as it sits in the planned list, not the sort key it was
+  // created with.
   const settled = await prisma.queueEntry.findUnique({ where: { id: entry.id } });
   return res.status(201).json(settled ?? entry);
 });
@@ -1087,6 +1044,7 @@ queueRouter.patch('/:tenantId/entries/:queueEntryId', ...staffQueueScope, async 
   if (isBannedMusic(parsed.data.title)) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
   if (parsed.data.title) data.title = cleanSongTitle(parsed.data.title);
   if (parsed.data.mode) data.mode = parsed.data.mode;
+  if (parsed.data.mode === 'SOLO') Object.assign(data, { partnerId: null, partnerName: null });
 
   if (parsed.data.video) {
     const youtubeVideoId = extractVideoId(parsed.data.video);
@@ -1101,6 +1059,7 @@ queueRouter.patch('/:tenantId/entries/:queueEntryId', ...staffQueueScope, async 
         if (!(err instanceof YoutubeUnavailableError)) throw err;
       }
       if (await isBannedVideo(youtubeVideoId)) return res.status(422).json({ error: BANNED_MUSIC_MESSAGE });
+      if (!(await isKaraokeVideo(youtubeVideoId))) return res.status(422).json({ error: NOT_KARAOKE_MESSAGE });
       data.youtubeVideoId = youtubeVideoId;
     }
   }
@@ -1152,9 +1111,8 @@ queueRouter.post('/:tenantId/reorder', ...staffQueueScope, async (req, res) => {
       )
       .filter((w): w is NonNullable<typeof w> => w !== null),
   );
-  // resync flattens to 0..n-1 (dropping rows that finished mid-drag) and
-  // rewrites the Redis rotation to match what the host just arranged.
-  const order = await resyncQueue(venueId);
+  // The drag sets whose turn comes first and each table's own order.
+  const order = await replanQueue(venueId);
 
   getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { reordered: order.map((e) => e.id) });
   return res.json({ order });
@@ -1204,7 +1162,7 @@ queueRouter.post('/:tenantId/assign', ...staffQueueScope, async (req, res) => {
   });
 
   // A new table means a new slot in the density rotation.
-  await resyncQueue(venueId);
+  await replanQueue(venueId);
   getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_STATE, { updated });
   return res.json(updated);
 });
@@ -1220,7 +1178,7 @@ queueRouter.delete('/:tenantId/entries/:queueEntryId', ...staffQueueScope, async
   if (entry.status !== 'PENDING') return res.json(entry);
 
   const removed = await prisma.queueEntry.update({ where: { id: entry.id }, data: { status: 'SKIPPED' } });
-  await resyncQueue(venueId);
+  await replanQueue(venueId);
   getIo().to(venueRoom(venueId)).emit(SocketEvent.QUEUE_SKIP, { queueEntryId: entry.id, removed: true });
 
   return res.json(removed);

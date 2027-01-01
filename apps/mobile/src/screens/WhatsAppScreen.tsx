@@ -5,16 +5,17 @@ import { Text, TextInput } from '../components/Text';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { RootStackParamList } from '../../App';
 import { api } from '../lib/api';
+import { authStore } from '../lib/authStore';
+import { enterShow } from '../lib/entry';
 import { Button } from '../components/Button';
 import { Screen } from '../components/Screen';
 import { colors, spacing, type, radius } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'WhatsApp'>;
 
-// 01c WhatsApp line — asked once, right after the account is made, so the bar
-// can reach the patron later (a prize waiting, next week's open mic). Skippable:
-// a phone-shy patron still gets in, their ficha just stays without a line.
-export function WhatsAppScreen({ navigation }: Props) {
+// 01c WhatsApp line — required for every account, so the bar can reach the patron
+// (a prize waiting, next week's open mic). The only other way on is as a guest.
+export function WhatsAppScreen({ navigation, route }: Props) {
   const [whatsapp, setWhatsapp] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,10 +30,10 @@ export function WhatsAppScreen({ navigation }: Props) {
     setError(null);
     try {
       await api.setWhatsapp(whatsapp);
-      navigation.replace('AvatarPick');
+      if (route.params?.isNew) navigation.replace('AvatarPick');
+      else await enterShow(navigation);
     } catch {
-      // A failed save must not strand the patron before their table.
-      setError('No se pudo guardar. Puedes dejarlo para después.');
+      setError('No se pudo guardar. Revisa el internet e inténtalo de nuevo.');
     } finally {
       setBusy(false);
     }
@@ -67,7 +68,11 @@ export function WhatsAppScreen({ navigation }: Props) {
 
       <View style={{ marginTop: 'auto', gap: spacing.md }}>
         <Button title="GUARDAR Y SEGUIR 🎤" onPress={save} loading={busy} disabled={busy} />
-        <Button title="Ahora no" variant="text" onPress={() => navigation.replace('AvatarPick')} />
+        <Button
+          title="Salir y entrar como invitado"
+          variant="text"
+          onPress={() => void authStore.clear().then(() => navigation.replace('Auth'))}
+        />
       </View>
     </Screen>
   );

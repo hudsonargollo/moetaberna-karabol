@@ -14,8 +14,8 @@
 body { font-synthesis-weight: none; }
 h1, h2, h3 { font-weight: 600; letter-spacing: 0.02em; }
 
-/* One sheet of grain over the screen, except while a video plays: nothing
-   may sit on top of the YouTube player. */
+/* One sheet of grain over the screen, except while a video plays: none
+   of it goes over the video. */
 body:not(:has(.board-video))::after {
   content: '';
   position: fixed;
@@ -47,7 +47,7 @@ body:not(:has(.board-video))::after {
   -webkit-backdrop-filter: none;
 }
 /* The video has a thin bone frame. It is padding around the player, never an
-   overlay on it: YouTube requires the player to stay clear. */
+   overlay on it. */
 .board-video-wrap { background: var(--bg); }
 .board-video-wrap > .board-video { box-shadow: 0 0 0 1px var(--edge); }
 .board-stage-img { filter: brightness(0.6); }
@@ -66,23 +66,15 @@ body:not(:has(.board-video))::after {
 .board-banner-slide { padding: 0 1rem; }
 .brk-cover { box-sizing: border-box; border: 1px solid var(--edge); }
 
-.board-queue-sidebar .board-row,
 .brk-stage, .brk-player, .brk-vote {
   background: var(--panel);
   border: 1px solid var(--edge);
 }
-.board-queue-sidebar .board-row { clip-path: var(--cut); }
-.board-queue-sidebar .board-row.rank-1 { background: var(--amber-fill); border-color: transparent; box-shadow: none; }
-.board-queue-sidebar .board-row.rank-1 :is(.board-row-name, .board-row-name *, .board-row-song, .board-row-eta, .rank-num, .rank-next-label) {
-  color: var(--color-on-accent);
-  text-shadow: none;
-}
-.board-queue-sidebar .board-row.rank-1 .table-chip { background: transparent; border-color: currentColor; }
 .brk, .board-splash, .board-idle-splash {
   background: linear-gradient(rgba(12, 10, 9, 0.74), rgba(12, 10, 9, 0.86)), url('./assets/hero-room-blur.webp') center/cover;
 }
 .brk-title, .board-splash-title, .board-idle-splash h2, .board-queue-header h1, .board-splash-tag, .brk-kicker { text-transform: uppercase; }
-.board-next-tv, .board-brand-corner, .board-idle-qr-card { background-color: var(--panel); border: 1px solid var(--edge); box-shadow: var(--elevation-2); }
+.board-next-tv, .board-idle-qr-card { background-color: var(--panel); border: 1px solid var(--edge); box-shadow: var(--elevation-2); }
 
 /* ---- staff panel ---- */
 .app-shell {
@@ -91,7 +83,7 @@ body:not(:has(.board-video))::after {
 .app-shell .topbar { background: rgba(12, 10, 9, 0.94); border-bottom: 1px solid var(--edge); }
 .app-shell .card { background-color: var(--panel); border: 1px solid var(--edge); box-shadow: var(--elevation-1); }
 .app-shell .card.is-live { border-color: var(--gold-line); }
-.app-shell .btn, .app-shell .tab-btn, .board-fallback-actions button, .board-sound-btn {
+.app-shell .btn, .app-shell .tab-btn, .board-fallback-actions button {
   font-family: var(--font-display);
   font-weight: 600;
   letter-spacing: 0.04em;

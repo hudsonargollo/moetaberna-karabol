@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es-BO">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Reservar mesa — Moe Taberna</title>
+<meta name="description" content="Recorre Moe Taberna en 3D y reserva tu mesa para la noche de open mic." />
+<meta property="og:title" content="Reservar mesa — Moe Taberna" />
+<meta property="og:description" content="Escaneas el QR de tu mesa, entras con tu nombre y cantas rock. La lista en vivo y el público vota desde su celular." />
+<meta property="og:image" content="/assets/hero-bar.webp?v=6" />
+<meta name="theme-color" content="#0b0b0e" />
+<!-- Without an explicit icon every browser falls back to GET /favicon.ico and
+     nginx logs a 404 on each visit. One file, two lines, quiet logs. -->
+<link rel="icon" type="image/png" href="/favicon.png" />
+<link rel="apple-touch-icon" href="/favicon.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+<link rel="stylesheet" href="/tokens.css">
+<link rel="stylesheet" href="/site.css?v=2">
+<link rel="stylesheet" href="/reservar/reservar.css?v=1">
+<link rel="stylesheet" href="/grunge.css">
+</head>
+<body>
+<header>
+  <div class="wrap nav">
+    <a href="/" aria-label="Moe Taberna, inicio"><img class="wordmark" src="/assets/logo.webp?v=4" alt="MOE TABERNA" /></a>
+    <div class="nav-cta">
+      <a class="btn btn-solid btn-sm" href="/app">Entrar al Open Mic 🎤</a>
+    </div>
+  </div>
+</header>
+
+<main>
+<section class="reserve-page">
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker">RESERVA TU MESA · 3D</div>
+      <h1>Recorre el bar y aparta tu mesa</h1>
+      <p>Camina tocando las flechas amarillas y toca una mesa para reservarla para la noche de open mic.</p>
+    </div>
+    <div class="bar3d-wrap">
+      <div id="bar3d" role="region" aria-label="Bar Moe Taberna en 3D interactivo"></div>
+      <div class="bar3d-hint"><b>Arrastra</b> para mirar · <b>sigue las flechas</b> para caminar · <b>toca un número</b> para reservar</div>
+    </div>
+    <noscript><p>El mapa necesita JavaScript. Llámanos al +591 68877761 para reservar.</p></noscript>
+  </div>
+</section>
+</main>
+<script type="module" src="/bar3d.js?v=16"></script>
+
+<footer>
+  <div class="wrap foot-top">
+    <img class="wordmark" src="/assets/logo.webp?v=4" alt="MOE TABERNA" />
+    <div class="foot-links">
+      <a href="https://www.instagram.com/moetaberna.sc/" target="_blank" rel="noreferrer">Instagram</a>
+      <a href="/reservar">Reservar mesa</a><a href="/#como-llegar">Cómo llegar</a><a href="/terms">Términos</a><a href="/privacidad">Privacidad</a>
+    </div>
+  </div>
+  <div class="wrap foot-bottom">© 2026 Moe Taberna · Santa Cruz de la Sierra, Bolivia · by Hudson Argollo &amp; Elaine Centeno - ClubeMKT</div>
+</footer>
+
+</body>
+</html>

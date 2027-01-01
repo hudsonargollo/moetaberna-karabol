@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import express, { Router, type RequestHandler } from 'express';
 import { z } from 'zod';
 import { BANNED_MUSIC_MESSAGE, INTERLUDE_TRACKS, pickInterludeTrack } from '@karaokebo/shared';
@@ -6,6 +7,7 @@ import { requireAuth, requireRole } from '../middleware/auth.js';
 import { tenantMiddleware, withTenantScope, requireBoardAccess } from '../middleware/tenant.js';
 import { barNight, showNight, venueClock } from '../utils/venueClock.js';
 import { isBannedVideo, searchKaraoke } from '../services/youtubeClient.js';
+import { lineupForTonight } from '../services/music.js';
 import {
   MAX_CHUNK,
   UploadError,
@@ -341,7 +343,7 @@ screenItemsRouter.get('/:tenantId/active', requireBoardAccess, async (req, res) 
 });
 
 // What the board plays while the list is empty: the staff's own video items,
-// or — until they add any — a curated rock rotation of the ORIGINAL music
+// else the Música tab's lineup, or — with that empty too — a curated rock rotation of the ORIGINAL music
 // videos (the interlude already resolves 'official video'; karaoke cuts on the
 // TV read wrong when nobody is singing them), found through the same cached
 // search path, so no hardcoded id can go stale.
@@ -362,6 +364,17 @@ screenItemsRouter.get('/:tenantId/idle', requireBoardAccess, async (req, res) =>
   if (staffVideos.length > 0) {
     const videos = staffVideos.map((v) => (v.videoId ? { youtubeVideoId: v.videoId } : { fileUrl: v.imageUrl! }));
     return res.json({ source: 'admin', videos });
+  }
+
+  // The big screen takes the lineup in its own order (the mini-player goes down
+  // the list), shuffled by night so a board re-poll never swaps the video mid-play.
+  const lineup = await lineupForTonight(venueId);
+  if (lineup.tracks.length > 0) {
+    const rank = (id: string) => createHash('sha1').update(`${night}:${id}`).digest('hex');
+    const videos = lineup.tracks
+      .map((t) => ({ youtubeVideoId: t.youtubeVideoId, title: t.artist ? `${t.artist} - ${t.title}` : t.title }))
+      .sort((a, b) => rank(a.youtubeVideoId).localeCompare(rank(b.youtubeVideoId)));
+    return res.json({ source: 'lineup', videos });
   }
 
   const cacheKey = `${venueId}:${night}`;

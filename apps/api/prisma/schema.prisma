@@ -31,6 +31,12 @@ enum RewardTier {
   GOLD
 }
 
+// What a customer has to reach for a venue prize.
+enum PrizeGoal {
+  SONGS
+  POINTS
+}
+
 enum PerformanceMode {
   SOLO
   DUO
@@ -86,6 +92,7 @@ model User {
   attendances       Attendance[]
   votesCast         PerformanceVote[]
   reservations      Reservation[]
+  prizeClaims       PrizeClaim[]
 
   @@index([venueId])
 }
@@ -105,6 +112,11 @@ model Venue {
   logoUrl             String?
   screenMode          String? // staff override for one night: 'karaoke' | 'billboard'
   screenModeNight     String? // bar night (YYYY-MM-DD) the override belongs to
+  // Prize points (not the ranking): what a sung song and a cast vote are worth.
+  pointsPerSong       Int      @default(10)
+  pointsPerVote       Int      @default(2)
+  // A song closed sooner than this after it started was not really performed.
+  prizeMinSongSeconds Int      @default(60)
   createdAt           DateTime @default(now())
 
   tables Table[]
@@ -112,8 +124,10 @@ model Venue {
   songs  QueueEntry[]
   reservations Reservation[]
   screenItems ScreenItem[]
+  siteItems    SiteItem[]
   playlists    Playlist[]
   playlistDays PlaylistDay[]
+  prizeRules   PrizeRule[]
 
   @@index([slug])
 }
@@ -159,8 +173,13 @@ model QueueEntry {
   // after which the tally is frozen into a Score. Persisted (not Redis) so a
   // restart can still close windows it missed.
   votingClosesAt DateTime?
+  // Set once the ballot has been counted, so it is counted only once.
+  votesFinalizedAt DateTime?
+  // The second singer of a duet or battle, once they accepted the invite.
+  partnerId      String?
+  partnerName    String?
 
-  score Score?
+  scores Score[]
   votes PerformanceVote[]
 
   @@index([venueId, status])
@@ -169,7 +188,7 @@ model QueueEntry {
 
 model Score {
   id            String     @id @default(cuid())
-  queueEntryId  String     @unique
+  queueEntryId  String
   queueEntry    QueueEntry @relation(fields: [queueEntryId], references: [id])
   userId        String
   user          User       @relation(fields: [userId], references: [id])
@@ -187,6 +206,7 @@ model Score {
 
   rewardRedemption RewardRedemption?
 
+  @@unique([queueEntryId, userId])
   @@index([userId])
 }
 
@@ -219,6 +239,9 @@ model RewardRedemption {
   redeemedAt      DateTime?
   posDiscountId   String? // Loyverse (or other POS) discount id staff apply at checkout
   createdAt       DateTime   @default(now())
+  // Deleted by staff: kept as the record of who did it, ignored everywhere else.
+  deletedAt       DateTime?
+  deletedById     String?
 
   @@index([userId])
 }
@@ -329,4 +352,97 @@ model PlaylistDay {
   playlist   Playlist @relation(fields: [playlistId], references: [id], onDelete: Cascade)
 
   @@id([venueId, day])
+}
+
+/// Content of the public website, managed from the panel's Web tab.
+model SiteItem {
+  id        String       @id @default(cuid())
+  venueId   String
+  venue     Venue        @relation(fields: [venueId], references: [id])
+  kind      SiteItemKind
+  day       Int? // PROMO only: 5 = Friday, 6 = Saturday (one promo per day)
+  title     String? // PROMO: band or event name. PHOTO: caption
+  detail    String?
+  eventDate String? // PROMO: YYYY-MM-DD; after that night the home page falls back to a generic slide
+  imageUrl  String? // uploaded picture as a data URL
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@unique([venueId, day])
+  @@index([venueId, kind])
+}
+
+enum SiteItemKind {
+  PROMO
+  PHOTO
+}
+
+// A prize the venue offers: "a free beer at 10 songs". Progress counts from
+// createdAt, so creating a rule never rewards old history.
+model PrizeRule {
+  id           String    @id @default(cuid())
+  venueId      String
+  venue        Venue     @relation(fields: [venueId], references: [id])
+  name         String
+  goalType     PrizeGoal // fixed once created: what was spent is counted in this unit
+  goalValue    Int
+  nightlyLimit Int       @default(1) // per person, per bar night
+  active       Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  // Deleted by staff: never offered again. The row stays for the claims already issued.
+  deletedAt    DateTime?
+  deletedById  String?
+
+  claims PrizeClaim[]
+
+  @@index([venueId, active])
+}
+
+// One earned prize, redeemed once at the bar by its QR.
+model PrizeClaim {
+  id            String    @id @default(cuid())
+  ruleId        String
+  rule          PrizeRule @relation(fields: [ruleId], references: [id])
+  userId        String
+  user          User      @relation(fields: [userId], references: [id])
+  seq           Int // this person's 1st, 2nd... claim of the rule; unique, so a race cannot mint two
+  spent         Int // songs or points this claim used up
+  prizeName     String // as it was when earned
+  night         String // bar night it was earned
+  qrCode        String    @unique
+  redeemedAt    DateTime?
+  redeemedNight String?
+  redeemedById  String?
+  createdAt     DateTime  @default(now())
+  deletedAt     DateTime? // staff deleted it: `spent` goes back to the person
+  deletedById   String?
+
+  @@unique([ruleId, userId, seq])
+  @@index([userId])
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  CANCELLED
+}
+
+/// "Sing with me" / "I challenge you": the song joins the list only once accepted.
+model SingInvite {
+  id             String          @id @default(cuid())
+  venueId        String
+  tableId        String
+  fromId         String
+  toId           String
+  mode           PerformanceMode
+  youtubeVideoId String
+  title          String
+  status         InviteStatus    @default(PENDING)
+  createdAt      DateTime        @default(now())
+  expiresAt      DateTime
+
+  @@index([toId, status])
+  @@index([fromId, status])
 }

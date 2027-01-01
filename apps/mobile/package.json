@@ -12,6 +12,7 @@
   "dependencies": {
     "@expo/metro-runtime": "~3.2.3",
     "@karaokebo/shared": "*",
+    "@mediapipe/tasks-vision": "0.10.21",
     "@react-native-async-storage/async-storage": "1.23.1",
     "@react-navigation/native": "^6.1.18",
     "@react-navigation/native-stack": "^6.11.0",
@@ -32,6 +33,7 @@
   },
   "devDependencies": {
     "@types/react": "^18.3.5",
+    "@types/three": "^0.160.0",
     "typescript": "^5.6.0"
   }
 }

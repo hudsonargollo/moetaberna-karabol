@@ -1,11 +1,19 @@
+import type { PrizeProgress } from '@karaokebo/shared';
 import type { VoteTally } from '@karaokebo/shared';
 import { API_URL } from './config';
 import { authStore } from './authStore';
+import { nightCodeStore } from './nightCode';
+
+// The app registers what to do when this phone's login turns out to be dead.
+let onSignedOut = () => {};
+export const setSignedOutHandler = (handler: () => void) => {
+  onSignedOut = handler;
+};
 
 async function request<T>(
   path: string,
   options: RequestInit = {},
-  meta: { anonymous?: boolean; retried?: boolean } = {},
+  meta: { anonymous?: boolean; retried?: boolean; coded?: boolean } = {},
 ): Promise<T> {
   let token = await authStore.getToken();
 
@@ -24,7 +32,17 @@ async function request<T>(
   // erase the seat they joined tonight.
   if (res.status === 401 && token && !meta.retried && !meta.anonymous && !path.startsWith('/auth/')) {
     await authStore.clear();
+    // Without this the screen stays up and every tap fails with "Missing bearer token".
+    onSignedOut();
     return request<T>(path, options, { ...meta, retried: true });
+  }
+  // The first song of the night needs the code on the bar's TV: ask for it, then
+  // send the same request again.
+  if (res.status === 403 && !meta.coded) {
+    const body = (await res.clone().json().catch(() => null)) as { reason?: string; venueId?: string } | null;
+    if (body?.reason === 'code' && body.venueId && (await nightCodeStore.ask(body.venueId))) {
+      return request<T>(path, options, { ...meta, coded: true });
+    }
   }
   if (!res.ok) throw new Error(await describeError(res));
   if (res.status === 204) return undefined as T;
@@ -70,6 +88,22 @@ export interface WalletItem {
   createdAt: string;
 }
 
+export interface PrizeClaimItem {
+  id: string;
+  prizeName: string;
+  qrCode: string;
+  qrImageDataUrl: string;
+  redeemedAt: string | null;
+  createdAt: string;
+}
+
+export interface PrizeWallet {
+  /** Guests see the goal but cannot collect it. */
+  needsAccount: boolean;
+  progress: PrizeProgress[];
+  claims: PrizeClaimItem[];
+}
+
 export interface AuthUser {
   id: string;
   role: string;
@@ -81,7 +115,7 @@ export interface AuthUser {
 export interface TableSummary {
   id: string;
   label: string;
-  /** Patrons already checked in at this table since the bar's midnight. */
+  /** Patrons already checked in at this table since the bar's night began. */
   seatedTonight: number;
   /** Holds booked for the upcoming open-mic night (Wed / Thu). */
   reservedTonight: number;
@@ -93,6 +127,8 @@ export interface QueueEntry {
   id: string;
   venueId: string;
   tableId: string;
+  /** Who asked for the song: the user id of an account or of a guest. */
+  requestedById: string;
   youtubeVideoId: string;
   title: string;
   status: 'PENDING' | 'PLAYING' | 'COMPLETED' | 'SKIPPED';
@@ -109,6 +145,31 @@ export interface QueueEntry {
   /** The open ballot endpoint carries the singer here instead of `singerName`. */
   requestedBy?: { displayName: string | null; avatar?: string | null } | null;
   votingClosesAt?: string | null;
+  /** The second singer of a duet or battle. */
+  partnerId?: string | null;
+  partnerName?: string | null;
+  /** On the open ballot: whoever asked for the song, without the partner. */
+  leadName?: string;
+}
+
+/** Someone in the bar tonight who can be asked to sing. */
+export interface Person {
+  userId: string;
+  name: string;
+  avatar: string | null;
+  tableLabel: string;
+  online: boolean;
+}
+
+export interface Invite {
+  id: string;
+  mode: 'DUO' | 'BATTLE';
+  title: string;
+  status: 'PENDING' | 'ACCEPTED' | 'DECLINED' | 'CANCELLED' | 'EXPIRED';
+  /** True when it waits for this patron's answer. */
+  incoming: boolean;
+  name: string;
+  expiresAt: string;
 }
 
 export interface OpenPerformance {
@@ -213,9 +274,14 @@ export const api = {
     ),
 
   searchYoutube: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}`),
+  /** While typing: saved songs only, so a half-written word never spends a YouTube search. */
+  suggestSongs: (q: string) => request<YoutubeResult[]>(`/youtube/search?q=${encodeURIComponent(q)}&suggest=1`),
 
   queueSong: (payload: { venueId: string; tableId: string; youtubeVideoId: string; title: string; singerName?: string; mode: PerformanceMode }) =>
     request<QueueEntry>('/queue', { method: 'POST', body: JSON.stringify(payload) }),
+
+  confirmNightCode: (venueId: string, code: string) =>
+    request<void>('/night-code', { method: 'POST', body: JSON.stringify({ venueId, code }) }),
 
   getTonight: (venue: string) =>
     request<{ mode: 'karaoke' | 'billboard' }>(`/queue/tonight?venue=${encodeURIComponent(venue)}`),
@@ -234,6 +300,14 @@ export const api = {
       method: 'POST',
     }),
 
+  // Duets and battles
+  getPeople: (venueId: string) => request<Person[]>(`/invites/people/${venueId}`),
+  getInvites: (venueId: string) => request<Invite[]>(`/invites/mine/${venueId}`),
+  invite: (payload: { venueId: string; tableId: string; toId: string; mode: 'DUO' | 'BATTLE'; youtubeVideoId: string; title: string; singerName?: string }) =>
+    request<{ id: string }>('/invites', { method: 'POST', body: JSON.stringify(payload) }),
+  acceptInvite: (id: string) => request<QueueEntry>(`/invites/${id}/accept`, { method: 'POST' }),
+  declineInvite: (id: string) => request<void>(`/invites/${id}/decline`, { method: 'POST' }),
+
   // 3.4 Peer voting
   getOpenPerformance: (venueId: string) => request<OpenPerformance>(`/performances/venue/${venueId}/open`),
   getTally: (queueEntryId: string) => request<VoteTally>(`/performances/${queueEntryId}/tally`),
@@ -241,12 +315,15 @@ export const api = {
     request<VoteTally>(`/performances/${queueEntryId}/vote`, { method: 'POST', body: JSON.stringify({ value }) }),
 
   getWallet: () => request<WalletItem[]>('/wallet'),
+  getPrizes: (venueId?: string) =>
+    request<PrizeWallet>(`/wallet/prizes${venueId ? `?venueId=${encodeURIComponent(venueId)}` : ''}`),
 
   getMyStats: () => request<UserStats>('/users/me/stats'),
 
   // The face the TV board prints next to the name. The server keeps it, so a
   // different phone sees the same photo; null clears it back to initials.
-  me: () => request<{ id: string; displayName: string | null; avatar: string | null }>('/users/me'),
+  me: () =>
+    request<{ id: string; displayName: string | null; avatar: string | null; needsWhatsapp?: boolean }>('/users/me'),
   setAvatar: (avatar: string | null) =>
     request<{ ok: boolean; bytes: number }>('/users/me/avatar', { method: 'PATCH', body: JSON.stringify({ avatar }) }),
 
