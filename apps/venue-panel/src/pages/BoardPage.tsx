@@ -103,6 +103,9 @@ const YT_FATAL_ERRORS: Record<number, string> = {
 };
 
 const VIDEO_STALL_MS = 12_000;
+// How long the music may stand still beside the spot's video before the video
+// gives way. Shorter than the wait before a player is reloaded.
+const MUSIC_WAIT_MS = 7_000;
 // A turn of the resting loop whose player never says it ended is moved on anyway.
 const TURN_CAP_MS = 8 * 60_000;
 
@@ -201,6 +204,9 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   const messageCursorRef = useRef(0);
   // Where the break's music video is, for the mini-player's progress bar.
   const [breakTime, setBreakTime] = useState({ current: 0, duration: 0 });
+  // The tracks whose music stood still beside the spot's video. Forgotten on
+  // reload.
+  const [yielded, setYielded] = useState<string[]>([]);
   // ONCE items have been shown once this page load; the slider skips them after.
   const shownOnceRef = useRef<Set<string>>(new Set());
 
@@ -886,7 +892,12 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
   );
   // A video uploaded in Pantallas: the big screen's turn, or the mini-player's.
   // Off air it also plays when the lineup has nothing.
-  const uploaded = (file: { fileUrl?: string }, className: string, onEnd: () => void) => (
+  const uploaded = (
+    file: { fileUrl?: string },
+    className: string,
+    onEnd: () => void,
+    onTime?: (current: number, duration: number) => void,
+  ) => (
     <video
       key={`file_${idleIndex}_${file.fileUrl}`}
       ref={(el) => {
@@ -898,6 +909,7 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
       autoPlay
       playsInline
       onEnded={onEnd}
+      onTimeUpdate={onTime && ((ev) => onTime(ev.currentTarget.currentTime, ev.currentTarget.duration || 0))}
       onError={() => setTimeout(onEnd, 5000)}
     />
   );
@@ -906,9 +918,29 @@ export function BoardPage({ venueId: initialVenueId }: { venueId?: string }) {
     : null;
   // Never two copies of one player: off air between singers it has the big screen.
   const docked = !offAir || resting;
-  const song = breakPlayer || (songFile ? uploaded(songFile, 'board-dock-file', () => endSong(false)) : null);
-  // Until the bar says what plays between songs, assume something will.
-  const spot = <PromoSpot qr={activeQr} karaoke={!billboard} still={Boolean(song) || interlude === undefined} />;
+  const song =
+    breakPlayer ||
+    (songFile
+      ? uploaded(songFile, 'board-dock-file', () => endSong(false), (current, total) =>
+          setBreakTime({ current, duration: total }),
+        )
+      : null);
+  // The music comes first. If it stands still while the spot's video is on, the
+  // video gives its decoder back for that track. One slow load can do that too,
+  // so the next track tries again; a second time means this TV can't run both.
+  const musicId = song ? (breakVideo?.trackId ?? breakVideo?.youtubeVideoId ?? songFile?.fileUrl ?? '') : null;
+  const stills = musicId !== null && (yielded.length >= 2 || yielded.includes(musicId));
+  const yieldToMusic = () => {
+    if (musicId !== null) setYielded((prev) => (prev.includes(musicId) ? prev : [...prev, musicId]));
+  };
+  useEffect(() => {
+    if (musicId === null || stills) return;
+    const timer = setTimeout(() => {
+      if (document.querySelector('.promo video')) yieldToMusic();
+    }, MUSIC_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [musicId, interludeNonce, breakTime.current, stills]);
+  const spot = <PromoSpot qr={activeQr} karaoke={!billboard} still={stills} onStuck={yieldToMusic} />;
 
   return (
     <div className={`board${singing ? ' board--singing' : ''}`}>

@@ -11,8 +11,10 @@ interface Props {
   qr: string;
   /** A night that takes requests; other nights the card says when to come. */
   karaoke: boolean;
-  /** Another video is on screen: show the spot's scenes as pictures. */
+  /** This TV can't run the spot and the music together: show the scenes as pictures. */
   still: boolean;
+  /** The video is on screen but not moving. */
+  onStuck: () => void;
 }
 
 const STILLS = [still1, still2, still3, still4, still5];
@@ -24,8 +26,12 @@ function release(video: HTMLVideoElement) {
   video.load();
 }
 
-function SpotVideo() {
+const STUCK_CHECK_MS = 8_000;
+
+function SpotVideo({ onStuck }: { onStuck: () => void }) {
   const ref = useRef<HTMLVideoElement>(null);
+  const stuck = useRef(onStuck);
+  stuck.current = onStuck;
   useEffect(() => {
     const video = ref.current;
     if (!video) return;
@@ -33,16 +39,27 @@ function SpotVideo() {
     video.muted = true;
     video.src = promo;
     void video.play().catch(() => {});
-    return () => release(video);
+    // A TV with no decoder left holds the video on one frame, with no error.
+    let last = -1;
+    const timer = setInterval(() => {
+      if (document.hidden) return;
+      if (video.currentTime === last) stuck.current();
+      last = video.currentTime;
+    }, STUCK_CHECK_MS);
+    return () => {
+      clearInterval(timer);
+      release(video);
+    };
   }, []);
   return <video ref={ref} muted loop playsInline />;
 }
 
 // The house spot (15 s) on a loop, with the bar's live QR over its right-hand
 // strip. Always silent. It fills the big screen only, never the mini-player,
-// since nothing may cover a YouTube player. Many TVs can decode only one video
-// at a time, so while a song plays the spot is shown as its five scenes.
-export function PromoSpot({ qr, karaoke, still }: Props) {
+// since nothing may cover a YouTube player. It keeps moving while the music
+// between singers plays; some TVs can decode only one video at a time, and on
+// those the board asks for its five scenes as pictures instead.
+export function PromoSpot({ qr, karaoke, still, onStuck }: Props) {
   return (
     <div className="promo">
       <div className="promo-frame">
@@ -53,7 +70,7 @@ export function PromoSpot({ qr, karaoke, still }: Props) {
             ))}
           </div>
         ) : (
-          <SpotVideo />
+          <SpotVideo onStuck={onStuck} />
         )}
         <div className="promo-qr">
           <strong>Escanea</strong>
